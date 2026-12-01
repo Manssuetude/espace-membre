@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCeremonyPreparation, useSaveCeremonyPreparation } from "../../services/hooks/useAwards";
 import { useAwardFont } from "../../components/awards/useAwardFont";
+import VoteTally from "../../components/awards/VoteTally";
 import { PreparationCategoryItem, TieBreakResolution } from "../../types/award";
 
 const AwardCeremonyPreparation = () => {
@@ -198,6 +199,8 @@ const AwardCeremonyPreparation = () => {
           </ol>
         </div>
       </div>
+
+      <VoteTally categories={order.map((id) => byId[id]).filter(Boolean)} />
 
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
         <p className="text-sm text-gray-600">
