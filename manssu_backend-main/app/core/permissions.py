@@ -21,6 +21,7 @@ from app.models.user import User
 SECRETARIAT = "secretariat"
 BUREAU = "bureau"
 INTEGRATION = "integration"
+COMMUNICATION_DIGITALE = "communication digitale"
 
 ADMIN_ROLES = ("admin", "super_admin")
 

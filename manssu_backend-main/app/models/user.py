@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Date, String, Text, DateTime, ForeignKey
+from sqlalchemy import Boolean, Column, Date, Integer, String, Text, DateTime, ForeignKey
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -28,6 +28,8 @@ class User(Base):
     last_login = Column(DateTime, nullable=True)
     # Set when the responsables confirmed a new member's membership (triggers the second welcome mail)
     welcome_confirmed_at = Column(DateTime, nullable=True)
+    # Last year the member was wished a happy birthday (keeps the daily job idempotent)
+    last_birthday_mail_year = Column(Integer, nullable=True)
 
     # Extended profile (see app.core.profile for who sees what)
     date_of_birth = Column(Date, nullable=True)
