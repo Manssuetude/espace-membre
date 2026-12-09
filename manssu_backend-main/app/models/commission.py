@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Text, DateTime, ForeignKey, Index
+from sqlalchemy import Boolean, Column, String, Integer, Text, DateTime, ForeignKey, Index
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import backref, relationship
 from app.database import Base
@@ -19,6 +19,8 @@ class Commission(Base):
     max_members = Column(Integer, nullable=True)  # NULL means unlimited
     leader_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     status = Column(String(20), nullable=False, default="active", index=True)  # active, archived
+    # Closed commissions (the Bureau): members are appointed, nobody applies, the page is private
+    is_closed = Column(Boolean, nullable=False, default=False, server_default="false")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     

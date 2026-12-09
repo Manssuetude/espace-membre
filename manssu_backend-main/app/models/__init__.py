@@ -13,6 +13,8 @@ from app.models.email_template import EmailTemplate, EmailTemplateAttachment
 from app.models.form_acceptance import FormAcceptance
 from app.models.notification import Notification, NotificationPreference
 from app.models.news_post import NewsPost
+from app.models.resource_view import ResourceView
+from app.models.commission_page import CommissionWork, CommissionMedia
 from app.models.theme import Theme, ThemeProposalWindow
 from app.models.location import Location
 from app.models.session import Session, SessionObjective, SessionRegistration

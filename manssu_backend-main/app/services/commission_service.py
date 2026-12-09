@@ -247,6 +247,9 @@ class CommissionService:
         
         if commission.status != "active":
             return None, "This commission is not accepting applications"
+
+        if commission.is_closed:
+            return None, "This commission is closed: its members are appointed by the administrators"
         
         # Check if user is already a member
         existing_member = self.db.query(CommissionMember).filter(
