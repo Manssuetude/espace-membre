@@ -269,3 +269,27 @@ def test_profile_data_is_not_logged(client, db, caplog):
     logged = "\n".join(record.getMessage() for record in caplog.records)
     assert "0611223344" not in logged
     assert "12 rue des Lilas" not in logged
+
+
+def test_a_successful_login_does_not_block_the_next_code(db, sent_codes):
+    user = make_user(db)
+    service = AuthService(db)
+    service.send_otp(user.email)
+    assert service.verify_otp(user.email, sent_codes[0]) is not None
+
+    service.send_otp(user.email)  # no 60 second wait after a clean login
+
+    assert len(sent_codes) == 2
+
+
+def test_a_code_burnt_by_wrong_guesses_still_blocks_a_new_one(db, sent_codes):
+    from app.services.auth_service import OTPRateLimited
+
+    user = make_user(db)
+    service = AuthService(db)
+    service.send_otp(user.email)
+    for _ in range(MAX_OTP_ATTEMPTS):
+        service.verify_otp(user.email, wrong_code(sent_codes[0]))
+
+    with pytest.raises(OTPRateLimited):
+        service.send_otp(user.email)

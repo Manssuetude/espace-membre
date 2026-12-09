@@ -42,7 +42,10 @@ class AuthService:
         """
         now = datetime.utcnow()
         latest = self.db.query(OTP).filter(OTP.email == email).order_by(OTP.created_at.desc()).first()
-        if latest and latest.created_at and now - latest.created_at < OTP_RESEND_COOLDOWN:
+        # A code used to log in successfully does not block the next one. A code burnt by wrong guesses still does,
+        # otherwise asking for a fresh code would give five more guesses each time.
+        consumed_cleanly = latest is not None and latest.used and latest.attempts < MAX_OTP_ATTEMPTS
+        if latest and latest.created_at and not consumed_cleanly and now - latest.created_at < OTP_RESEND_COOLDOWN:
             raise OTPRateLimited("Un code vient d'être envoyé. Veuillez patienter une minute avant d'en demander un nouveau.")
 
         otp_code = generate_otp()
