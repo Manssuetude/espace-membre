@@ -48,6 +48,17 @@ def _clean_tables():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _clear_app_caches():
+    """The in-memory list and dashboard caches outlive the truncated tables: without this a
+    test can be served another test's cached rows."""
+    from app.core.cache import dashboard_cache, list_cache
+
+    list_cache.clear()
+    dashboard_cache.clear()
+    yield
+
+
 @pytest.fixture
 def db():
     """A plain session behaving exactly like the app's own SessionLocal (commits for real,
