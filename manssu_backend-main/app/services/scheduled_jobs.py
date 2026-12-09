@@ -8,6 +8,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.services.absence_alert_service import AbsenceAlertService
+from app.services.guest_limit_service import GuestLimitAlertService
 from app.services.invite_service import InviteService
 from app.services.scheduler import cron_job
 
@@ -20,3 +21,8 @@ def absence_alerts(db: Session, now: datetime) -> Optional[dict]:
 @cron_job("expire_invites")
 def expire_invites(db: Session, now: datetime) -> Optional[dict]:
     return {"expired": InviteService(db).expire_stale_invites(now)}
+
+
+@cron_job("guest_limit_alerts")
+def guest_limit_alerts(db: Session, now: datetime) -> Optional[dict]:
+    return GuestLimitAlertService(db).run()

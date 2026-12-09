@@ -1,3 +1,4 @@
+import html
 """
 Email service for sending transactional emails via Resend or MailerSend API.
 """
@@ -1619,6 +1620,39 @@ class ResendEmailService:
             html_content=html_content
         )
     
+    def send_notification_email(
+        self,
+        to_email: str,
+        to_name: str,
+        subject: str,
+        title: str,
+        message: str,
+        details: Optional[dict] = None,
+        action_text: Optional[str] = None,
+        action_url: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+    ) -> bool:
+        """Send a notification in the standard layout. Text arguments are plain text: they are
+        HTML escaped here, so a name typed by a member cannot inject markup into the mail."""
+        escaped_details = (
+            {html.escape(str(key)): html.escape(str(value)) for key, value in details.items()} if details else None
+        )
+        html_content = self._render_notification_template(
+            name=html.escape(to_name or ""),
+            title=html.escape(title),
+            message=html.escape(message),
+            details=escaped_details,
+            action_text=action_text,
+            action_url=action_url,
+        )
+        return self._send_email(
+            to_email=to_email,
+            to_name=to_name,
+            subject=subject,
+            html_content=html_content,
+            tags=tags or ["notification"],
+        )
+
     def _render_notification_template(
         self,
         name: str,
