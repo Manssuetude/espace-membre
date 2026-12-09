@@ -157,7 +157,7 @@ Détail complet dans les `.env.example` de chaque app :
 Modèle de branches : `main` (protégée, production) / `front` (travail frontend) / `back` (travail backend). Détail complet — conventions de commit, PR, checks CI obligatoires, hooks Husky : [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md).
 
 - `main` exige une **pull request** pour merger (pas de push direct, y compris admins) et les checks CI `frontend` + `backend` au vert
-- Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend, compilation côté backend
+- Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend ; compilation, migrations sur une base Postgres vide et `pytest` côté backend
 - Un merge dans `main` déclenche le déploiement automatique des deux projets Vercel
 
 ---
@@ -167,5 +167,6 @@ Modèle de branches : `main` (protégée, production) / `front` (travail fronten
 | Document                                                                       | Description                              |
 | ---------------------------------------------------------------------------------- | -------------------------------------------- |
 | [docs/WORKFLOWS.md](docs/WORKFLOWS.md)                                             | Branches, commits, PR, CI, hooks Husky     |
+| [docs/V2_BACKEND.md](docs/V2_BACKEND.md)                                           | v2 backend: features, scheduled jobs, rules, local setup without any real key |
 | [manssu_backend-main/docs/](manssu_backend-main/docs/)                             | Guides API détaillés par domaine (auth, sessions, thèmes, ressources, sondages, questionnaires, commissions, bibliothèque, locations, invitations, templates d'activité, restrictions invités) |
 | [manssu_frontend-main/PROJECT_OVERVIEW.md](manssu_frontend-main/PROJECT_OVERVIEW.md) | Vue d'ensemble frontend                    |

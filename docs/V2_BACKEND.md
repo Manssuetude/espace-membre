@@ -112,6 +112,32 @@ confirm (Secretariat, and the leaders of Integration). Confirming sends mail 2.
   `tests/test_privacy_rights.py` fails when a new foreign key to `users` is not classified in
   `privacy_service.py`, so a new table cannot silently escape the export.
 
+## Communication, pilotage and pages (lots 5 and 6)
+
+- **Notification center** (`/api/v1/notifications`): in-app history (read or unread) and one email choice per
+  member and per type (`core/notification_types.py`). Account and membership mails are mandatory. Every
+  announcement to members goes through `announce_to_members` (polls, themes, questionnaires, new séances, news):
+  it records the in-app notification for everybody and returns only those who want the email.
+  Read notifications older than 180 days are purged by the `purge_notifications` job.
+- **Reminders**: `session_reminders` (the day before, to everyone registered), `feedback_reminders` (the day after a
+  séance, attendees who did not rate yet), and a new séance is announced when it is created.
+- **News feed** (`/api/v1/news`): read by every member; published, and edited by their author or an admin, by the
+  Bureau, commission leaders and admins. Publishing notifies through the center.
+- **Calendar** (`/api/v1/calendar`): `GET /subscription` gives a private link (https and webcal) to an iCalendar
+  feed of the séances and of the deadlines members act on (end of a poll, a questionnaire, theme proposals).
+  The token is the key, rotating it kills the old link, and it is masked in the application logs. A guest only
+  gets the séances they are invited to. Contribution due dates are not part of it (Treasury is a separate project).
+- **Pilotage** (`/api/v1/pilotage/association`, `/secretariat`): two dashboard levels. Every figure is
+  `{value, drilldown, alert}`: `drilldown` is the API list the number counts. The indicators are a first proposal
+  to be settled with the commissions (EM-131); they live in `pilotage_service.py`.
+- **One definition of the counters** (`member_counts.py`): active, suspended, left, total, administrators and guests
+  are computed in one place for the dashboards, the admin users page and the members management page.
+- **Resource openings** (`/api/v1/resource-stats`, admins only): openings per resource and per member, a repeat
+  within 10 minutes counts once, guests are not tracked.
+- **Commission pages** (`/api/v1/commissions/{id}/page`, `/works`, `/media`): description, members, ongoing work,
+  pictures, PDFs and links. The leader and admins manage them. A **closed** commission (the Bureau) takes no
+  application and its page is private to its people and the admins; admins close one with `PUT .../closed`.
+
 ## Decisions taken while building, to confirm
 
 - Guests stay closed to resources outside their séance detail (as decided in an earlier fix).
