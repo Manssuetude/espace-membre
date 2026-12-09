@@ -10,6 +10,10 @@
     {
       "path": "/api/v1/awards/cron/tick",
       "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/v1/cron/tick",
+      "schedule": "30 8 * * *"
     }
   ]
 }
