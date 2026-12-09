@@ -3,7 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_current_user
+from fastapi.security import HTTPAuthorizationCredentials
+from app.core.security import verify_token
+from app.dependencies import get_current_user, security
+from app.services.token_service import TokenService
 from app.schemas.auth import (
     SendOTPRequest,
     SendOTPResponse,
@@ -86,11 +89,15 @@ async def verify_otp(
 
 @router.post("/logout", response_model=APIResponse)
 async def logout(
-    current_user: User = Depends(get_current_user)
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
 ):
     """
-    Logout user (currently just returns success, can be extended for token blacklisting).
+    Log out: the token used for this call is revoked server side, so it stops working
+    immediately even though it has not expired. Other sessions of the user are untouched.
     """
+    TokenService(db).revoke(verify_token(credentials.credentials))
     return APIResponse(
         success=True,
         data={"message": "Déconnexion réussie"},

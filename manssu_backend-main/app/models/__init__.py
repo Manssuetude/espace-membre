@@ -3,6 +3,7 @@ from app.database import Base
 # Import all models so Alembic can detect them
 from app.models.user import User
 from app.models.otp import OTP
+from app.models.revoked_token import RevokedToken
 from app.models.theme import Theme, ThemeProposalWindow
 from app.models.location import Location
 from app.models.session import Session, SessionObjective, SessionRegistration

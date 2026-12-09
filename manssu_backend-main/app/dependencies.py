@@ -6,6 +6,7 @@ from app.database import get_db
 from app.core.security import verify_token
 from app.core.exceptions import UnauthorizedException, ForbiddenException
 from app.services.session_service import SessionService, GUEST_ACCESS_ENDED_MESSAGE
+from app.services.token_service import TokenService
 
 # HTTP Bearer token scheme
 security = HTTPBearer()
@@ -26,6 +27,9 @@ def get_current_user(
     
     if payload is None:
         raise UnauthorizedException("Invalid authentication credentials")
+
+    if TokenService(db).is_revoked(payload.get("jti")):
+        raise UnauthorizedException("Session ended, please log in again")
     
     user_id: Optional[str] = payload.get("sub")
     email: Optional[str] = payload.get("email")
@@ -99,7 +103,7 @@ def get_optional_user(
         token = credentials.credentials
         payload = verify_token(token)
         
-        if payload is None:
+        if payload is None or TokenService(db).is_revoked(payload.get("jti")):
             return None
         
         user_id: Optional[str] = payload.get("sub")

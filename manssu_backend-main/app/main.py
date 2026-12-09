@@ -13,6 +13,7 @@ from starlette.responses import StreamingResponse
 import io
 from app.core.config import settings
 from app.core.log_redaction import redact
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.dependencies import block_guests
 
 # Configure console logging (captured by Vercel's function logs in production)
@@ -113,8 +114,8 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                     status_code=200,
                     headers={
                         "Access-Control-Allow-Origin": origin if origin_allowed else settings.CORS_ORIGINS[0] if settings.CORS_ORIGINS else "*",
-                        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-                        "Access-Control-Allow-Headers": "*",
+                        "Access-Control-Allow-Methods": ", ".join(CORS_METHODS),
+                        "Access-Control-Allow-Headers": ", ".join(CORS_HEADERS),
                         "Access-Control-Allow-Credentials": "true",
                     }
                 )
@@ -229,6 +230,11 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             )
 
 
+# Only what the frontend really sends (axios: bearer token and JSON or multipart bodies)
+CORS_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+CORS_HEADERS = ["Authorization", "Content-Type", "Accept"]
+
+
 # CORS Configuration - MUST be added FIRST (innermost) to handle OPTIONS before route matching
 # Custom CORS origin validator to allow local network IPs
 def is_origin_allowed(origin: str) -> bool:
@@ -314,8 +320,8 @@ if settings.CORS_ALLOW_LOCAL_NETWORK:
         CORSMiddleware,
         allow_origin_regex=local_network_regex,
         allow_credentials=True,
-        allow_methods=["*"],  # This includes OPTIONS
-        allow_headers=["*"],
+        allow_methods=CORS_METHODS,  # Includes OPTIONS
+        allow_headers=CORS_HEADERS,
         expose_headers=["*"],
     )
 else:
@@ -324,14 +330,16 @@ else:
         CORSMiddleware,
         allow_origins=cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],  # This includes OPTIONS
-        allow_headers=["*"],
+        allow_methods=CORS_METHODS,  # Includes OPTIONS
+        allow_headers=CORS_HEADERS,
         expose_headers=["*"],
     )
 
 # Add logging middleware AFTER CORS (outermost)
 # This way CORS handles OPTIONS first, then logging captures it
 app.add_middleware(LoggingMiddleware)
+# Outermost, so even error responses produced by the layers above carry the headers
+app.add_middleware(SecurityHeadersMiddleware)
 
 # Note: OPTIONS requests are now handled directly in LoggingMiddleware
 # This ensures they're processed before any route matching occurs
