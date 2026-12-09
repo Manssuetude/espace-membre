@@ -19,6 +19,8 @@ class AuditAction:
     USER_REACTIVATED = "user.reactivated"
     USER_PROMOTED = "user.promoted_to_member"
     USER_DELETED = "user.deleted"
+    ATTENDANCE_SCAN_OPENED = "attendance.scan_opened"
+    ATTENDANCE_SCAN_CLOSED = "attendance.scan_closed"
 
 
 class AuditService:
