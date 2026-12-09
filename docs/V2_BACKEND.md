@@ -138,6 +138,21 @@ confirm (Secretariat, and the leaders of Integration). Confirming sends mail 2.
   pictures, PDFs and links. The leader and admins manage them. A **closed** commission (the Bureau) takes no
   application and its page is private to its people and the admins; admins close one with `PUT .../closed`.
 
+- **Governance** (`/api/v1/governance`): who holds the four offices of the Bureau (appointed by admins, traced), the
+  leader of each commission, and governance documents (PDF, 10 MB, checked on content). Minutes of general
+  assemblies are for every member, minutes of Bureau meetings for the Bureau and the admins.
+- **Bureau commission** (EM-134): `python scripts/ensure_bureau_commission.py` creates the closed Bureau commission
+  if none exists, and closes an existing one. Idempotent; it acts on the database `.env` points to, so run it
+  deliberately on the environment you mean.
+
+## Going to production
+
+- Every existing member is blocked (403 `OBLIGATIONS_PENDING`) until they fill the required profile fields and accept
+  the image rights form. Announce it first; `OBLIGATIONS_GATE_ENABLED=false` lifts the gate if needed.
+- Set `CRON_SECRET` (the daily tick at 08:30 UTC is in `vercel.json`) and `R2_PUBLIC_BASE_URL` (profile photos).
+- Run `scripts/ensure_bureau_commission.py` once, then appoint the offices at `PUT /governance/offices/{office}`.
+- Apply the migrations on the preprod database first and log in once with a real code.
+
 ## Decisions taken while building, to confirm
 
 - Guests stay closed to resources outside their séance detail (as decided in an earlier fix).
