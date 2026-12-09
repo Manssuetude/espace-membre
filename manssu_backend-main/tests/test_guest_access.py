@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from app.models.session import Session as SessionModel, SessionRegistration
 from app.models.session_invite import SessionInvite
 from app.services.invite_service import InviteService
-from app.services.session_service import SESSION_TIMEZONE, GUEST_ACCESS_GRACE
+from app.services.session_service import SESSION_TIMEZONE
 from tests.conftest import make_user, auth_headers
 
 
@@ -35,21 +35,6 @@ def register(db, session, user):
 
 def now_paris():
     return datetime.now(SESSION_TIMEZONE).replace(tzinfo=None)
-
-
-def test_guest_keeps_access_during_grace_then_loses_it(client, db):
-    guest = make_user(db, role="guest")
-    # Ended within the grace period: still allowed
-    end = now_paris() - GUEST_ACCESS_GRACE + timedelta(minutes=30)
-    session = make_session(db, end - timedelta(hours=2), end)
-    register(db, session, guest)
-    assert client.get("/api/v1/sessions", headers=auth_headers(guest)).status_code == 200
-
-    # Ended more than the grace period ago: access revoked
-    end = now_paris() - GUEST_ACCESS_GRACE - timedelta(minutes=30)
-    session.date, session.end_time = end.date(), end.time()
-    db.commit()
-    assert client.get("/api/v1/sessions", headers=auth_headers(guest)).status_code == 401
 
 
 def test_guest_without_session_has_no_access_but_member_does(client, db):

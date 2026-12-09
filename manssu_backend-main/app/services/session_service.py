@@ -22,9 +22,10 @@ from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService
 
 
-# Guests keep access until shortly after the end of their last session.
+# A guest's access ends at 23:00 (Paris) on the day of their last séance, validated as a member
+# that day or not. A séance that runs past 23:00 is never cut in the middle.
 SESSION_TIMEZONE = ZoneInfo("Europe/Paris")
-GUEST_ACCESS_GRACE = timedelta(hours=2)
+GUEST_ACCESS_CUTOFF = time(23, 0)
 GUEST_ACCESS_ENDED_MESSAGE = (
     "Votre accès invité a pris fin après votre dernière séance. "
     "Contactez l'association pour être invité à une nouvelle séance."
@@ -104,31 +105,40 @@ class SessionService:
         # Default: keep current status
         return session.status
 
-    def guest_has_access(self, user_id: str) -> bool:
+    def guest_has_access(self, user_id: str, now: Optional[datetime] = None) -> bool:
         """
-        A guest keeps access while at least one of their sessions is upcoming,
-        ongoing, or ended less than GUEST_ACCESS_GRACE ago. Access is derived
-        from registrations, so a new invite (or an admin adding a session)
-        restores it automatically.
+        A guest keeps access until GUEST_ACCESS_CUTOFF (23:00) on the day of their last séance, or
+        until that séance really ends when it runs later. Access is derived from registrations, so a
+        new invite (or an admin adding a session) restores it automatically. `now` is injectable for
+        tests.
         """
-        now = datetime.now(SESSION_TIMEZONE)
+        now = now or datetime.now(SESSION_TIMEZONE)
         sessions = self.db.query(Session).join(
             SessionRegistration, SessionRegistration.session_id == Session.id
         ).filter(
             SessionRegistration.user_id == user_id,
             Session.status != "cancelled",
-            or_(Session.date.is_(None), Session.date >= (now - GUEST_ACCESS_GRACE).date())
+            # a séance that crossed midnight started the day before
+            or_(Session.date.is_(None), Session.date >= (now - timedelta(days=1)).date())
         ).all()
 
         for session in sessions:
             if session.date is None:
                 return True  # Not scheduled yet: still upcoming
-            # Without an end time, the session is considered to last the whole day
-            end_time = session.end_time or time(23, 59)
-            end = datetime.combine(session.date, end_time, tzinfo=SESSION_TIMEZONE)
-            if now <= end + GUEST_ACCESS_GRACE:
+            if now <= self._guest_cutoff(session):
                 return True
         return False
+
+    @staticmethod
+    def _guest_cutoff(session: Session) -> datetime:
+        cutoff = datetime.combine(session.date, GUEST_ACCESS_CUTOFF, tzinfo=SESSION_TIMEZONE)
+        if session.end_time is None:
+            return cutoff
+        end_day = session.date
+        if session.start_time is not None and session.end_time < session.start_time:
+            end_day = session.date + timedelta(days=1)  # ends after midnight
+        end = datetime.combine(end_day, session.end_time, tzinfo=SESSION_TIMEZONE)
+        return max(cutoff, end)
 
     def get_sessions(
         self,
