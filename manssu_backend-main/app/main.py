@@ -12,6 +12,7 @@ from starlette.types import Message
 from starlette.responses import StreamingResponse
 import io
 from app.core.config import settings
+from app.core.log_redaction import redact
 from app.dependencies import block_guests
 
 # Configure console logging (captured by Vercel's function logs in production)
@@ -129,9 +130,10 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         request_payload = None
         if request_body:
             try:
-                request_payload = json.loads(request_body.decode('utf-8'))
+                request_payload = redact(json.loads(request_body.decode('utf-8')))
             except (json.JSONDecodeError, UnicodeDecodeError):
-                request_payload = request_body.decode('utf-8', errors='replace')
+                # Not JSON (multipart, form data...): its content is never logged
+                request_payload = None
         
         # Build comprehensive request log
         request_log = {
@@ -142,7 +144,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             "headers": dict(request.headers),
             "client": f"{request.client.host}:{request.client.port}" if request.client else "unknown",
             "body": request_payload if request_payload else None,
-            "body_raw": request_body.decode('utf-8', errors='replace') if request_body else None
         }
         
         logger.info("=" * 80)
@@ -153,7 +154,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         if request_payload:
             logger.info(f"Request Body: {json.dumps(request_payload, indent=2, ensure_ascii=False)}")
         elif request_body:
-            logger.info(f"Request Body (raw): {request_log['body_raw'][:500]}")  # Limit to 500 chars
+            logger.info(f"Request Body: [non JSON, {len(request_body)} bytes, not logged]")
         
         try:
             response = await call_next(request)
@@ -171,9 +172,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                 # Direct access to body (JSONResponse, etc.)
                 response_body = response.body
                 try:
-                    response_payload = json.loads(response_body.decode('utf-8'))
+                    response_payload = redact(json.loads(response_body.decode('utf-8')))
                 except (json.JSONDecodeError, UnicodeDecodeError):
-                    response_payload = response_body.decode('utf-8', errors='replace')[:2000]
+                    response_payload = f"[non JSON, {len(response_body)} bytes, not logged]"
             else:
                 # Try to read from body_iterator if available
                 try:
@@ -183,9 +184,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                             chunks.append(chunk)
                         response_body = b''.join(chunks)
                         try:
-                            response_payload = json.loads(response_body.decode('utf-8'))
+                            response_payload = redact(json.loads(response_body.decode('utf-8')))
                         except (json.JSONDecodeError, UnicodeDecodeError):
-                            response_payload = response_body.decode('utf-8', errors='replace')[:2000]
+                            response_payload = f"[non JSON, {len(response_body)} bytes, not logged]"
                         # Recreate the response with the body we read
                         response = Response(
                             content=response_body,
@@ -202,7 +203,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             logger.info(f"RESPONSE [{request_id}] {response.status_code} - {process_time:.3f}s")
             logger.info(f"Response Headers: {json.dumps(response_headers, indent=2)}")
             if response_payload:
-                if isinstance(response_payload, str) and "not captured" in response_payload:
+                if isinstance(response_payload, str):
                     logger.info(f"Response Body: {response_payload}")
                 else:
                     logger.info(f"Response Body: {json.dumps(response_payload, indent=2, ensure_ascii=False)}")

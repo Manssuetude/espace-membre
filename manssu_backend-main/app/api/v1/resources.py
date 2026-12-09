@@ -216,11 +216,14 @@ async def update_resource(
     current_user = Depends(get_current_user)
 ):
     """
-    Update resource.
+    Update resource. Only its creator or an admin can edit it.
     """
     service = ResourceService(db)
-    resource = service.update_resource(resource_id, data)
-    
+    try:
+        resource = service.update_resource(resource_id, data, actor=current_user)
+    except PermissionError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+
     if not resource:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

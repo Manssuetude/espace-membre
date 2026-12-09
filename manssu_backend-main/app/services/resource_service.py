@@ -4,6 +4,7 @@ from typing import Optional, List
 from datetime import datetime, timezone, date as date_type
 
 from app.models.resource import Resource
+from app.models.user import User
 from app.models.session import Session as SessionModel
 from app.schemas.resource import (
     CreateResourceRequest,
@@ -235,13 +236,18 @@ class ResourceService:
     def update_resource(
         self,
         resource_id: str,
-        data: UpdateResourceRequest
+        data: UpdateResourceRequest,
+        actor: User
     ) -> Optional[ResourceResponse]:
-        """Update resource"""
+        """Update resource. Only its creator or an admin may do it (PermissionError otherwise)."""
         resource = self.db.query(Resource).filter(Resource.id == resource_id).first()
         if not resource:
             return None
-        
+
+        is_admin = actor.role in ("admin", "super_admin")
+        if not is_admin and str(resource.created_by) != str(actor.id):
+            raise PermissionError("Seul l'auteur de la ressource peut la modifier")
+
         if data.title is not None:
             resource.title = data.title
         if data.description is not None:

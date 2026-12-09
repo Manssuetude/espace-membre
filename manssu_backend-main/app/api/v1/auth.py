@@ -15,7 +15,7 @@ from app.schemas.auth import (
     GuestRegisterRequest
 )
 from app.schemas.common import APIResponse
-from app.services.auth_service import AuthService
+from app.services.auth_service import AuthService, OTPRateLimited
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -33,9 +33,6 @@ async def send_otp(
     Only works for registered users.
     """
     logger.info(f"Send OTP request for email: {data.email}")
-    logger.info(f"Request headers: {dict(request.headers)}")
-    logger.info(f"Request method: {request.method}")
-    
     service = AuthService(db)
     try:
         result = service.send_otp(data.email)
@@ -46,6 +43,9 @@ async def send_otp(
             data=result.model_dump(),
             message="OTP envoyé avec succès"
         )
+    except OTPRateLimited as e:
+        logger.warning(f"OTP send throttled for {data.email}")
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
     except ValueError as e:
         logger.warning(f"OTP send failed for {data.email}: {str(e)}")
         raise HTTPException(
@@ -137,6 +137,8 @@ async def send_otp_for_invite(
             data=result.model_dump(),
             message="OTP envoyé avec succès"
         )
+    except OTPRateLimited as e:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e))
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

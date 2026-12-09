@@ -268,7 +268,6 @@ class MailerSendEmailService:
         """
         logger.info(f"🔐 Preparing OTP email")
         logger.info(f"   Recipient: {to_name} <{to_email}>")
-        logger.info(f"   OTP Code: {otp_code}")
         
         expiration_minutes = settings.OTP_EXPIRY_MINUTES
         logger.debug(f"   OTP Expiration: {expiration_minutes} minutes")
