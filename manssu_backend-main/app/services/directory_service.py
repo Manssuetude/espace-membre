@@ -7,7 +7,7 @@ from typing import Dict, List, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.permissions import ADMIN_ROLES, BUREAU, in_commission
+from app.core.permissions import ADMIN_ROLES, BUREAU, in_commission, normalize
 from app.core.profile import effective_visibility
 from app.models.user import User
 from app.models.user_award import UserAwardWin
@@ -43,6 +43,48 @@ class DirectoryService:
         )
         return {
             "data": self._cards(viewer, users),
+            "total": total,
+            "page": page,
+            "limit": limit,
+            "totalPages": (total + limit - 1) // limit,
+        }
+
+    def search_skills(self, viewer: User, search: Optional[str], page: int, limit: int) -> dict:
+        """Members who listed skills, matching the search (case and accents ignored), for commission
+        leaders and admins. A member who set their skills to private is not found."""
+        term = normalize(search or "")
+        is_admin = viewer.role in ADMIN_ROLES
+        is_bureau = is_admin or in_commission(self.db, viewer, (BUREAU,))
+
+        found = []
+        candidates = self._population().filter(User.skills.isnot(None)).all()
+        for user in sorted(candidates, key=lambda u: (u.last_name.lower(), u.first_name.lower(), str(u.id))):
+            skills = user.skills or []
+            audience = effective_visibility(user)["skills"]
+            if not skills or not (is_admin or audience == "members" or (audience == "bureau" and is_bureau)):
+                continue
+            matched = [s for s in skills if term in normalize(s)] if term else []
+            if term and not matched:
+                continue
+            found.append((user, skills, matched))
+
+        total = len(found)
+        window = found[(page - 1) * limit: page * limit]
+        commissions = MemberManagementService(self.db).commissions_by_user([u.id for u, _, _ in window])
+        return {
+            "data": [
+                {
+                    "id": str(user.id),
+                    "firstName": user.first_name,
+                    "lastName": user.last_name,
+                    "name": f"{user.first_name} {user.last_name}".strip(),
+                    "avatar": user.avatar_url,
+                    "skills": skills,
+                    "matched": matched,
+                    "commissions": commissions.get(str(user.id), []),
+                }
+                for user, skills, matched in window
+            ],
             "total": total,
             "page": page,
             "limit": limit,
@@ -112,6 +154,8 @@ class DirectoryService:
             card["birthday"] = user.date_of_birth.strftime("%m-%d")  # day and month: the year is never shown
         if shown("jobTitle") and user.job_title:
             card["jobTitle"] = user.job_title
+        if shown("skills") and user.skills:
+            card["skills"] = user.skills
         if shown("socialLinks") and user.social_links:
             card["socialLinks"] = sorted(user.social_links, key=lambda link: _LINK_ORDER.get(link.get("type"), 99))
         if (is_owner or is_bureau) and (user.emergency_contact_name or user.emergency_contact_phone):

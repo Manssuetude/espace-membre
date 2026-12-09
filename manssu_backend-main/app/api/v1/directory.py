@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.core.permissions import admin_or_commission_leader
 from app.dependencies import get_current_user
 from app.schemas.common import APIResponse
 from app.services.directory_service import DirectoryService
@@ -25,6 +26,21 @@ async def list_directory(
     its owner opened to the reader (see the profile visibility settings); guests are not listed.
     """
     return APIResponse(success=True, data=DirectoryService(db).list_cards(current_user, search, page, limit))
+
+
+@router.get("/skills", response_model=APIResponse)
+async def search_skills(
+    search: Optional[str] = Query(None, description="A skill, e.g. photographie"),
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user=Depends(admin_or_commission_leader),
+):
+    """
+    Skills directory: members who listed skills matching the search. For commission leaders and
+    admins; members who made their skills private are not found.
+    """
+    return APIResponse(success=True, data=DirectoryService(db).search_skills(current_user, search, page, limit))
 
 
 @router.get("/{user_id}", response_model=APIResponse)

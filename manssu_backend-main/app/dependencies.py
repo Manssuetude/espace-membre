@@ -17,7 +17,13 @@ security = HTTPBearer()
 # While the profile or the required forms are pending the API stays closed, except what the person
 # needs to get out of that state: log in/out, their own profile, and the obligations themselves.
 OBLIGATIONS_EXEMPT_PREFIXES = ("/api/v1/auth/", "/api/v1/obligations")
-OBLIGATIONS_EXEMPT_ROUTES = {("GET", "/api/v1/users/me"), ("PATCH", "/api/v1/users/me")}
+OBLIGATIONS_EXEMPT_ROUTES = {
+    ("GET", "/api/v1/users/me"),
+    ("PATCH", "/api/v1/users/me"),
+    # Data rights never wait for the profile to be filled
+    ("GET", "/api/v1/users/me/export"),
+    ("POST", "/api/v1/users/me/delete"),
+}
 
 
 def _enforce_obligations(request: Request, user, db: Session) -> None:

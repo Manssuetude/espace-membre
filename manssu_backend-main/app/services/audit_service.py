@@ -20,6 +20,7 @@ class AuditAction:
     USER_PROMOTED = "user.promoted_to_member"
     USER_DELETED = "user.deleted"
     USER_REMOVED = "user.removed"
+    USER_ANONYMIZED = "user.anonymized"
     GUEST_REFUSED = "guest.refused"
     USER_MEMBERSHIP_CONFIRMED = "user.membership_confirmed"
     EMAIL_TEMPLATE_UPDATED = "email_template.updated"

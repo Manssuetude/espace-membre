@@ -1,11 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Query
 from sqlalchemy.orm import Session
+import json
 from typing import Optional
+
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
 from app.database import get_db
 from app.dependencies import get_current_user, get_current_admin, block_guests
 from app.schemas.user import UserCreate, UserUpdate, UserResponse
 from app.schemas.common import APIResponse, PaginatedResponse
+from app.services.avatar_service import AvatarError, AvatarService, StorageNotConfigured
+from app.services.privacy_service import PrivacyService
 from app.services.user_service import UserService
 from app.models.user import User
 
@@ -30,6 +36,82 @@ async def get_my_profile(
         success=True,
         data=user.model_dump()
     )
+
+
+@router.get("/me/export")
+async def export_my_data(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Download everything held about the logged in person (profile and history) as JSON."""
+    data = PrivacyService(db).export(current_user)
+    return Response(
+        content=json.dumps(data, ensure_ascii=False, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="mes-donnees-manssuetude.json"'},
+    )
+
+
+class DeleteAccountRequest(BaseModel):
+    email: str = Field(..., description="The person's own email, typed to confirm")
+
+
+@router.post("/me/delete", response_model=APIResponse)
+async def delete_my_account(
+    data: DeleteAccountRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Delete the logged in person's account by anonymization: everything that identifies them is erased
+    and the account is locked, the participation history stays (anonymous) for the statistics.
+    The person confirms by typing their own email. Irreversible.
+    """
+    if data.email.strip().lower() != current_user.email.lower():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Saisissez votre adresse e-mail pour confirmer la suppression"
+        )
+    try:
+        PrivacyService(db).anonymize(current_user)
+    except PrivacyService.LastSuperAdmin:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Vous êtes le seul super administrateur : désignez-en un autre avant de supprimer votre compte"
+        )
+    return APIResponse(success=True, message="Votre compte a été supprimé")
+
+
+@router.post("/me/avatar", response_model=APIResponse)
+async def upload_my_avatar(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Upload the profile photo (PNG, JPEG or WebP, 2 MB max). The file is checked on its content, the
+    previous photo is removed from storage. Cropping is done by the client before sending.
+    """
+    try:
+        url = AvatarService(db).set_avatar(current_user, file)
+    except AvatarError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except StorageNotConfigured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="L'envoi de photo n'est pas disponible pour le moment"
+        )
+    return APIResponse(success=True, data={"avatar": url}, message="Photo de profil mise à jour")
+
+
+@router.delete("/me/avatar", response_model=APIResponse)
+async def remove_my_avatar(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Remove the profile photo."""
+    AvatarService(db).remove_avatar(current_user)
+    return APIResponse(success=True, message="Photo de profil supprimée")
 
 
 @router.patch("/me", response_model=APIResponse)
@@ -58,6 +140,7 @@ async def update_my_profile(
         emergencyContactPhone=data.emergencyContactPhone,
         jobTitle=data.jobTitle,
         socialLinks=data.socialLinks,
+        skills=data.skills,
         fieldVisibility=data.fieldVisibility,
         photoRefused=data.photoRefused,
         videoRefused=data.videoRefused,

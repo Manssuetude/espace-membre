@@ -133,6 +133,7 @@ def test_defaults_keep_the_phone_private(client, db):
 
     assert visibility == {
         "phone": "private", "email": "members", "dateOfBirth": "members", "jobTitle": "members", "socialLinks": "members",
+        "skills": "members",
     }
 
 

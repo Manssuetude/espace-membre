@@ -15,6 +15,7 @@ DEFAULT_VISIBILITY: Dict[str, str] = {
     "dateOfBirth": "members",
     "jobTitle": "members",
     "socialLinks": "members",
+    "skills": "members",
 }
 VISIBILITY_FIELDS = tuple(DEFAULT_VISIBILITY)
 AUDIENCES = ("private", "bureau", "members")
@@ -27,6 +28,8 @@ REQUIRED_FIELDS: Dict[str, str] = {
     "emergencyContactPhone": "emergency_contact_phone",
 }
 
+MAX_SKILLS = 30
+MAX_SKILL_LENGTH = 60
 SOCIAL_LINK_TYPES = ("linkedin", "website", "twitter", "instagram", "github", "other")
 MAX_SOCIAL_LINKS = 8
 

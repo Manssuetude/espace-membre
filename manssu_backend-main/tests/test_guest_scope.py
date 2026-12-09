@@ -150,6 +150,9 @@ GUEST_REACHABLE = {
     ("DELETE", "/api/v1/sessions/{session_id}/register"),
     ("POST", "/api/v1/attendance/scan"),
     ("GET", "/api/v1/obligations"),  # answers "nothing to do" to a guest
+    # Data rights and the photo apply to guests too (the POST routes answer 422 to an empty body)
+    ("GET", "/api/v1/users/me/export"),
+    ("DELETE", "/api/v1/users/me/avatar"),
     ("GET", "/api/v1/invites/validate/{code}"),
 }
 

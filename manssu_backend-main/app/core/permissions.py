@@ -83,3 +83,14 @@ def commission_people(db: Session, prefixes: Iterable[str], leaders_only: bool =
     if not ids:
         return []
     return db.query(User).filter(User.id.in_(ids), User.status == "active").all()
+
+
+def leads_an_active_commission(db: Session, user) -> bool:
+    return db.query(Commission.id).filter(Commission.status == "active", Commission.leader_id == user.id).first() is not None
+
+
+def admin_or_commission_leader(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """FastAPI dependency: admins and the leaders of an active commission."""
+    if current_user.role in ADMIN_ROLES or leads_an_active_commission(db, current_user):
+        return current_user
+    raise ForbiddenException("Accès réservé aux chefs de commission et aux administrateurs")

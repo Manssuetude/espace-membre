@@ -81,6 +81,10 @@ class R2StorageService:
         # Persist object key. Temporary signed URLs are generated on read.
         return key, file_size
 
+    def public_url(self, key: str) -> Optional[str]:
+        """Stable public URL of a stored object, or None when R2_PUBLIC_BASE_URL is not configured."""
+        return f"{self.public_base_url}/{key}" if self.public_base_url else None
+
     def download(self, file_reference: str) -> bytes:
         """Read a stored file back, e.g. to attach it to an email."""
         key = self._extract_key_from_reference(file_reference)

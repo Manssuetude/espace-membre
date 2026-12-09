@@ -36,6 +36,7 @@ class User(Base):
     emergency_contact_name = Column(String(150), nullable=True)
     emergency_contact_phone = Column(String(30), nullable=True)
     job_title = Column(String(150), nullable=True)
+    skills = Column(JSONB, nullable=True)  # ["Droit des associations", "Photographie"]
     social_links = Column(JSONB, nullable=True)  # [{"type": "linkedin", "url": "https://..."}]
     field_visibility = Column(JSONB, nullable=True)  # {"phone": "members", ...}
     photo_refused = Column(Boolean, nullable=False, default=False, server_default="false")

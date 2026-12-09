@@ -78,7 +78,7 @@ class UserService:
         if cached_data is not None:
             return cached_data
         
-        query = self.db.query(User)
+        query = self.db.query(User).filter(User.status != "deleted")  # anonymized accounts are not listed
         
         # If member_only, restrict to active members (including admins) for non-admin viewers
         if member_only:
@@ -340,6 +340,8 @@ class UserService:
             user.job_title = data.jobTitle.strip() or None
         if data.socialLinks is not None:
             user.social_links = [link.model_dump() for link in data.socialLinks]
+        if data.skills is not None:
+            user.skills = data.skills
         if data.fieldVisibility is not None:
             # Merged over what the member already chose, so changing one field keeps the others
             user.field_visibility = {**(user.field_visibility or {}), **data.fieldVisibility}
@@ -583,6 +585,7 @@ class UserService:
         "emergencyContactPhone": "emergency_contact_phone",
         "jobTitle": "job_title",
         "socialLinks": "social_links",
+        "skills": "skills",
         "fieldVisibility": "field_visibility",
         "photoRefused": "photo_refused",
         "videoRefused": "video_refused",
@@ -819,6 +822,7 @@ class UserService:
             emergencyContactPhone=user.emergency_contact_phone,
             jobTitle=user.job_title,
             socialLinks=user.social_links or [],
+            skills=user.skills or [],
             fieldVisibility=effective_visibility(user),
             photoRefused=user.photo_refused,
             videoRefused=user.video_refused,

@@ -40,8 +40,8 @@ class MemberManagementService:
         )
 
     def _base(self) -> Query:
-        """Everybody but guests: they are not members and never show here."""
-        return self.db.query(User).filter(User.role != "guest")
+        """Everybody but guests (not members) and deleted accounts (anonymized, no longer anyone)."""
+        return self.db.query(User).filter(User.role != "guest", User.status != "deleted")
 
     def _filtered(self, filters: MemberFilters) -> Query:
         query = self._base()

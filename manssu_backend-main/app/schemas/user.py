@@ -2,7 +2,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import Literal, Optional, List, Dict
 from datetime import date, datetime
 
-from app.core.profile import AUDIENCES, MAX_SOCIAL_LINKS, SOCIAL_LINK_TYPES, VISIBILITY_FIELDS
+from app.core.profile import AUDIENCES, MAX_SKILLS, MAX_SKILL_LENGTH, MAX_SOCIAL_LINKS, SOCIAL_LINK_TYPES, VISIBILITY_FIELDS
 
 SocialLinkType = Literal["linkedin", "website", "twitter", "instagram", "github", "other"]
 
@@ -62,12 +62,34 @@ class UserUpdate(BaseModel):
     emergencyContactPhone: Optional[str] = Field(None, min_length=6, max_length=30)
     jobTitle: Optional[str] = Field(None, max_length=150)
     socialLinks: Optional[List[SocialLink]] = None
+    skills: Optional[List[str]] = None
     fieldVisibility: Optional[Dict[str, str]] = None
     photoRefused: Optional[bool] = None
     videoRefused: Optional[bool] = None
 
     class Config:
         populate_by_name = True
+
+    @field_validator("skills")
+    @classmethod
+    def clean_skills(cls, value: Optional[List[str]]) -> Optional[List[str]]:
+        """Trimmed, blanks dropped, duplicates (ignoring case) dropped, bounded."""
+        if value is None:
+            return value
+        cleaned: List[str] = []
+        seen = set()
+        for item in value:
+            skill = " ".join(item.split())
+            if not skill:
+                continue
+            if len(skill) > MAX_SKILL_LENGTH:
+                raise ValueError(f"Une compétence fait {MAX_SKILL_LENGTH} caractères au maximum")
+            if skill.lower() not in seen:
+                seen.add(skill.lower())
+                cleaned.append(skill)
+        if len(cleaned) > MAX_SKILLS:
+            raise ValueError(f"{MAX_SKILLS} compétences au maximum")
+        return cleaned
 
     @field_validator("dateOfBirth")
     @classmethod
@@ -117,6 +139,7 @@ class UserResponse(UserBase):
     emergencyContactPhone: Optional[str] = None
     jobTitle: Optional[str] = None
     socialLinks: Optional[List[Dict]] = None
+    skills: Optional[List[str]] = None
     fieldVisibility: Optional[Dict[str, str]] = None
     photoRefused: Optional[bool] = None
     videoRefused: Optional[bool] = None
