@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -41,6 +41,7 @@ async def get_window_status(
 @router.post("/window/open", response_model=APIResponse)
 async def open_window(
     data: OpenWindowRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user = Depends(get_current_admin)
 ):
@@ -48,7 +49,7 @@ async def open_window(
     Open a new theme proposal window (Admin only).
     """
     service = ThemeService(db)
-    result = service.open_window(data, str(current_user.id))
+    result = service.open_window(data, str(current_user.id), background_tasks)
     
     return APIResponse(
         success=True,
@@ -86,6 +87,7 @@ async def extend_window(
 @router.post("/window/{window_id}/close", response_model=APIResponse)
 async def close_window(
     window_id: str,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user = Depends(get_current_admin)
 ):
@@ -93,7 +95,7 @@ async def close_window(
     Close a theme proposal window (Admin only).
     """
     service = ThemeService(db)
-    success = service.close_window(window_id)
+    success = service.close_window(window_id, background_tasks)
     
     if not success:
         raise HTTPException(

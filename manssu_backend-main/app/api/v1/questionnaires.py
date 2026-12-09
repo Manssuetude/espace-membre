@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -79,6 +79,7 @@ async def get_questionnaire(
 async def update_questionnaire(
     questionnaire_id: str,
     data: UpdateQuestionnaireRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_admin),
 ):
@@ -87,7 +88,7 @@ async def update_questionnaire(
     """
     service = QuestionnaireService(db)
     try:
-        questionnaire = service.update_questionnaire(questionnaire_id, data)
+        questionnaire = service.update_questionnaire(questionnaire_id, data, background_tasks)
     except ValueError as e:
         # For example, trying to modify questions on a non-draft questionnaire
         raise HTTPException(

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -64,6 +64,7 @@ async def get_poll(
 @router.post("", response_model=APIResponse)
 async def create_poll(
     data: CreatePollRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user = Depends(get_current_admin)
 ):
@@ -71,8 +72,8 @@ async def create_poll(
     Create a new poll (Admin only).
     """
     service = PollService(db)
-    poll = service.create_poll(data)
-    
+    poll = service.create_poll(data, background_tasks)
+
     return APIResponse(
         success=True,
         data=poll.model_dump(),

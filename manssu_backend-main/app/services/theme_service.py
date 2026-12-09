@@ -19,6 +19,8 @@ from app.schemas.theme import (
 )
 from app.schemas.common import PaginatedResponse
 from app.services.email_service import ResendEmailService
+from app.services.bulk_email import active_member_recipients, dispatch_bulk
+from fastapi import BackgroundTasks
 from app.schemas.user import UserSummary
 from app.core.cache import list_cache, dashboard_cache
 
@@ -91,7 +93,12 @@ class ThemeService:
                 userProposals=user_proposals
             )
     
-    def open_window(self, data: OpenWindowRequest, created_by: str) -> ThemeWindowResponse:
+    def open_window(
+        self,
+        data: OpenWindowRequest,
+        created_by: str,
+        background_tasks: Optional[BackgroundTasks] = None
+    ) -> ThemeWindowResponse:
         """
         Open a new theme proposal window (Admin only).
         
@@ -146,23 +153,14 @@ class ThemeService:
             logger.info(f"Sending emails for earliest window {window.id} with end_date {end_date}")
         
         if should_send_emails:
-            from app.models.user import User
-            
-            email_service = ResendEmailService()
-            active_users = self.db.query(User).filter(
-                User.status == "active",
-                User.role != "guest"
-            ).all()
-            
-            end_date_str = end_date.strftime("%d/%m/%Y")
-            logger.info(f"Sending theme window opened emails to {len(active_users)} active users")
-            for user in active_users:
-                email_service.send_theme_window_opened_email(
-                    to_email=user.email,
-                    to_name=f"{user.first_name} {user.last_name}",
-                    end_date=end_date_str
-                )
-            logger.info(f"Finished sending theme window opened emails")
+            recipients = active_member_recipients(self.db)
+            logger.info(f"Sending theme window opened emails to {len(recipients)} active users")
+            dispatch_bulk(
+                background_tasks,
+                ResendEmailService().send_theme_window_opened_email,
+                recipients,
+                end_date=end_date.strftime("%d/%m/%Y"),
+            )
         else:
             logger.info(f"Skipped sending theme window opened emails to prevent duplicates")
         
@@ -207,7 +205,7 @@ class ThemeService:
             isActive=window.is_active
         )
     
-    def close_window(self, window_id: str) -> bool:
+    def close_window(self, window_id: str, background_tasks: Optional[BackgroundTasks] = None) -> bool:
         """Close a theme proposal window"""
         # Handle special case: "current" means the active window
         if window_id == "current":
@@ -233,20 +231,12 @@ class ThemeService:
         self.db.commit()
         self._invalidate_cache()
         
-        # Send email notifications to all active members
-        from app.models.user import User
-        email_service = ResendEmailService()
-        active_users = self.db.query(User).filter(
-            User.status == "active",
-            User.role != "guest"
-        ).all()
-        
-        for user in active_users:
-            email_service.send_theme_window_closed_email(
-                to_email=user.email,
-                to_name=f"{user.first_name} {user.last_name}"
-            )
-        
+        dispatch_bulk(
+            background_tasks,
+            ResendEmailService().send_theme_window_closed_email,
+            active_member_recipients(self.db),
+        )
+
         return True
     
     def get_themes(
@@ -535,7 +525,8 @@ class ThemeService:
     def create_theme_selection_poll(
         self,
         theme_ids: List[str],
-        session_id: str
+        session_id: str,
+        background_tasks: Optional[BackgroundTasks] = None
     ) -> dict:
         """
         Create a poll for theme selection from active window and close the window.
@@ -632,25 +623,17 @@ class ThemeService:
         self._invalidate_cache()
         self.db.refresh(poll)
         
-        # Send email notifications to all active members
-        from app.models.user import User
-        email_service = ResendEmailService()
-        active_users = self.db.query(User).filter(
-            User.status == "active",
-            User.role != "guest"
-        ).all()
-        
         # Get first question text for email
         first_question_text = question.question
-        
-        for user in active_users:
-            email_service.send_theme_poll_created_email(
-                to_email=user.email,
-                to_name=f"{user.first_name} {user.last_name}",
-                poll_title=poll.title,
-                poll_question=first_question_text
-            )
-        
+
+        dispatch_bulk(
+            background_tasks,
+            ResendEmailService().send_theme_poll_created_email,
+            active_member_recipients(self.db),
+            poll_title=poll.title,
+            poll_question=first_question_text,
+        )
+
         # Get all options from the question
         options = self.db.query(PollOption).filter(
             PollOption.question_id == question.id
