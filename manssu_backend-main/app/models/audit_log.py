@@ -1,8 +1,7 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String
+from sqlalchemy import Column, DateTime, ForeignKey, Index, String, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.database import Base
 import uuid
-from datetime import datetime
 
 
 class AuditLog(Base):
@@ -22,6 +21,8 @@ class AuditLog(Base):
     target_label = Column(String(255), nullable=True)
     before = Column(JSONB, nullable=True)
     after = Column(JSONB, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    # Stamped by the database with clock_timestamp(), which moves forward between two rows of the
+    # same transaction (now() and Python clocks can tie), so newest first is a stable order.
+    created_at = Column(DateTime, nullable=False, server_default=text("timezone('utc', clock_timestamp())"), index=True)
 
     __table_args__ = (Index("idx_audit_log_target", "target_type", "target_id"),)
