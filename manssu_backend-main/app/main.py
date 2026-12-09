@@ -48,7 +48,7 @@ if not os.environ.get("VERCEL"):
 logger = logging.getLogger(__name__)
 
 # Import routers
-from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards
+from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log
 
 app = FastAPI(
     title="MANSSU API",
@@ -365,6 +365,7 @@ app.include_router(commissions.router, prefix="/api/v1/commissions", tags=["Comm
 app.include_router(library.router, prefix="/api/v1/library", tags=["Library"], dependencies=members_only)
 app.include_router(awards.router, prefix="/api/v1/awards", tags=["Awards"], dependencies=members_only)
 app.include_router(user_awards.router, prefix="/api/v1/award-wins", tags=["Award Wins"], dependencies=members_only)
+app.include_router(audit_log.router, prefix="/api/v1/audit-log", tags=["Audit"], dependencies=members_only)
 
 
 # Root endpoint

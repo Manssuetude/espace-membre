@@ -147,7 +147,7 @@ async def create_user(
     Create a new user (Admin only).
     """
     service = UserService(db)
-    user = service.create_user(data)
+    user = service.create_user(data, actor=current_user)
     
     return APIResponse(
         success=True,
@@ -169,7 +169,7 @@ async def update_user(
     """
     service = UserService(db)
     try:
-        user = service.update_user(user_id, data, current_user.role)
+        user = service.update_user(user_id, data, current_user.role, actor=current_user)
         
         if not user:
             raise HTTPException(
@@ -201,7 +201,7 @@ async def suspend_user(
     """
     service = UserService(db)
     try:
-        user = service.suspend_user(user_id, current_user.role)
+        user = service.suspend_user(user_id, current_user.role, actor=current_user)
         
         if not user:
             raise HTTPException(
@@ -233,7 +233,7 @@ async def unsuspend_user(
     """
     service = UserService(db)
     try:
-        user = service.unsuspend_user(user_id, current_user.role)
+        user = service.unsuspend_user(user_id, current_user.role, actor=current_user)
         
         if not user:
             raise HTTPException(
@@ -265,7 +265,7 @@ async def upgrade_guest_to_member(
     """
     service = UserService(db)
     try:
-        user = service.upgrade_guest_to_member(user_id)
+        user = service.upgrade_guest_to_member(user_id, actor=current_user)
         
         if not user:
             raise HTTPException(
@@ -297,7 +297,7 @@ async def delete_user(
     """
     service = UserService(db)
     try:
-        success = service.delete_user(user_id, current_user.role)
+        success = service.delete_user(user_id, current_user.role, actor=current_user)
         
         if not success:
             raise HTTPException(

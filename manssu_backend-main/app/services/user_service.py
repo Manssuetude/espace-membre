@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import logging
 
 from app.models.user import User
+from app.services.audit_service import AuditAction, AuditService
 from app.models.session import SessionRegistration, Session
 from app.models.feedback import Feedback
 from app.models.theme import Theme
@@ -241,7 +242,7 @@ class UserService:
             return None
         return self._user_to_dict(user, include_history=include_history)
     
-    def create_user(self, data: UserCreate) -> UserResponse:
+    def create_user(self, data: UserCreate, actor: Optional[User] = None) -> UserResponse:
         """Create a new user"""
         user = User(
             email=data.email,
@@ -255,6 +256,15 @@ class UserService:
             member_since=datetime.now(timezone.utc)
         )
         self.db.add(user)
+        self.db.flush()  # assigns the id used by the audit entry
+        AuditService(self.db).record(
+            actor,
+            AuditAction.USER_CREATED,
+            "user",
+            str(user.id),
+            target_label=user.email,
+            after={"role": user.role, "status": user.status},
+        )
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
@@ -269,7 +279,13 @@ class UserService:
         
         return self._user_to_dict(user)
     
-    def update_user(self, user_id: str, data: UserUpdate, current_user_role: Optional[str] = None) -> Optional[UserResponse]:
+    def update_user(
+        self,
+        user_id: str,
+        data: UserUpdate,
+        current_user_role: Optional[str] = None,
+        actor: Optional[User] = None
+    ) -> Optional[UserResponse]:
         """
         Update user.
         
@@ -295,6 +311,8 @@ class UserService:
             if data.status is not None and current_user_role != "super_admin":
                 raise ValueError("Seuls les super administrateurs peuvent modifier le statut d'autres administrateurs")
         
+        snapshot = self._audited_snapshot(user)
+
         # Track if email is being changed
         old_email = user.email
         old_role = user.role
@@ -326,10 +344,11 @@ class UserService:
             user.status = data.status
         
         user.updated_at = datetime.now(timezone.utc)
+        self._record_update(actor, user, snapshot)
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
-        
+
         # Send email notification if email was changed
         if email_changed:
             email_service = ResendEmailService()
@@ -346,7 +365,7 @@ class UserService:
         
         return self._user_to_dict(user)
     
-    def suspend_user(self, user_id: str, current_user_role: str) -> Optional[UserResponse]:
+    def suspend_user(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> Optional[UserResponse]:
         """
         Suspend a user.
         
@@ -370,6 +389,10 @@ class UserService:
         
         user.status = "suspended"
         user.updated_at = datetime.now(timezone.utc)
+        AuditService(self.db).record(
+            actor, AuditAction.USER_SUSPENDED, "user", str(user.id),
+            target_label=user.email, before={"status": "active"}, after={"status": "suspended"},
+        )
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
@@ -389,7 +412,7 @@ class UserService:
         
         return self._user_to_dict(user)
     
-    def unsuspend_user(self, user_id: str, current_user_role: str) -> Optional[UserResponse]:
+    def unsuspend_user(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> Optional[UserResponse]:
         """
         Unsuspend a user (reactivate their account).
         
@@ -417,6 +440,10 @@ class UserService:
         
         user.status = "active"
         user.updated_at = datetime.now(timezone.utc)
+        AuditService(self.db).record(
+            actor, AuditAction.USER_REACTIVATED, "user", str(user.id),
+            target_label=user.email, before={"status": "suspended"}, after={"status": "active"},
+        )
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
@@ -436,7 +463,7 @@ class UserService:
         
         return self._user_to_dict(user)
     
-    def upgrade_guest_to_member(self, user_id: str) -> Optional[UserResponse]:
+    def upgrade_guest_to_member(self, user_id: str, actor: Optional[User] = None) -> Optional[UserResponse]:
         """
         Upgrade a guest user to member.
         
@@ -458,13 +485,17 @@ class UserService:
         
         user.role = "member"
         user.updated_at = datetime.now(timezone.utc)
+        AuditService(self.db).record(
+            actor, AuditAction.USER_PROMOTED, "user", str(user.id),
+            target_label=user.email, before={"role": "guest"}, after={"role": "member"},
+        )
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
         self._send_guest_promoted_email(user)
         return self._user_to_dict(user)
     
-    def delete_user(self, user_id: str, current_user_role: str) -> bool:
+    def delete_user(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> bool:
         """
         Delete a user.
         
@@ -486,11 +517,50 @@ class UserService:
         if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
             raise ValueError("Seuls les super administrateurs peuvent supprimer d'autres administrateurs")
         
+        AuditService(self.db).record(
+            actor, AuditAction.USER_DELETED, "user", str(user.id),
+            target_label=user.email, before={"role": user.role, "status": user.status},
+        )
         self.db.delete(user)
         self.db.commit()
         self._invalidate_cache()
         return True
     
+    # Fields whose values go in the audit trail. Everything else only has its name recorded,
+    # so the trail does not become a second copy of the members personal data.
+    _AUDITED_VALUES = ("role", "status", "email")
+    _AUDITED_NAMES = {
+        "firstName": "first_name",
+        "lastName": "last_name",
+        "phone": "phone",
+        "address": "address",
+        "postalCode": "postal_code",
+        "city": "city",
+        "bio": "bio",
+        "avatar": "avatar_url",
+    }
+
+    def _audited_snapshot(self, user: User) -> dict:
+        columns = list(self._AUDITED_VALUES) + list(self._AUDITED_NAMES.values())
+        return {column: getattr(user, column) for column in columns}
+
+    def _record_update(self, actor: Optional[User], user: User, before: dict) -> None:
+        """Trace an admin edit: values for role, status and email, field names for the rest.
+        Nothing is written when the edit changed nothing."""
+        old_values = {k: before[k] for k in self._AUDITED_VALUES if before[k] != getattr(user, k)}
+        new_values = {k: getattr(user, k) for k in old_values}
+        changed_names = sorted(
+            name for name, column in self._AUDITED_NAMES.items() if before[column] != getattr(user, column)
+        )
+        if not old_values and not changed_names:
+            return
+        if changed_names:
+            new_values["changedFields"] = changed_names
+        AuditService(self.db).record(
+            actor, AuditAction.USER_UPDATED, "user", str(user.id),
+            target_label=user.email, before=old_values, after=new_values,
+        )
+
     def _user_to_dict(self, user: User, include_history: bool = False) -> UserResponse:
         """
         Convert User model to UserResponse with stats and optionally history.
