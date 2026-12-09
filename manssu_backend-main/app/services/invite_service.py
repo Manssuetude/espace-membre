@@ -13,6 +13,10 @@ from app.services.email_service import ResendEmailService
 from app.schemas.invite import InviteResponse, ValidateInviteResponse, InvitationRequestResponse
 
 
+# An invitation link that was not used within a week expires
+INVITE_VALIDITY = timedelta(days=7)
+
+
 class InviteService:
     def __init__(self, db: Session):
         self.db = db
@@ -68,8 +72,7 @@ class InviteService:
         while self.db.query(SessionInvite).filter(SessionInvite.code == code).first():
             code = self._generate_invite_code()
         
-        # Set expiration to 7 days from now
-        expires_at = datetime.utcnow() + timedelta(days=7)
+        expires_at = datetime.utcnow() + INVITE_VALIDITY
         
         # Create invite
         invite = SessionInvite(
@@ -166,6 +169,19 @@ class InviteService:
             expiresAt=invite.expires_at.isoformat()
         )
     
+    def expire_stale_invites(self, now: Optional[datetime] = None) -> int:
+        """Mark as expired every pending invitation whose week is over (scheduled job). Opening an
+        expired link was already refused; this keeps the stored status, and the admin list, true
+        without waiting for someone to open it. Returns how many were expired."""
+        now = now or datetime.utcnow()
+        expired = (
+            self.db.query(SessionInvite)
+            .filter(SessionInvite.status == "pending", SessionInvite.expires_at < now)
+            .update({"status": "expired"}, synchronize_session=False)
+        )
+        self.db.commit()
+        return expired
+
     def get_invites(
         self,
         status: Optional[str] = None,
