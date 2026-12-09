@@ -10,6 +10,7 @@ from app.models.absence_alert import AbsenceAlert
 from app.models.guest_decision import GuestDecision
 from app.models.guest_limit_alert import GuestLimitAlert
 from app.models.email_template import EmailTemplate, EmailTemplateAttachment
+from app.models.form_acceptance import FormAcceptance
 from app.models.theme import Theme, ThemeProposalWindow
 from app.models.location import Location
 from app.models.session import Session, SessionObjective, SessionRegistration

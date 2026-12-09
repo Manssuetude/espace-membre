@@ -109,7 +109,14 @@ def client(db):
     fastapi_app.dependency_overrides.pop(get_db, None)
 
 
-def make_user(db, role="member", status="active", email=None):
+def make_user(db, role="member", status="active", email=None, complete=True):
+    """A user. By default a complete account (required profile fields filled, required forms
+    accepted) so it is never blocked by the obligations gate; pass complete=False for a new account."""
+    from datetime import date
+
+    from app.core import required_forms
+    from app.models.form_acceptance import FormAcceptance
+
     user = User(
         id=uuid.uuid4(),
         email=email or f"{uuid.uuid4()}@test.local".replace("@test.local", "@example.com"),
@@ -118,8 +125,17 @@ def make_user(db, role="member", status="active", email=None):
         role=role,
         status=status,
     )
+    if complete:
+        user.phone = "0600000000"
+        user.date_of_birth = date(1990, 1, 1)
+        user.emergency_contact_name = "Contact Test"
+        user.emergency_contact_phone = "0600000001"
     db.add(user)
     db.commit()
+    if complete:
+        for form in required_forms.REQUIRED_FORMS:
+            db.add(FormAcceptance(user_id=user.id, form_key=form.key, version=form.version))
+        db.commit()
     db.refresh(user)
     return user
 

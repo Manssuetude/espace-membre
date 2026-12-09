@@ -68,7 +68,7 @@ def card_of(client, viewer, owner):
 
 
 def test_a_new_profile_lists_what_is_still_missing(client, db):
-    member = make_user(db)
+    member = make_user(db, complete=False)
 
     data = client.get(ME, headers=auth_headers(member)).json()["data"]
 
@@ -77,7 +77,7 @@ def test_a_new_profile_lists_what_is_still_missing(client, db):
 
 
 def test_filling_the_profile_completes_it(client, db):
-    member = make_user(db)
+    member = make_user(db, complete=False)
 
     response = patch_me(client, member, **PROFILE)
 

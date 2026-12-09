@@ -149,6 +149,7 @@ GUEST_REACHABLE = {
     ("GET", "/api/v1/sessions/{session_id}/groups"),
     ("DELETE", "/api/v1/sessions/{session_id}/register"),
     ("POST", "/api/v1/attendance/scan"),
+    ("GET", "/api/v1/obligations"),  # answers "nothing to do" to a guest
     ("GET", "/api/v1/invites/validate/{code}"),
 }
 

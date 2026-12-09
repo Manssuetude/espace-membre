@@ -1,9 +1,11 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from typing import Optional, Any
 from app.database import get_db
+from app.core.config import settings
 from app.core.security import verify_token
+from app.services.obligation_service import ObligationService
 from app.core.exceptions import UnauthorizedException, ForbiddenException
 from app.services.session_service import SessionService, GUEST_ACCESS_ENDED_MESSAGE
 from app.services.token_service import TokenService
@@ -12,7 +14,34 @@ from app.services.token_service import TokenService
 security = HTTPBearer()
 
 
+# While the profile or the required forms are pending the API stays closed, except what the person
+# needs to get out of that state: log in/out, their own profile, and the obligations themselves.
+OBLIGATIONS_EXEMPT_PREFIXES = ("/api/v1/auth/", "/api/v1/obligations")
+OBLIGATIONS_EXEMPT_ROUTES = {("GET", "/api/v1/users/me"), ("PATCH", "/api/v1/users/me")}
+
+
+def _enforce_obligations(request: Request, user, db: Session) -> None:
+    """Refuse the request (403, code OBLIGATIONS_PENDING) when the account has obligations pending.
+    Guests are not concerned: they have a mini profile, not a member profile."""
+    if not settings.OBLIGATIONS_GATE_ENABLED or user.role == "guest":
+        return
+    path = request.url.path
+    if path.startswith(OBLIGATIONS_EXEMPT_PREFIXES) or (request.method, path) in OBLIGATIONS_EXEMPT_ROUTES:
+        return
+    pending = ObligationService(db).pending(user)
+    if pending:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "OBLIGATIONS_PENDING",
+                "message": "Complétez votre profil et acceptez les formulaires obligatoires pour continuer.",
+                "obligations": pending,
+            },
+        )
+
+
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db)
 ):
@@ -51,7 +80,9 @@ def get_current_user(
     # Guests lose access shortly after their last session ends
     if user.role == "guest" and not SessionService(db).guest_has_access(str(user.id)):
         raise UnauthorizedException(GUEST_ACCESS_ENDED_MESSAGE)
-    
+
+    _enforce_obligations(request, user, db)
+
     return user
 
 
