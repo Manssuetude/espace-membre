@@ -51,6 +51,7 @@ PUBLIC_BY_DESIGN = {
     ("POST", "/api/v1/auth/send-otp-invite"),
     ("POST", "/api/v1/auth/register-guest"),
     ("GET", "/api/v1/invites/validate/{code}"),
+    ("GET", "/api/v1/calendar/feed/{token}.ics"),  # a calendar app has no login: the private token is the key
 }
 
 
@@ -150,6 +151,9 @@ GUEST_REACHABLE = {
     ("DELETE", "/api/v1/sessions/{session_id}/register"),
     ("POST", "/api/v1/attendance/scan"),
     ("GET", "/api/v1/obligations"),  # answers "nothing to do" to a guest
+    # A guest can subscribe to the calendar of the séances they are invited to
+    ("GET", "/api/v1/calendar/subscription"),
+    ("POST", "/api/v1/calendar/subscription/rotate"),
     # Data rights and the photo apply to guests too (the POST routes answer 422 to an empty body)
     ("GET", "/api/v1/users/me/export"),
     ("DELETE", "/api/v1/users/me/avatar"),

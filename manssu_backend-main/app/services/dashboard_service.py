@@ -3,6 +3,7 @@ from sqlalchemy import func, and_, or_
 from typing import Dict, List, Optional
 from datetime import datetime, timedelta, timezone, date
 
+from app.services.member_counts import MemberCounts
 from app.models.theme import Theme, ThemeProposalWindow
 from app.models.resource import Resource
 from app.models.feedback import Feedback
@@ -38,10 +39,7 @@ class DashboardService:
         seven_days_ago = now - timedelta(days=7)
         
         # Stats
-        active_members = self.db.query(User).filter(
-            User.status == "active",
-            User.role != "guest"
-        ).count()  # Active members + admins (guests are not members)
+        active_members = MemberCounts(self.db).active()  # one definition for every counter
         
         # Total completed sessions count (only completed, not cancelled)
         completed_sessions = self.db.query(Session).filter(
@@ -309,9 +307,7 @@ class DashboardService:
             func.date(Feedback.submitted_at) >= seven_days_ago.date()
         ).count()
         
-        total_members = self.db.query(User).filter(
-            User.role != "guest"
-        ).count()  # Members + admins (guests are not members)
+        total_members = MemberCounts(self.db).total()  # one definition for every counter
         
         # Pending themes (top 3-5)
         pending_themes_list = self.db.query(Theme).filter(
@@ -368,10 +364,7 @@ class DashboardService:
             voter_counts = {str(poll_id): count for poll_id, count in voter_counts_data}
         
         # Calculate total members once
-        total_members = self.db.query(User).filter(
-            User.status == "active",
-            User.role != "guest"
-        ).count()
+        total_members = MemberCounts(self.db).active()
         
         active_polls_data = []
         for poll in active_polls:

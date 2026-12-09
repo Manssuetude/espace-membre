@@ -1,4 +1,5 @@
 """Masking of secrets and personal data before anything reaches the application logs."""
+import re
 from typing import Any
 
 REDACTED = "[REDACTED]"
@@ -29,6 +30,14 @@ _SENSITIVE_KEYS = frozenset(
         "emergencycontact",
     }
 )
+
+
+_SECRET_PATHS = re.compile(r"(/calendar/feed/)[^/]+?(\.ics)?$")
+
+
+def redact_path(path: str) -> str:
+    """Hide secrets carried in a URL path (the calendar subscription token)."""
+    return _SECRET_PATHS.sub(lambda m: f"{m.group(1)}{REDACTED}{m.group(2) or ''}", path)
 
 
 def _is_sensitive(key: Any) -> bool:

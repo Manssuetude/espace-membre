@@ -7,6 +7,7 @@ import logging
 from app.models.user import User
 from app.services.audit_service import AuditAction, AuditService
 from app.models.guest_decision import GuestDecision
+from app.services.member_counts import MemberCounts
 from app.core.profile import effective_visibility, missing_required_fields
 from app.models.session import SessionRegistration, Session
 from app.models.feedback import Feedback
@@ -112,36 +113,18 @@ class UserService:
         # Calculate overall stats
         if member_only:
             # For members/guests, only show count of active members (including admins)
-            active_members = self.db.query(User).filter(
-                User.status == "active",
-                User.role.in_(["member", "admin", "super_admin"])
-            ).count()
             stats = {
-                "activeMembers": active_members
+                "activeMembers": MemberCounts(self.db).active()
             }
         else:
             # For admins, show all stats
-            total_members = self.db.query(User).filter(User.role == "member").count()
-            active_members = self.db.query(User).filter(
-                User.role == "member",
-                User.status == "active"
-            ).count()
-            administrators = self.db.query(User).filter(
-                User.role.in_(["admin", "super_admin"])
-            ).count()
-            # Suspended members/admins (guests are counted separately)
-            inactive = self.db.query(User).filter(
-                User.status == "suspended",
-                User.role != "guest"
-            ).count()
-            guests = self.db.query(User).filter(User.role == "guest").count()
-
+            counts = MemberCounts(self.db)
             stats = {
-                "totalMembers": total_members,
-                "activeMembers": active_members,
-                "administrators": administrators,
-                "inactive": inactive,
-                "guests": guests
+                "totalMembers": counts.total(),
+                "activeMembers": counts.active(),
+                "administrators": counts.administrators(),
+                "inactive": counts.suspended(),
+                "guests": counts.guests()
             }
         
         # Batch calculate sessions count for all users to avoid N+1 queries

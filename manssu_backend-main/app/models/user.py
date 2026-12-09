@@ -30,6 +30,8 @@ class User(Base):
     welcome_confirmed_at = Column(DateTime, nullable=True)
     # Last year the member was wished a happy birthday (keeps the daily job idempotent)
     last_birthday_mail_year = Column(Integer, nullable=True)
+    # Secret of the calendar subscription link (see CalendarService): never exported, never logged
+    calendar_token = Column(String(64), unique=True, index=True, nullable=True)
 
     # Extended profile (see app.core.profile for who sees what)
     date_of_birth = Column(Date, nullable=True)

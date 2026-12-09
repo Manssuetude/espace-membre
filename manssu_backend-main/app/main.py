@@ -12,7 +12,7 @@ from starlette.types import Message
 from starlette.responses import StreamingResponse
 import io
 from app.core.config import settings
-from app.core.log_redaction import redact
+from app.core.log_redaction import redact, redact_path
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.dependencies import block_guests
 
@@ -48,7 +48,7 @@ if not os.environ.get("VERCEL"):
 logger = logging.getLogger(__name__)
 
 # Import routers
-from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log, cron, members, attendance, integration, email_templates, directory, obligations, notifications
+from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log, cron, members, attendance, integration, email_templates, directory, obligations, notifications, news, calendar
 
 # Importing registers the scheduled jobs run by /api/v1/cron/tick
 import app.services.scheduled_jobs  # noqa: E402,F401
@@ -88,7 +88,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         # Handle OPTIONS requests FIRST - before reading body or anything else
         if request.method == "OPTIONS":
             logger.info("=" * 80)
-            logger.info(f"OPTIONS REQUEST [{request_id}] {request.url.path}")
+            logger.info(f"OPTIONS REQUEST [{request_id}] {redact_path(request.url.path)}")
             logger.info(f"Client: {request.client.host}:{request.client.port}" if request.client else "unknown")
             origin = request.headers.get("origin")
             logger.info(f"Origin: {origin}")
@@ -146,7 +146,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         request_log = {
             "request_id": request_id,
             "method": request.method,
-            "path": str(request.url.path),
+            "path": str(redact_path(request.url.path)),
             "query_params": dict(request.query_params),
             "headers": dict(request.headers),
             "client": f"{request.client.host}:{request.client.port}" if request.client else "unknown",
@@ -154,7 +154,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         }
         
         logger.info("=" * 80)
-        logger.info(f"REQUEST [{request_id}] {request.method} {request.url.path}")
+        logger.info(f"REQUEST [{request_id}] {request.method} {redact_path(request.url.path)}")
         logger.info(f"Client: {request_log['client']}")
         logger.info(f"Query Params: {json.dumps(request_log['query_params'], indent=2)}")
         logger.info(f"Headers: {json.dumps({k: v for k, v in request_log['headers'].items() if k.lower() not in ['authorization', 'cookie']}, indent=2)}")
@@ -169,7 +169,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             # Visible in the browser devtools Network tab: tells a slow server from a slow network
             response.headers["Server-Timing"] = f"app;dur={process_time * 1000:.0f}"
             if process_time > SLOW_REQUEST_SECONDS:
-                logger.warning(f"SLOW REQUEST [{request_id}] {request.method} {request.url.path} took {process_time:.2f}s")
+                logger.warning(f"SLOW REQUEST [{request_id}] {request.method} {redact_path(request.url.path)} took {process_time:.2f}s")
 
             # Capture response body
             response_body = b""
@@ -383,6 +383,9 @@ app.include_router(directory.router, prefix="/api/v1/directory", tags=["Director
 # Reachable while blocked: it is how an account gets unblocked
 app.include_router(obligations.router, prefix="/api/v1/obligations", tags=["Obligations"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["Notifications"], dependencies=members_only)
+app.include_router(news.router, prefix="/api/v1/news", tags=["News"], dependencies=members_only)
+# The feed is read by calendar apps with the token in the link, not with a login
+app.include_router(calendar.router, prefix="/api/v1/calendar", tags=["Calendar"])
 app.include_router(members.router, prefix="/api/v1/members", tags=["Members management"], dependencies=members_only)
 app.include_router(audit_log.router, prefix="/api/v1/audit-log", tags=["Audit"], dependencies=members_only)
 # Called by Vercel Cron with the CRON_SECRET, not by a logged in user

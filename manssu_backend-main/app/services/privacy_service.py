@@ -57,6 +57,7 @@ EXPORT_SOURCES: Dict[str, List[str]] = {
     "invitation_requests": ["requested_by"],
     "notification_preferences": ["user_id"],
     "notifications": ["user_id"],
+    "news_posts": ["author_id"],
     "poll_votes": ["user_id"],
     "questionnaire_responses": ["user_id"],
     "resources": ["created_by"],
@@ -85,7 +86,7 @@ ACTOR_COLUMNS = {
 }
 
 # Never part of the export: secrets and internal markers
-PROFILE_EXCLUDED = {"password_hash", "last_birthday_mail_year"}
+PROFILE_EXCLUDED = {"password_hash", "last_birthday_mail_year", "calendar_token"}
 
 
 def user_foreign_keys() -> List[str]:
@@ -163,7 +164,7 @@ class PrivacyService:
         for attribute in (
             "phone", "address", "postal_code", "city", "bio", "avatar_url", "date_of_birth",
             "emergency_contact_name", "emergency_contact_phone", "job_title", "social_links",
-            "field_visibility", "password_hash",
+            "field_visibility", "password_hash", "calendar_token",
         ):
             setattr(user, attribute, None)
         user.photo_refused = user.video_refused = False

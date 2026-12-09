@@ -13,6 +13,7 @@ from sqlalchemy.orm import Query, Session
 
 from app.models.commission import Commission, CommissionMember
 from app.models.user import User
+from app.services.member_counts import MemberCounts
 
 ROLE_LABELS = {"member": "Membre", "admin": "Administrateur", "super_admin": "Super administrateur"}
 STATUS_LABELS = {"active": "Actif", "suspended": "Suspendu", "left": "Sorti"}
@@ -130,13 +131,13 @@ class MemberManagementService:
 
     def stats(self) -> dict:
         """Counts over the whole population (not the current page or filters), for the filter chips."""
-        base = self._base()
+        counts = MemberCounts(self.db)
         return {
-            "active": base.filter(User.status == "active").count(),
-            "suspended": base.filter(User.status == "suspended").count(),
-            "left": base.filter(User.status == "left").count(),
-            "administrators": base.filter(User.role.in_(["admin", "super_admin"])).count(),
-            "commissionLeaders": base.filter(User.id.in_(self._leader_ids())).count(),
+            "active": counts.active(),
+            "suspended": counts.suspended(),
+            "left": counts.left(),
+            "administrators": counts.administrators(),
+            "commissionLeaders": self._base().filter(User.id.in_(self._leader_ids())).count(),
         }
 
     def export_xlsx(self, filters: MemberFilters) -> bytes:
