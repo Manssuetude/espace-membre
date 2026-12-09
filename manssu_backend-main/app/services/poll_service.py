@@ -4,6 +4,9 @@ from sqlalchemy.exc import IntegrityError
 from typing import Optional, List
 from datetime import datetime, date, timezone
 from app.services.email_service import ResendEmailService
+from app.services.bulk_email import dispatch_bulk
+from app.services.notification_service import announce_to_members
+from fastapi import BackgroundTasks
 
 from app.models.poll import Poll, PollQuestion, PollOption, PollVote
 from app.models.user import User
@@ -302,8 +305,10 @@ class PollService:
         
         return self._poll_to_dict(poll, include_details=True, include_voters=True, user_id=user_id)
     
-    def create_poll(self, data: CreatePollRequest) -> PollResponse:
-        """Create a new poll with multiple questions and their options"""
+    def create_poll(self, data: CreatePollRequest, background_tasks: Optional[BackgroundTasks] = None) -> PollResponse:
+        """Create a new poll with multiple questions and their options.
+
+        Members are mailed after the response when background_tasks is given."""
         poll = Poll(
             title=data.title,
             description=data.description,
@@ -346,30 +351,22 @@ class PollService:
         # Invalidate caches
         self._invalidate_cache()
         
-        # Send email notifications to all active members
-        from app.models.user import User
-        email_service = ResendEmailService()
-        active_users = self.db.query(User).filter(
-            User.status == "active",
-            User.role != "guest"
-        ).all()
-        
         end_date_str = None
         if poll.end_date:
             end_date_str = poll.end_date.strftime("%d/%m/%Y")
-        
+
         # Use first question for email notification
         first_question_text = data.questions[0].question if data.questions else "Nouveau sondage"
-        
-        for user in active_users:
-            email_service.send_poll_created_email(
-                to_email=user.email,
-                to_name=f"{user.first_name} {user.last_name}",
-                poll_title=poll.title,
-                poll_question=first_question_text,
-                end_date=end_date_str
-            )
-        
+
+        dispatch_bulk(
+            background_tasks,
+            ResendEmailService().send_poll_created_email,
+            announce_to_members(self.db, "poll_created", f"Nouveau sondage : {poll.title}", first_question_text),
+            poll_title=poll.title,
+            poll_question=first_question_text,
+            end_date=end_date_str,
+        )
+
         return self._poll_to_dict(poll, include_details=True)
     
     def update_poll(

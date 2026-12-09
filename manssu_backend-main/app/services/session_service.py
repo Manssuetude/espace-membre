@@ -20,11 +20,17 @@ from app.schemas.session import (
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService
+from app.services.bulk_email import dispatch_bulk
+from app.services.notification_service import NotificationService, announce_to_members
+from app.models.notification import Notification
+from fastapi import BackgroundTasks
+from app.core.config import settings
 
 
-# Guests keep access until shortly after the end of their last session.
+# A guest's access ends at 23:00 (Paris) on the day of their last séance, validated as a member
+# that day or not. A séance that runs past 23:00 is never cut in the middle.
 SESSION_TIMEZONE = ZoneInfo("Europe/Paris")
-GUEST_ACCESS_GRACE = timedelta(hours=2)
+GUEST_ACCESS_CUTOFF = time(23, 0)
 GUEST_ACCESS_ENDED_MESSAGE = (
     "Votre accès invité a pris fin après votre dernière séance. "
     "Contactez l'association pour être invité à une nouvelle séance."
@@ -104,31 +110,40 @@ class SessionService:
         # Default: keep current status
         return session.status
 
-    def guest_has_access(self, user_id: str) -> bool:
+    def guest_has_access(self, user_id: str, now: Optional[datetime] = None) -> bool:
         """
-        A guest keeps access while at least one of their sessions is upcoming,
-        ongoing, or ended less than GUEST_ACCESS_GRACE ago. Access is derived
-        from registrations, so a new invite (or an admin adding a session)
-        restores it automatically.
+        A guest keeps access until GUEST_ACCESS_CUTOFF (23:00) on the day of their last séance, or
+        until that séance really ends when it runs later. Access is derived from registrations, so a
+        new invite (or an admin adding a session) restores it automatically. `now` is injectable for
+        tests.
         """
-        now = datetime.now(SESSION_TIMEZONE)
+        now = now or datetime.now(SESSION_TIMEZONE)
         sessions = self.db.query(Session).join(
             SessionRegistration, SessionRegistration.session_id == Session.id
         ).filter(
             SessionRegistration.user_id == user_id,
             Session.status != "cancelled",
-            or_(Session.date.is_(None), Session.date >= (now - GUEST_ACCESS_GRACE).date())
+            # a séance that crossed midnight started the day before
+            or_(Session.date.is_(None), Session.date >= (now - timedelta(days=1)).date())
         ).all()
 
         for session in sessions:
             if session.date is None:
                 return True  # Not scheduled yet: still upcoming
-            # Without an end time, the session is considered to last the whole day
-            end_time = session.end_time or time(23, 59)
-            end = datetime.combine(session.date, end_time, tzinfo=SESSION_TIMEZONE)
-            if now <= end + GUEST_ACCESS_GRACE:
+            if now <= self._guest_cutoff(session):
                 return True
         return False
+
+    @staticmethod
+    def _guest_cutoff(session: Session) -> datetime:
+        cutoff = datetime.combine(session.date, GUEST_ACCESS_CUTOFF, tzinfo=SESSION_TIMEZONE)
+        if session.end_time is None:
+            return cutoff
+        end_day = session.date
+        if session.start_time is not None and session.end_time < session.start_time:
+            end_day = session.date + timedelta(days=1)  # ends after midnight
+        end = datetime.combine(end_day, session.end_time, tzinfo=SESSION_TIMEZONE)
+        return max(cutoff, end)
 
     def get_sessions(
         self,
@@ -252,7 +267,12 @@ class SessionService:
             return self._session_to_dict(session, include_details=True, user_id=user_id, include_ratings=include_ratings)
         return self._session_to_dict(session, user_id=user_id, include_ratings=include_ratings)
     
-    def create_session(self, data: CreateSessionRequest, created_by: str) -> SessionResponse:
+    def create_session(
+        self,
+        data: CreateSessionRequest,
+        created_by: str,
+        background_tasks: Optional[BackgroundTasks] = None
+    ) -> SessionResponse:
         """Create a new session (Admin only)"""
         # Get count of active members at creation time
         active_members_count = self.db.query(User).filter(
@@ -294,9 +314,30 @@ class SessionService:
         
         # Invalidate caches
         self._invalidate_cache()
-        
+
+        self._announce_new_session(session, background_tasks)
+
         return self._session_to_dict(session, user_id=created_by)
-    
+
+    def _announce_new_session(self, session: Session, background_tasks: Optional[BackgroundTasks]) -> None:
+        """Tell the members a séance is open (in the app, and by mail for those who want it)."""
+        when = session.date.strftime("%d/%m/%Y") if session.date else "date à venir"
+        title = f"Nouvelle séance : {session.title}"
+        message = f"Une nouvelle séance est ouverte : « {session.title} », {when}. Vous pouvez vous inscrire dès maintenant."
+        link = f"/sessions/{session.id}"
+        recipients = announce_to_members(self.db, "session_new", title, message, link=link)
+        dispatch_bulk(
+            background_tasks,
+            ResendEmailService().send_notification_email,
+            recipients,
+            subject=title,
+            title="Nouvelle séance disponible",
+            message=message,
+            action_text="Voir la séance",
+            action_url=f"{settings.FRONTEND_BASE_URL.rstrip('/')}{link}",
+            tags=["session-new", "notification"],
+        )
+
     def update_session(
         self,
         session_id: str,
@@ -440,9 +481,22 @@ class SessionService:
 
         session_date_str = session.date.strftime("%d/%m/%Y") if session.date else ""
 
+        notifier = NotificationService(self.db)
         for reg in regs:
             user = self.db.query(User).filter(User.id == reg.user_id).first()
             if not user or user.status != "active":
+                continue
+
+            # In the app for everybody, by mail only for those who kept that email on
+            self.db.add(
+                Notification(
+                    user_id=user.id, type="session_feedback_reminder",
+                    title=f"Votre avis sur « {session.title} »",
+                    body="Donnez votre avis sur la séance à laquelle vous avez participé.",
+                    link=f"/sessions/{session.id}",
+                )
+            )
+            if not notifier.email_enabled(user, "session_feedback_reminder"):
                 continue
 
             full_name = f"{user.first_name} {user.last_name}".strip() or user.email
@@ -537,59 +591,30 @@ class SessionService:
         
         return True
 
-    def set_attendance(self, session_id: str, user_id: str, attended: bool) -> bool:
+    def set_attendance(self, session_id: str, user_id: str, attended: bool, actor=None) -> bool:
         """Admin: mark or unmark a user's attendance for a session.
-        If marking present and user is not registered, creates a registration automatically."""
+        If marking present and user is not registered, creates a registration automatically.
+        Goes through AttendanceService so the dated history, the registration and the attendance
+        rate stay consistent with QR scans and bulk entry."""
+        from app.services.attendance_service import AttendanceService
+
+        session = self.db.query(Session).filter(Session.id == session_id).first()
+        if not session:
+            return False
+
         registration = self.db.query(SessionRegistration).filter(
             and_(
                 SessionRegistration.session_id == session_id,
                 SessionRegistration.user_id == user_id
             )
         ).first()
-        
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
+        # Can't mark absent someone who didn't register
+        if not registration and not attended:
             return False
-        
-        # If no registration exists and we're marking as attended, create one
-        if not registration:
-            if attended:
-                # Create new registration with attended=True
-                registration = SessionRegistration(
-                    session_id=session_id,
-                    user_id=user_id,
-                    attended=True
-                )
-                self.db.add(registration)
-                # Update registered count
-                session.registered += 1
-            else:
-                # Can't mark absent someone who didn't register
-                return False
-        else:
-            # Update existing registration
-            registration.attended = attended
-        
-        # Recalculate attendance_rate for the session
-        total_regs = self.db.query(SessionRegistration).filter(
-            SessionRegistration.session_id == session_id
-        ).count()
-        attended_count = self.db.query(SessionRegistration).filter(
-            and_(
-                SessionRegistration.session_id == session_id,
-                SessionRegistration.attended.is_(True)
-            )
-        ).count()
-        
-        if total_regs > 0:
-            session.attendance_rate = (attended_count / total_regs) * 100
-        else:
-            session.attendance_rate = None
-        
-        self.db.commit()
-        self._invalidate_cache()
-        return True
-    
+
+        result = AttendanceService(self.db).set_presence_bulk(session_id, [user_id], attended, actor)
+        return not result.skipped
+
     def rate_session(self, session_id: str, user_id: str, rating: int, comment: Optional[str] = None) -> bool:
         """Rate a session (user must be registered, marked as attended, and session must be completed/cancelled)"""
         # Find registration

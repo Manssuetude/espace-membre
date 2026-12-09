@@ -14,6 +14,7 @@ from app.schemas.resource import (
 )
 from app.schemas.common import APIResponse, PaginatedResponse
 from app.services.resource_service import ResourceService
+from app.services.resource_stats_service import ResourceStatsService
 from app.services.r2_storage_service import R2StorageService
 
 router = APIRouter()
@@ -128,7 +129,10 @@ async def get_resource(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Resource not found"
         )
-    
+
+    # Feeds the admins' opening statistics (repeats within ten minutes count once)
+    ResourceStatsService(db).record_open(resource_id, current_user)
+
     return APIResponse(
         success=True,
         data=resource.model_dump()
@@ -216,11 +220,14 @@ async def update_resource(
     current_user = Depends(get_current_user)
 ):
     """
-    Update resource.
+    Update resource. Only its creator or an admin can edit it.
     """
     service = ResourceService(db)
-    resource = service.update_resource(resource_id, data)
-    
+    try:
+        resource = service.update_resource(resource_id, data, actor=current_user)
+    except PermissionError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+
     if not resource:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

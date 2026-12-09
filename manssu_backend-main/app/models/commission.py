@@ -1,6 +1,6 @@
-from sqlalchemy import Column, String, Integer, Text, DateTime, ForeignKey, Index
+from sqlalchemy import Boolean, Column, String, Integer, Text, DateTime, ForeignKey, Index
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 from app.database import Base
 import uuid
 from datetime import datetime
@@ -19,6 +19,8 @@ class Commission(Base):
     max_members = Column(Integer, nullable=True)  # NULL means unlimited
     leader_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     status = Column(String(20), nullable=False, default="active", index=True)  # active, archived
+    # Closed commissions (the Bureau): members are appointed, nobody applies, the page is private
+    is_closed = Column(Boolean, nullable=False, default=False, server_default="false")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -41,7 +43,7 @@ class CommissionMember(Base):
     
     # Relationships
     commission = relationship("Commission", back_populates="members")
-    user = relationship("User", backref="commission_memberships")
+    user = relationship("User", backref=backref("commission_memberships", passive_deletes=True))
     
     # Unique constraint: one membership per user per commission
     __table_args__ = (
@@ -67,7 +69,7 @@ class CommissionApplication(Base):
     
     # Relationships
     commission = relationship("Commission", back_populates="applications")
-    user = relationship("User", foreign_keys=[user_id], backref="commission_applications")
+    user = relationship("User", foreign_keys=[user_id], backref=backref("commission_applications", passive_deletes=True))
     reviewed_by = relationship("User", foreign_keys=[reviewed_by_id])
     
     # Index for quick lookup of pending applications

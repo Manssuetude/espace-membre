@@ -1,5 +1,5 @@
-from sqlalchemy import Column, String, Text, DateTime, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, Column, Date, Integer, String, Text, DateTime, ForeignKey
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
 import uuid
@@ -26,6 +26,23 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     last_login = Column(DateTime, nullable=True)
+    # Set when the responsables confirmed a new member's membership (triggers the second welcome mail)
+    welcome_confirmed_at = Column(DateTime, nullable=True)
+    # Last year the member was wished a happy birthday (keeps the daily job idempotent)
+    last_birthday_mail_year = Column(Integer, nullable=True)
+    # Secret of the calendar subscription link (see CalendarService): never exported, never logged
+    calendar_token = Column(String(64), unique=True, index=True, nullable=True)
+
+    # Extended profile (see app.core.profile for who sees what)
+    date_of_birth = Column(Date, nullable=True)
+    emergency_contact_name = Column(String(150), nullable=True)
+    emergency_contact_phone = Column(String(30), nullable=True)
+    job_title = Column(String(150), nullable=True)
+    skills = Column(JSONB, nullable=True)  # ["Droit des associations", "Photographie"]
+    social_links = Column(JSONB, nullable=True)  # [{"type": "linkedin", "url": "https://..."}]
+    field_visibility = Column(JSONB, nullable=True)  # {"phone": "members", ...}
+    photo_refused = Column(Boolean, nullable=False, default=False, server_default="false")
+    video_refused = Column(Boolean, nullable=False, default=False, server_default="false")
     
     # Relationships
     submitted_themes = relationship("Theme", back_populates="submitted_by_user", foreign_keys="Theme.submitted_by")

@@ -13,6 +13,9 @@ from app.models.questionnaire import (
 )
 from app.models.user import User
 from app.services.email_service import ResendEmailService
+from app.services.bulk_email import dispatch_bulk
+from app.services.notification_service import announce_to_members
+from fastapi import BackgroundTasks
 from app.schemas.questionnaire import (
     CreateQuestionnaireRequest,
     UpdateQuestionnaireRequest,
@@ -247,7 +250,10 @@ class QuestionnaireService:
         return self.get_questionnaire_by_id(str(questionnaire.id))
 
     def update_questionnaire(
-        self, questionnaire_id: str, data: UpdateQuestionnaireRequest
+        self,
+        questionnaire_id: str,
+        data: UpdateQuestionnaireRequest,
+        background_tasks: Optional[BackgroundTasks] = None,
     ) -> Optional[QuestionnaireDetailResponse]:
         questionnaire = (
             self.db.query(Questionnaire).filter(Questionnaire.id == questionnaire_id).first()
@@ -362,26 +368,20 @@ class QuestionnaireService:
 
         # If questionnaire was just published, notify all active members
         if previous_status != "published" and questionnaire.status == "published":
-            from app.models.user import User
-
-            email_service = ResendEmailService()
-
             end_date_str = None
             if questionnaire.end_date:
                 end_date_str = questionnaire.end_date.strftime("%d/%m/%Y")
 
-            active_users = self.db.query(User).filter(
-                User.status == "active",
-                User.role != "guest"
-            ).all()
-            for user in active_users:
-                full_name = f"{user.first_name} {user.last_name}".strip() or user.email
-                email_service.send_questionnaire_published_email(
-                    to_email=user.email,
-                    to_name=full_name,
-                    questionnaire_title=questionnaire.title,
-                    end_date=end_date_str,
-                )
+            dispatch_bulk(
+                background_tasks,
+                ResendEmailService().send_questionnaire_published_email,
+                announce_to_members(
+                    self.db, "questionnaire_published", f"Nouveau questionnaire : {questionnaire.title}",
+                    "Un nouveau questionnaire est disponible.",
+                ),
+                questionnaire_title=questionnaire.title,
+                end_date=end_date_str,
+            )
 
         return self.get_questionnaire_by_id(str(questionnaire.id))
 

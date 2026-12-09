@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.database import get_db
-from app.dependencies import get_current_admin
+from app.dependencies import get_current_admin, get_current_user
 from app.schemas.location import CreateLocationRequest, UpdateLocationRequest, LocationResponse
 from app.schemas.common import APIResponse, PaginatedResponse
 from app.services.location_service import LocationService
@@ -16,10 +16,11 @@ async def get_locations(
     search: Optional[str] = Query(None, description="Search in address"),
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
 ):
     """
-    Get all locations with filtering and pagination.
+    Get all locations with filtering and pagination. Requires authentication.
     """
     service = LocationService(db)
     result = service.get_locations(search=search, page=page, limit=limit)
@@ -33,10 +34,11 @@ async def get_locations(
 @router.get("/{location_id}", response_model=APIResponse)
 async def get_location(
     location_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
 ):
     """
-    Get location by ID.
+    Get location by ID. Requires authentication.
     """
     service = LocationService(db)
     location = service.get_location_by_id(location_id)

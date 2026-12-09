@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 import logging
 
 from app.models.user import User
+from app.services.audit_service import AuditAction, AuditService
+from app.models.guest_decision import GuestDecision
+from app.services.member_counts import MemberCounts
+from app.core.profile import effective_visibility, missing_required_fields
 from app.models.session import SessionRegistration, Session
 from app.models.feedback import Feedback
 from app.models.theme import Theme
@@ -18,9 +22,12 @@ logger = logging.getLogger(__name__)
 
 
 class UserService:
+    class StatusConflict(ValueError):
+        """The account is already in the requested state (or cannot be put in it)."""
+
     def __init__(self, db: Session):
         self.db = db
-    
+
     def _invalidate_cache(self):
         """Invalidate all user-related caches"""
         list_cache.invalidate_pattern("users_list")
@@ -32,32 +39,19 @@ class UserService:
         if user_id:
             dashboard_cache.delete(f"member_dashboard_{user_id}")
 
-    def _send_guest_promoted_email(self, user: User):
-        """
-        Send a welcome/congratulations email when a guest becomes a member.
-        Uses a dedicated template when available, otherwise falls back to welcome email.
-        """
-        try:
-            email_service = EmailService()
-            to_name = f"{user.first_name} {user.last_name}"
+    def _send_guest_promoted_email(self, user: User, actor: Optional[User] = None):
+        """Welcome mail 1 to the new member, and a notice to the people who must confirm them. A mail
+        failure is logged and never undoes the promotion."""
+        # Imported here: the welcome flow depends on permissions, which depend on this app's auth layer
+        from app.services.welcome_service import WelcomeMailService
 
-            if hasattr(email_service, "send_guest_promoted_to_member_email"):
-                email_service.send_guest_promoted_to_member_email(
-                    to_email=user.email,
-                    to_name=to_name
-                )
-            else:
-                email_service.send_welcome_email(
-                    to_email=user.email,
-                    to_name=to_name,
-                    temporary_password=None
-                )
+        try:
+            welcome = WelcomeMailService(self.db)
+            welcome.send_welcome_member(user)
+            welcome.notify_responsables_of_validation(user, actor)
         except Exception as e:
-            # Log error but don't fail the role change if email fails
-            logger.error(
-                f"Failed to send guest->member email to {user.email}: {str(e)}"
-            )
-    
+            logger.error(f"Failed to send validation mails for {user.email}: {str(e)}", exc_info=True)
+
     def get_users(
         self,
         status: Optional[str] = None,
@@ -85,7 +79,7 @@ class UserService:
         if cached_data is not None:
             return cached_data
         
-        query = self.db.query(User)
+        query = self.db.query(User).filter(User.status != "deleted")  # anonymized accounts are not listed
         
         # If member_only, restrict to active members (including admins) for non-admin viewers
         if member_only:
@@ -119,36 +113,18 @@ class UserService:
         # Calculate overall stats
         if member_only:
             # For members/guests, only show count of active members (including admins)
-            active_members = self.db.query(User).filter(
-                User.status == "active",
-                User.role.in_(["member", "admin", "super_admin"])
-            ).count()
             stats = {
-                "activeMembers": active_members
+                "activeMembers": MemberCounts(self.db).active()
             }
         else:
             # For admins, show all stats
-            total_members = self.db.query(User).filter(User.role == "member").count()
-            active_members = self.db.query(User).filter(
-                User.role == "member",
-                User.status == "active"
-            ).count()
-            administrators = self.db.query(User).filter(
-                User.role.in_(["admin", "super_admin"])
-            ).count()
-            # Suspended members/admins (guests are counted separately)
-            inactive = self.db.query(User).filter(
-                User.status == "suspended",
-                User.role != "guest"
-            ).count()
-            guests = self.db.query(User).filter(User.role == "guest").count()
-
+            counts = MemberCounts(self.db)
             stats = {
-                "totalMembers": total_members,
-                "activeMembers": active_members,
-                "administrators": administrators,
-                "inactive": inactive,
-                "guests": guests
+                "totalMembers": counts.total(),
+                "activeMembers": counts.active(),
+                "administrators": counts.administrators(),
+                "inactive": counts.suspended(),
+                "guests": counts.guests()
             }
         
         # Batch calculate sessions count for all users to avoid N+1 queries
@@ -185,10 +161,11 @@ class UserService:
                 firstName=user.first_name,
                 lastName=user.last_name,
                 name=name,
-                phone=user.phone,
-                address=user.address,
-                postalCode=user.postal_code,
-                city=user.city,
+                # Contact details are only for admins: the directory shows the rest to every member
+                phone=None if member_only else user.phone,
+                address=None if member_only else user.address,
+                postalCode=None if member_only else user.postal_code,
+                city=None if member_only else user.city,
                 bio=user.bio,
                 avatar=user.avatar_url,
                 role=user.role,
@@ -240,7 +217,7 @@ class UserService:
             return None
         return self._user_to_dict(user, include_history=include_history)
     
-    def create_user(self, data: UserCreate) -> UserResponse:
+    def create_user(self, data: UserCreate, actor: Optional[User] = None) -> UserResponse:
         """Create a new user"""
         user = User(
             email=data.email,
@@ -254,6 +231,15 @@ class UserService:
             member_since=datetime.now(timezone.utc)
         )
         self.db.add(user)
+        self.db.flush()  # assigns the id used by the audit entry
+        AuditService(self.db).record(
+            actor,
+            AuditAction.USER_CREATED,
+            "user",
+            str(user.id),
+            target_label=user.email,
+            after={"role": user.role, "status": user.status},
+        )
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
@@ -268,7 +254,13 @@ class UserService:
         
         return self._user_to_dict(user)
     
-    def update_user(self, user_id: str, data: UserUpdate, current_user_role: Optional[str] = None) -> Optional[UserResponse]:
+    def update_user(
+        self,
+        user_id: str,
+        data: UserUpdate,
+        current_user_role: Optional[str] = None,
+        actor: Optional[User] = None
+    ) -> Optional[UserResponse]:
         """
         Update user.
         
@@ -294,6 +286,8 @@ class UserService:
             if data.status is not None and current_user_role != "super_admin":
                 raise ValueError("Seuls les super administrateurs peuvent modifier le statut d'autres administrateurs")
         
+        snapshot = self._audited_snapshot(user)
+
         # Track if email is being changed
         old_email = user.email
         old_role = user.role
@@ -319,16 +313,36 @@ class UserService:
             user.bio = data.bio
         if data.avatar is not None:
             user.avatar_url = data.avatar
+        if data.dateOfBirth is not None:
+            user.date_of_birth = data.dateOfBirth
+        if data.emergencyContactName is not None:
+            user.emergency_contact_name = data.emergencyContactName.strip() or None
+        if data.emergencyContactPhone is not None:
+            user.emergency_contact_phone = data.emergencyContactPhone.strip() or None
+        if data.jobTitle is not None:
+            user.job_title = data.jobTitle.strip() or None
+        if data.socialLinks is not None:
+            user.social_links = [link.model_dump() for link in data.socialLinks]
+        if data.skills is not None:
+            user.skills = data.skills
+        if data.fieldVisibility is not None:
+            # Merged over what the member already chose, so changing one field keeps the others
+            user.field_visibility = {**(user.field_visibility or {}), **data.fieldVisibility}
+        if data.photoRefused is not None:
+            user.photo_refused = data.photoRefused
+        if data.videoRefused is not None:
+            user.video_refused = data.videoRefused
         if data.role is not None:
             user.role = data.role
         if data.status is not None:
             user.status = data.status
         
         user.updated_at = datetime.now(timezone.utc)
+        self._record_update(actor, user, snapshot)
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
-        
+
         # Send email notification if email was changed
         if email_changed:
             email_service = ResendEmailService()
@@ -341,11 +355,11 @@ class UserService:
 
         # Send welcome/congratulations email when a guest is promoted to member
         if old_role == "guest" and user.role == "member":
-            self._send_guest_promoted_email(user)
+            self._send_guest_promoted_email(user, actor)
         
         return self._user_to_dict(user)
     
-    def suspend_user(self, user_id: str, current_user_role: str) -> Optional[UserResponse]:
+    def suspend_user(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> Optional[UserResponse]:
         """
         Suspend a user.
         
@@ -369,6 +383,10 @@ class UserService:
         
         user.status = "suspended"
         user.updated_at = datetime.now(timezone.utc)
+        AuditService(self.db).record(
+            actor, AuditAction.USER_SUSPENDED, "user", str(user.id),
+            target_label=user.email, before={"status": "active"}, after={"status": "suspended"},
+        )
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
@@ -388,7 +406,7 @@ class UserService:
         
         return self._user_to_dict(user)
     
-    def unsuspend_user(self, user_id: str, current_user_role: str) -> Optional[UserResponse]:
+    def unsuspend_user(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> Optional[UserResponse]:
         """
         Unsuspend a user (reactivate their account).
         
@@ -408,7 +426,7 @@ class UserService:
         
         # Check if user is actually suspended
         if user.status != "suspended":
-            raise ValueError("L'utilisateur n'est pas suspendu")
+            raise self.StatusConflict("L'utilisateur n'est pas suspendu")
         
         # Check if trying to unsuspend an admin
         if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
@@ -416,6 +434,10 @@ class UserService:
         
         user.status = "active"
         user.updated_at = datetime.now(timezone.utc)
+        AuditService(self.db).record(
+            actor, AuditAction.USER_REACTIVATED, "user", str(user.id),
+            target_label=user.email, before={"status": "suspended"}, after={"status": "active"},
+        )
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
@@ -435,7 +457,7 @@ class UserService:
         
         return self._user_to_dict(user)
     
-    def upgrade_guest_to_member(self, user_id: str) -> Optional[UserResponse]:
+    def upgrade_guest_to_member(self, user_id: str, actor: Optional[User] = None) -> Optional[UserResponse]:
         """
         Upgrade a guest user to member.
         
@@ -453,17 +475,52 @@ class UserService:
             return None
         
         if user.role != "guest":
-            raise ValueError("Seuls les invités peuvent être promus membres")
+            raise self.StatusConflict("Seuls les invités peuvent être promus membres")
         
         user.role = "member"
         user.updated_at = datetime.now(timezone.utc)
+        self.db.add(GuestDecision(user_id=user.id, decision="validated", decided_by=actor.id if actor else None))
+        AuditService(self.db).record(
+            actor, AuditAction.USER_PROMOTED, "user", str(user.id),
+            target_label=user.email, before={"role": "guest"}, after={"role": "member"},
+        )
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
-        self._send_guest_promoted_email(user)
+        self._send_guest_promoted_email(user, actor)
         return self._user_to_dict(user)
     
-    def delete_user(self, user_id: str, current_user_role: str) -> bool:
+    def remove_member(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> Optional[User]:
+        """Take a member out of the association (status "left"): they can no longer log in, but their
+        history is kept, unlike delete_user. None when the person does not exist.
+
+        Raises:
+            ValueError: removing an admin without being super_admin, or removing a guest
+            StatusConflict: already left
+        """
+        user = self.db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return None
+        if user.role == "guest":
+            raise ValueError("Un invité ne se retire pas : son accès prend fin tout seul")
+        if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
+            raise ValueError("Seuls les super administrateurs peuvent retirer d'autres administrateurs")
+        if user.status == "left":
+            raise self.StatusConflict("Ce membre a déjà été retiré")
+
+        before = {"status": user.status}
+        user.status = "left"
+        user.updated_at = datetime.now(timezone.utc)
+        AuditService(self.db).record(
+            actor, AuditAction.USER_REMOVED, "user", str(user.id),
+            target_label=user.email, before=before, after={"status": "left"},
+        )
+        self.db.commit()
+        self.db.refresh(user)
+        self._invalidate_cache()
+        return user
+
+    def delete_user(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> bool:
         """
         Delete a user.
         
@@ -485,11 +542,59 @@ class UserService:
         if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
             raise ValueError("Seuls les super administrateurs peuvent supprimer d'autres administrateurs")
         
+        AuditService(self.db).record(
+            actor, AuditAction.USER_DELETED, "user", str(user.id),
+            target_label=user.email, before={"role": user.role, "status": user.status},
+        )
         self.db.delete(user)
         self.db.commit()
         self._invalidate_cache()
         return True
     
+    # Fields whose values go in the audit trail. Everything else only has its name recorded,
+    # so the trail does not become a second copy of the members personal data.
+    _AUDITED_VALUES = ("role", "status", "email")
+    _AUDITED_NAMES = {
+        "firstName": "first_name",
+        "lastName": "last_name",
+        "phone": "phone",
+        "address": "address",
+        "postalCode": "postal_code",
+        "city": "city",
+        "bio": "bio",
+        "avatar": "avatar_url",
+        "dateOfBirth": "date_of_birth",
+        "emergencyContactName": "emergency_contact_name",
+        "emergencyContactPhone": "emergency_contact_phone",
+        "jobTitle": "job_title",
+        "socialLinks": "social_links",
+        "skills": "skills",
+        "fieldVisibility": "field_visibility",
+        "photoRefused": "photo_refused",
+        "videoRefused": "video_refused",
+    }
+
+    def _audited_snapshot(self, user: User) -> dict:
+        columns = list(self._AUDITED_VALUES) + list(self._AUDITED_NAMES.values())
+        return {column: getattr(user, column) for column in columns}
+
+    def _record_update(self, actor: Optional[User], user: User, before: dict) -> None:
+        """Trace an admin edit: values for role, status and email, field names for the rest.
+        Nothing is written when the edit changed nothing."""
+        old_values = {k: before[k] for k in self._AUDITED_VALUES if before[k] != getattr(user, k)}
+        new_values = {k: getattr(user, k) for k in old_values}
+        changed_names = sorted(
+            name for name, column in self._AUDITED_NAMES.items() if before[column] != getattr(user, column)
+        )
+        if not old_values and not changed_names:
+            return
+        if changed_names:
+            new_values["changedFields"] = changed_names
+        AuditService(self.db).record(
+            actor, AuditAction.USER_UPDATED, "user", str(user.id),
+            target_label=user.email, before=old_values, after=new_values,
+        )
+
     def _user_to_dict(self, user: User, include_history: bool = False) -> UserResponse:
         """
         Convert User model to UserResponse with stats and optionally history.
@@ -694,5 +799,16 @@ class UserService:
             lastLogin=user.last_login.isoformat() if user.last_login else None,
             pollHistory=poll_history,
             feedbacksHistory=feedbacks_history,
-            sessionAttendanceHistory=session_attendance_history
+            sessionAttendanceHistory=session_attendance_history,
+            dateOfBirth=user.date_of_birth.isoformat() if user.date_of_birth else None,
+            emergencyContactName=user.emergency_contact_name,
+            emergencyContactPhone=user.emergency_contact_phone,
+            jobTitle=user.job_title,
+            socialLinks=user.social_links or [],
+            skills=user.skills or [],
+            fieldVisibility=effective_visibility(user),
+            photoRefused=user.photo_refused,
+            videoRefused=user.video_refused,
+            profileComplete=not missing_required_fields(user),
+            missingFields=missing_required_fields(user),
         )

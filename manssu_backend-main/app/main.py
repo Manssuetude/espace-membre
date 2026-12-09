@@ -12,6 +12,8 @@ from starlette.types import Message
 from starlette.responses import StreamingResponse
 import io
 from app.core.config import settings
+from app.core.log_redaction import redact, redact_path
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.dependencies import block_guests
 
 # Configure console logging (captured by Vercel's function logs in production)
@@ -46,7 +48,10 @@ if not os.environ.get("VERCEL"):
 logger = logging.getLogger(__name__)
 
 # Import routers
-from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards
+from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log, cron, members, attendance, integration, email_templates, directory, obligations, notifications, news, calendar, resource_stats, pilotage, commission_pages, governance
+
+# Importing registers the scheduled jobs run by /api/v1/cron/tick
+import app.services.scheduled_jobs  # noqa: E402,F401
 
 app = FastAPI(
     title="MANSSU API",
@@ -71,6 +76,9 @@ async def read_response_body(response) -> bytes:
         return response.body
     return b""
 
+SLOW_REQUEST_SECONDS = 1.5
+
+
 # Request Logging Middleware
 class LoggingMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
@@ -80,7 +88,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         # Handle OPTIONS requests FIRST - before reading body or anything else
         if request.method == "OPTIONS":
             logger.info("=" * 80)
-            logger.info(f"OPTIONS REQUEST [{request_id}] {request.url.path}")
+            logger.info(f"OPTIONS REQUEST [{request_id}] {redact_path(request.url.path)}")
             logger.info(f"Client: {request.client.host}:{request.client.port}" if request.client else "unknown")
             origin = request.headers.get("origin")
             logger.info(f"Origin: {origin}")
@@ -112,8 +120,8 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                     status_code=200,
                     headers={
                         "Access-Control-Allow-Origin": origin if origin_allowed else settings.CORS_ORIGINS[0] if settings.CORS_ORIGINS else "*",
-                        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-                        "Access-Control-Allow-Headers": "*",
+                        "Access-Control-Allow-Methods": ", ".join(CORS_METHODS),
+                        "Access-Control-Allow-Headers": ", ".join(CORS_HEADERS),
                         "Access-Control-Allow-Credentials": "true",
                     }
                 )
@@ -129,36 +137,40 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         request_payload = None
         if request_body:
             try:
-                request_payload = json.loads(request_body.decode('utf-8'))
+                request_payload = redact(json.loads(request_body.decode('utf-8')))
             except (json.JSONDecodeError, UnicodeDecodeError):
-                request_payload = request_body.decode('utf-8', errors='replace')
+                # Not JSON (multipart, form data...): its content is never logged
+                request_payload = None
         
         # Build comprehensive request log
         request_log = {
             "request_id": request_id,
             "method": request.method,
-            "path": str(request.url.path),
+            "path": str(redact_path(request.url.path)),
             "query_params": dict(request.query_params),
             "headers": dict(request.headers),
             "client": f"{request.client.host}:{request.client.port}" if request.client else "unknown",
             "body": request_payload if request_payload else None,
-            "body_raw": request_body.decode('utf-8', errors='replace') if request_body else None
         }
         
         logger.info("=" * 80)
-        logger.info(f"REQUEST [{request_id}] {request.method} {request.url.path}")
+        logger.info(f"REQUEST [{request_id}] {request.method} {redact_path(request.url.path)}")
         logger.info(f"Client: {request_log['client']}")
         logger.info(f"Query Params: {json.dumps(request_log['query_params'], indent=2)}")
         logger.info(f"Headers: {json.dumps({k: v for k, v in request_log['headers'].items() if k.lower() not in ['authorization', 'cookie']}, indent=2)}")
         if request_payload:
             logger.info(f"Request Body: {json.dumps(request_payload, indent=2, ensure_ascii=False)}")
         elif request_body:
-            logger.info(f"Request Body (raw): {request_log['body_raw'][:500]}")  # Limit to 500 chars
+            logger.info(f"Request Body: [non JSON, {len(request_body)} bytes, not logged]")
         
         try:
             response = await call_next(request)
             process_time = time.time() - start_time
-            
+            # Visible in the browser devtools Network tab: tells a slow server from a slow network
+            response.headers["Server-Timing"] = f"app;dur={process_time * 1000:.0f}"
+            if process_time > SLOW_REQUEST_SECONDS:
+                logger.warning(f"SLOW REQUEST [{request_id}] {request.method} {redact_path(request.url.path)} took {process_time:.2f}s")
+
             # Capture response body
             response_body = b""
             response_payload = None
@@ -171,9 +183,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                 # Direct access to body (JSONResponse, etc.)
                 response_body = response.body
                 try:
-                    response_payload = json.loads(response_body.decode('utf-8'))
+                    response_payload = redact(json.loads(response_body.decode('utf-8')))
                 except (json.JSONDecodeError, UnicodeDecodeError):
-                    response_payload = response_body.decode('utf-8', errors='replace')[:2000]
+                    response_payload = f"[non JSON, {len(response_body)} bytes, not logged]"
             else:
                 # Try to read from body_iterator if available
                 try:
@@ -183,9 +195,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                             chunks.append(chunk)
                         response_body = b''.join(chunks)
                         try:
-                            response_payload = json.loads(response_body.decode('utf-8'))
+                            response_payload = redact(json.loads(response_body.decode('utf-8')))
                         except (json.JSONDecodeError, UnicodeDecodeError):
-                            response_payload = response_body.decode('utf-8', errors='replace')[:2000]
+                            response_payload = f"[non JSON, {len(response_body)} bytes, not logged]"
                         # Recreate the response with the body we read
                         response = Response(
                             content=response_body,
@@ -202,7 +214,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             logger.info(f"RESPONSE [{request_id}] {response.status_code} - {process_time:.3f}s")
             logger.info(f"Response Headers: {json.dumps(response_headers, indent=2)}")
             if response_payload:
-                if isinstance(response_payload, str) and "not captured" in response_payload:
+                if isinstance(response_payload, str):
                     logger.info(f"Response Body: {response_payload}")
                 else:
                     logger.info(f"Response Body: {json.dumps(response_payload, indent=2, ensure_ascii=False)}")
@@ -226,6 +238,11 @@ class LoggingMiddleware(BaseHTTPMiddleware):
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content={"success": False, "message": "Internal server error", "request_id": request_id}
             )
+
+
+# Only what the frontend really sends (axios: bearer token and JSON or multipart bodies)
+CORS_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+CORS_HEADERS = ["Authorization", "Content-Type", "Accept"]
 
 
 # CORS Configuration - MUST be added FIRST (innermost) to handle OPTIONS before route matching
@@ -313,8 +330,8 @@ if settings.CORS_ALLOW_LOCAL_NETWORK:
         CORSMiddleware,
         allow_origin_regex=local_network_regex,
         allow_credentials=True,
-        allow_methods=["*"],  # This includes OPTIONS
-        allow_headers=["*"],
+        allow_methods=CORS_METHODS,  # Includes OPTIONS
+        allow_headers=CORS_HEADERS,
         expose_headers=["*"],
     )
 else:
@@ -323,14 +340,16 @@ else:
         CORSMiddleware,
         allow_origins=cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],  # This includes OPTIONS
-        allow_headers=["*"],
+        allow_methods=CORS_METHODS,  # Includes OPTIONS
+        allow_headers=CORS_HEADERS,
         expose_headers=["*"],
     )
 
 # Add logging middleware AFTER CORS (outermost)
 # This way CORS handles OPTIONS first, then logging captures it
 app.add_middleware(LoggingMiddleware)
+# Outermost, so even error responses produced by the layers above carry the headers
+app.add_middleware(SecurityHeadersMiddleware)
 
 # Note: OPTIONS requests are now handled directly in LoggingMiddleware
 # This ensures they're processed before any route matching occurs
@@ -356,6 +375,25 @@ app.include_router(commissions.router, prefix="/api/v1/commissions", tags=["Comm
 app.include_router(library.router, prefix="/api/v1/library", tags=["Library"], dependencies=members_only)
 app.include_router(awards.router, prefix="/api/v1/awards", tags=["Awards"], dependencies=members_only)
 app.include_router(user_awards.router, prefix="/api/v1/award-wins", tags=["Award Wins"], dependencies=members_only)
+# Not behind members_only: invited guests scan too (the scan itself checks their invitation)
+app.include_router(attendance.router, prefix="/api/v1/attendance", tags=["Attendance"])
+app.include_router(integration.router, prefix="/api/v1/integration", tags=["Integration"], dependencies=members_only)
+app.include_router(email_templates.router, prefix="/api/v1/email-templates", tags=["Email templates"], dependencies=members_only)
+app.include_router(directory.router, prefix="/api/v1/directory", tags=["Directory"], dependencies=members_only)
+# Reachable while blocked: it is how an account gets unblocked
+app.include_router(obligations.router, prefix="/api/v1/obligations", tags=["Obligations"])
+app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["Notifications"], dependencies=members_only)
+app.include_router(news.router, prefix="/api/v1/news", tags=["News"], dependencies=members_only)
+# The feed is read by calendar apps with the token in the link, not with a login
+app.include_router(calendar.router, prefix="/api/v1/calendar", tags=["Calendar"])
+app.include_router(resource_stats.router, prefix="/api/v1/resource-stats", tags=["Resource statistics"], dependencies=members_only)
+app.include_router(pilotage.router, prefix="/api/v1/pilotage", tags=["Pilotage"], dependencies=members_only)
+app.include_router(commission_pages.router, prefix="/api/v1/commissions", tags=["Commission pages"], dependencies=members_only)
+app.include_router(governance.router, prefix="/api/v1/governance", tags=["Governance"], dependencies=members_only)
+app.include_router(members.router, prefix="/api/v1/members", tags=["Members management"], dependencies=members_only)
+app.include_router(audit_log.router, prefix="/api/v1/audit-log", tags=["Audit"], dependencies=members_only)
+# Called by Vercel Cron with the CRON_SECRET, not by a logged in user
+app.include_router(cron.router, prefix="/api/v1/cron", tags=["Cron"])
 
 
 # Root endpoint

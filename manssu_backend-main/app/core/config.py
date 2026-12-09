@@ -92,6 +92,10 @@ class Settings(BaseSettings):
 
     # Secret used to authenticate Vercel Cron requests (awards vote reminder)
     CRON_SECRET: str = ""
+
+    # Block accounts whose required profile fields or required forms are pending (see app.dependencies).
+    # Kept as a switch so the gate can be lifted quickly if it ever misfires in production.
+    OBLIGATIONS_GATE_ENABLED: bool = True
     
     class Config:
         env_file = ".env"

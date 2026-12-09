@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
+import logging
 from typing import Optional
 from datetime import datetime, timedelta
 
@@ -8,11 +9,23 @@ from app.models.otp import OTP
 from app.models.session_invite import SessionInvite
 from app.models.session import SessionRegistration
 from app.core.config import settings
-from app.core.security import generate_otp, get_otp_expiry, create_access_token
+from app.core.security import generate_otp, get_otp_expiry, create_access_token, hash_otp, otp_matches
 from app.schemas.auth import SendOTPResponse, VerifyOTPResponse, UserInfo
 from app.services.email_service import ResendEmailService
 from app.services.invite_service import InviteService
 from app.services.session_service import SessionService, GUEST_ACCESS_ENDED_MESSAGE
+
+logger = logging.getLogger(__name__)
+
+# Wrong guesses allowed per emailed code before it is burnt
+MAX_OTP_ATTEMPTS = 5
+# Minimum delay between two codes sent to the same address
+OTP_RESEND_COOLDOWN = timedelta(seconds=60)
+OTP_EMAIL_ERROR = "Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard."
+
+
+class OTPRateLimited(ValueError):
+    """Raised when a new code is requested too soon after the previous one."""
 
 
 class AuthService:
@@ -20,6 +33,75 @@ class AuthService:
         self.db = db
         self.email_service = ResendEmailService()
     
+    def _issue_otp(self, email: str, user_name: str) -> SendOTPResponse:
+        """Create, store (hashed) and email a fresh code, replacing any pending one.
+
+        Raises:
+            OTPRateLimited: a code was already sent less than OTP_RESEND_COOLDOWN ago
+            ValueError: the email could not be sent
+        """
+        now = datetime.utcnow()
+        latest = self.db.query(OTP).filter(OTP.email == email).order_by(OTP.created_at.desc()).first()
+        # A code used to log in successfully does not block the next one. A code burnt by wrong guesses still does,
+        # otherwise asking for a fresh code would give five more guesses each time.
+        consumed_cleanly = latest is not None and latest.used and latest.attempts < MAX_OTP_ATTEMPTS
+        if latest and latest.created_at and not consumed_cleanly and now - latest.created_at < OTP_RESEND_COOLDOWN:
+            raise OTPRateLimited("Un code vient d'être envoyé. Veuillez patienter une minute avant d'en demander un nouveau.")
+
+        otp_code = generate_otp()
+        expires_at = get_otp_expiry()
+
+        self.db.query(OTP).filter(and_(OTP.email == email, OTP.used == False)).update({"used": True})
+        otp = OTP(email=email, code=hash_otp(email, otp_code), expires_at=expires_at)
+        self.db.add(otp)
+        self.db.commit()
+
+        try:
+            sent = self.email_service.send_otp_email(to_email=email, to_name=user_name, otp_code=otp_code)
+        except Exception:
+            logger.error("Unexpected error sending OTP email", exc_info=True)
+            sent = False
+
+        if not sent:
+            # Do not make the person wait out the cooldown for a mail that never left
+            self.db.delete(otp)
+            self.db.commit()
+            logger.error("OTP email could not be sent")
+            raise ValueError(OTP_EMAIL_ERROR)
+
+        return SendOTPResponse(
+            message="OTP envoyé avec succès",
+            expiresIn=int((expires_at - datetime.utcnow()).total_seconds()),
+        )
+
+    def _consume_otp(self, email: str, otp_code: str) -> bool:
+        """Check a submitted code against the pending one for this address.
+
+        A right code is burnt (single use). A wrong one counts against MAX_OTP_ATTEMPTS and
+        burns the code when the budget is spent, so brute forcing a 6 digit code is not possible.
+        """
+        otp = (
+            self.db.query(OTP)
+            .filter(and_(OTP.email == email, OTP.used == False, OTP.expires_at > datetime.utcnow()))
+            .order_by(OTP.created_at.desc())
+            .with_for_update()
+            .first()
+        )
+        if not otp:
+            return False
+
+        if otp_matches(email, otp_code, otp.code):
+            otp.used = True
+            self.db.commit()
+            return True
+
+        otp.attempts += 1
+        if otp.attempts >= MAX_OTP_ATTEMPTS:
+            otp.used = True
+            logger.warning("OTP burnt after %s failed attempts", otp.attempts)
+        self.db.commit()
+        return False
+
     def send_otp(self, email: str) -> SendOTPResponse:
         """
         Generate and send OTP to user's email.
@@ -39,6 +121,8 @@ class AuthService:
             raise ValueError("Email non enregistré. Veuillez contacter un administrateur.")
         
         # Check if user is active
+        if user.status == "left":
+            raise ValueError("Ce compte n'est plus actif. Veuillez contacter un administrateur.")
         if user.status != "active":
             raise ValueError("Compte utilisateur suspendu. Veuillez contacter un administrateur.")
         
@@ -46,54 +130,8 @@ class AuthService:
         if user.role == "guest" and not SessionService(self.db).guest_has_access(str(user.id)):
             raise ValueError(GUEST_ACCESS_ENDED_MESSAGE)
         
-        # Generate OTP
-        otp_code = generate_otp()
-        expires_at = get_otp_expiry()
-        
-        # Invalidate any existing unused OTPs for this email
-        self.db.query(OTP).filter(
-            and_(OTP.email == email, OTP.used == False)
-        ).update({"used": True})
-        
-        # Create new OTP record
-        otp = OTP(
-            email=email,
-            code=otp_code,
-            expires_at=expires_at
-        )
-        self.db.add(otp)
-        self.db.commit()
-        
-        # Send email using email service
-        import logging
-        logger = logging.getLogger(__name__)
-        
-        try:
-            user_name = f"{user.first_name} {user.last_name}".strip() or user.email
-            success = self.email_service.send_otp_email(
-                to_email=email,
-                to_name=user_name,
-                otp_code=otp_code
-            )
-            if not success:
-                # Email sending failed - raise error so API returns error response
-                logger.error(f"Failed to send OTP email to {email} - MailerSend returned error")
-                raise ValueError("Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.")
-        except ValueError:
-            # Re-raise ValueError (email sending failure)
-            raise
-        except Exception as e:
-            # Unexpected error - log and raise
-            logger.error(f"Unexpected error sending OTP email to {email}: {e}", exc_info=True)
-            raise ValueError("Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.")
-        
-        expires_in = int((expires_at - datetime.utcnow()).total_seconds())
-        
-        return SendOTPResponse(
-            message="OTP envoyé avec succès",
-            expiresIn=expires_in
-        )
-    
+        return self._issue_otp(email, user_name=f"{user.first_name} {user.last_name}".strip() or user.email)
+
     def verify_otp(self, email: str, otp_code: str) -> Optional[VerifyOTPResponse]:
         """
         Verify OTP and create/update user, return JWT token.
@@ -105,23 +143,9 @@ class AuthService:
         Returns:
             VerifyOTPResponse with tokens and user info, or None if invalid
         """
-        # Find valid OTP
-        otp = self.db.query(OTP).filter(
-            and_(
-                OTP.email == email,
-                OTP.code == otp_code,
-                OTP.used == False,
-                OTP.expires_at > datetime.utcnow()
-            )
-        ).first()
-        
-        if not otp:
+        if not self._consume_otp(email, otp_code):
             return None
-        
-        # Mark OTP as used
-        otp.used = True
-        self.db.commit()
-        
+
         # Get user (must exist since send_otp checks for it)
         user = self.db.query(User).filter(User.email == email).first()
         
@@ -180,50 +204,8 @@ class AuthService:
         
         email = validation.email
         
-        # Generate OTP
-        otp_code = generate_otp()
-        expires_at = get_otp_expiry()
-        
-        # Invalidate any existing unused OTPs for this email
-        self.db.query(OTP).filter(
-            and_(OTP.email == email, OTP.used == False)
-        ).update({"used": True})
-        
-        # Create new OTP record
-        otp = OTP(
-            email=email,
-            code=otp_code,
-            expires_at=expires_at
-        )
-        self.db.add(otp)
-        self.db.commit()
-        
-        # Send email using email service
-        import logging
-        logger = logging.getLogger(__name__)
-        
-        try:
-            success = self.email_service.send_otp_email(
-                to_email=email,
-                to_name="",
-                otp_code=otp_code
-            )
-            if not success:
-                logger.error(f"Failed to send OTP email to {email} for invite code {code}")
-                raise ValueError("Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.")
-        except ValueError:
-            raise
-        except Exception as e:
-            logger.error(f"Unexpected error sending OTP email to {email}: {e}", exc_info=True)
-            raise ValueError("Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.")
-        
-        expires_in = int((expires_at - datetime.utcnow()).total_seconds())
-        
-        return SendOTPResponse(
-            message="OTP envoyé avec succès",
-            expiresIn=expires_in
-        )
-    
+        return self._issue_otp(email, user_name="")
+
     def register_guest(self, code: str, first_name: str, last_name: str, otp_code: str) -> Optional[VerifyOTPResponse]:
         """
         Register a guest user using invite code and OTP.
@@ -247,23 +229,9 @@ class AuthService:
         email = validation.email
         session_id = validation.sessionId
         
-        # Verify OTP
-        otp = self.db.query(OTP).filter(
-            and_(
-                OTP.email == email,
-                OTP.code == otp_code,
-                OTP.used == False,
-                OTP.expires_at > datetime.utcnow()
-            )
-        ).first()
-        
-        if not otp:
+        if not self._consume_otp(email, otp_code):
             return None
-        
-        # Mark OTP as used
-        otp.used = True
-        self.db.commit()
-        
+
         # Check if user already exists (as guest)
         user = self.db.query(User).filter(User.email == email).first()
         

@@ -21,8 +21,10 @@ pip install -r requirements.txt            # Installer les dépendances
 uvicorn app.main:app --reload              # Dev server → http://localhost:8000
 alembic revision --autogenerate -m "msg"   # Générer une migration
 alembic upgrade head                       # Appliquer les migrations
-pytest                                     # Tests
+pytest                                     # Tests (needs a local Postgres, see below)
 ```
+
+Tests run against a real Postgres: `TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55433/manssu_test pytest -q` (setup in `docs/V2_BACKEND.md`). No real key is needed: mails are recorded by the `sent_emails` fixture and R2 is faked.
 
 Docs auto : http://localhost:8000/docs (Swagger) · http://localhost:8000/redoc
 
@@ -88,6 +90,13 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 - **Migrations** — toute évolution de schéma passe par une révision Alembic (`app/models/` → `alembic revision --autogenerate`). Ne jamais modifier la DB à la main.
 - **E-mail** — OTP/invitations via Resend, voir `app/services/email_service.py`.
 - **Fichiers** — uploads sur Cloudflare R2 via `app/services/r2_storage_service.py` (`USE_R2=True`).
+- **v2 rules** (details in `docs/V2_BACKEND.md`):
+  - A service that changes sensitive data calls `AuditService.record` before its own `commit` (action and trace are one transaction).
+  - Mails to many people go through `bulk_email.dispatch_bulk` (background); notifications to members go through `notification_service` so each member's choices are honoured.
+  - Anything that must happen on a date is a `@cron_job` in `services/scheduled_jobs.py`, idempotent (Vercel Hobby: one run a day, up to 59 minutes late).
+  - Access by commission uses `core/permissions.py` (`admin_or_commission`, `commission_people`).
+  - A new foreign key to `users` must be classified in `services/privacy_service.py` (a test enforces it), and a new route open to guests must be added to the lists pinned in `tests/test_guest_scope.py`.
+  - Accounts with a missing required profile field or an unaccepted required form get 403 `OBLIGATIONS_PENDING` (`dependencies._enforce_obligations`).
 
 ### Frontend
 - **TypeScript strict** (`strict`, `noUnusedLocals`, `noUnusedParameters`). Le build échoue au moindre warning ESLint.

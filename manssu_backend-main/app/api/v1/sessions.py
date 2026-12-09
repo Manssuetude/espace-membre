@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
@@ -94,6 +94,7 @@ async def get_session(
 @router.post("", response_model=APIResponse)
 async def create_session(
     data: CreateSessionRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user = Depends(get_current_admin)
 ):
@@ -101,7 +102,7 @@ async def create_session(
     Create a new session (Admin only).
     """
     service = SessionService(db)
-    session = service.create_session(data, str(current_user.id))
+    session = service.create_session(data, str(current_user.id), background_tasks)
     
     return APIResponse(
         success=True,
@@ -288,7 +289,7 @@ async def set_session_attendance(
     - If marking present and user is not registered, creates a registration automatically.
     """
     service = SessionService(db)
-    success = service.set_attendance(session_id, user_id, data.attended)
+    success = service.set_attendance(session_id, user_id, data.attended, actor=current_user)
     
     if not success:
         raise HTTPException(
@@ -325,14 +326,22 @@ async def create_work_groups(
 @router.get("/{session_id}/groups", response_model=APIResponse)
 async def get_session_groups(
     session_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
 ):
     """
-    Get work groups for a session.
+    Get work groups for a session. Requires authentication; guests only get the groups of the
+    sessions they were invited to (404 otherwise, like the session itself).
     """
     service = SessionService(db)
+    # Same visibility rule as the session detail, which already hides other sessions from guests
+    if not service.get_session_by_id(session_id, include_details=False, user_id=str(current_user.id)):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found"
+        )
     groups = service.get_session_groups(session_id)
-    
+
     return APIResponse(
         success=True,
         data=groups
