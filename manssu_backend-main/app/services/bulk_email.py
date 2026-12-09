@@ -15,6 +15,7 @@ from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.models.user import User
+from app.services.notification_preferences import email_disabled_user_ids
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +32,13 @@ class BulkResult:
     failed: int
 
 
-def active_member_recipients(db: Session) -> List[Recipient]:
-    """Every active account except guests, the audience of association wide announcements."""
+def active_member_recipients(db: Session, notification_type: Optional[str] = None) -> List[Recipient]:
+    """Every active account except guests, the audience of association wide announcements. With a
+    notification type, the members who turned its email off are left out."""
     users = db.query(User).filter(User.status == "active", User.role != "guest").all()
+    if notification_type is not None:
+        opted_out = email_disabled_user_ids(db, notification_type)
+        users = [u for u in users if u.id not in opted_out]
     return [Recipient(u.email, f"{u.first_name} {u.last_name}".strip() or u.email) for u in users]
 
 

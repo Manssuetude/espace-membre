@@ -55,6 +55,8 @@ EXPORT_SOURCES: Dict[str, List[str]] = {
     "guest_decisions": ["user_id"],
     "guest_limit_alerts": ["user_id"],
     "invitation_requests": ["requested_by"],
+    "notification_preferences": ["user_id"],
+    "notifications": ["user_id"],
     "poll_votes": ["user_id"],
     "questionnaire_responses": ["user_id"],
     "resources": ["created_by"],

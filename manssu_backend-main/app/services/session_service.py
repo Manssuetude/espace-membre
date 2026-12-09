@@ -20,6 +20,11 @@ from app.schemas.session import (
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService
+from app.services.bulk_email import dispatch_bulk
+from app.services.notification_service import NotificationService, announce_to_members
+from app.models.notification import Notification
+from fastapi import BackgroundTasks
+from app.core.config import settings
 
 
 # A guest's access ends at 23:00 (Paris) on the day of their last séance, validated as a member
@@ -262,7 +267,12 @@ class SessionService:
             return self._session_to_dict(session, include_details=True, user_id=user_id, include_ratings=include_ratings)
         return self._session_to_dict(session, user_id=user_id, include_ratings=include_ratings)
     
-    def create_session(self, data: CreateSessionRequest, created_by: str) -> SessionResponse:
+    def create_session(
+        self,
+        data: CreateSessionRequest,
+        created_by: str,
+        background_tasks: Optional[BackgroundTasks] = None
+    ) -> SessionResponse:
         """Create a new session (Admin only)"""
         # Get count of active members at creation time
         active_members_count = self.db.query(User).filter(
@@ -304,9 +314,30 @@ class SessionService:
         
         # Invalidate caches
         self._invalidate_cache()
-        
+
+        self._announce_new_session(session, background_tasks)
+
         return self._session_to_dict(session, user_id=created_by)
-    
+
+    def _announce_new_session(self, session: Session, background_tasks: Optional[BackgroundTasks]) -> None:
+        """Tell the members a séance is open (in the app, and by mail for those who want it)."""
+        when = session.date.strftime("%d/%m/%Y") if session.date else "date à venir"
+        title = f"Nouvelle séance : {session.title}"
+        message = f"Une nouvelle séance est ouverte : « {session.title} », {when}. Vous pouvez vous inscrire dès maintenant."
+        link = f"/sessions/{session.id}"
+        recipients = announce_to_members(self.db, "session_new", title, message, link=link)
+        dispatch_bulk(
+            background_tasks,
+            ResendEmailService().send_notification_email,
+            recipients,
+            subject=title,
+            title="Nouvelle séance disponible",
+            message=message,
+            action_text="Voir la séance",
+            action_url=f"{settings.FRONTEND_BASE_URL.rstrip('/')}{link}",
+            tags=["session-new", "notification"],
+        )
+
     def update_session(
         self,
         session_id: str,
@@ -450,9 +481,22 @@ class SessionService:
 
         session_date_str = session.date.strftime("%d/%m/%Y") if session.date else ""
 
+        notifier = NotificationService(self.db)
         for reg in regs:
             user = self.db.query(User).filter(User.id == reg.user_id).first()
             if not user or user.status != "active":
+                continue
+
+            # In the app for everybody, by mail only for those who kept that email on
+            self.db.add(
+                Notification(
+                    user_id=user.id, type="session_feedback_reminder",
+                    title=f"Votre avis sur « {session.title} »",
+                    body="Donnez votre avis sur la séance à laquelle vous avez participé.",
+                    link=f"/sessions/{session.id}",
+                )
+            )
+            if not notifier.email_enabled(user, "session_feedback_reminder"):
                 continue
 
             full_name = f"{user.first_name} {user.last_name}".strip() or user.email

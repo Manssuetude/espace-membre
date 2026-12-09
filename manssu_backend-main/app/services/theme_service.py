@@ -19,7 +19,8 @@ from app.schemas.theme import (
 )
 from app.schemas.common import PaginatedResponse
 from app.services.email_service import ResendEmailService
-from app.services.bulk_email import active_member_recipients, dispatch_bulk
+from app.services.bulk_email import dispatch_bulk
+from app.services.notification_service import announce_to_members
 from fastapi import BackgroundTasks
 from app.schemas.user import UserSummary
 from app.core.cache import list_cache, dashboard_cache
@@ -153,8 +154,11 @@ class ThemeService:
             logger.info(f"Sending emails for earliest window {window.id} with end_date {end_date}")
         
         if should_send_emails:
-            recipients = active_member_recipients(self.db)
-            logger.info(f"Sending theme window opened emails to {len(recipients)} active users")
+            recipients = announce_to_members(
+                self.db, "theme_window", "Fenêtre de proposition de thèmes ouverte",
+                f"Vous pouvez proposer des thèmes jusqu'au {end_date.strftime('%d/%m/%Y')}.",
+            )
+            logger.info(f"Sending theme window opened emails to {len(recipients)} members who want them")
             dispatch_bulk(
                 background_tasks,
                 ResendEmailService().send_theme_window_opened_email,
@@ -234,7 +238,10 @@ class ThemeService:
         dispatch_bulk(
             background_tasks,
             ResendEmailService().send_theme_window_closed_email,
-            active_member_recipients(self.db),
+            announce_to_members(
+                self.db, "theme_window", "Fenêtre de proposition de thèmes fermée",
+                "Les thèmes proposés sont en cours d'examen par l'équipe.",
+            ),
         )
 
         return True
@@ -629,7 +636,7 @@ class ThemeService:
         dispatch_bulk(
             background_tasks,
             ResendEmailService().send_theme_poll_created_email,
-            active_member_recipients(self.db),
+            announce_to_members(self.db, "theme_poll", f"Vote sur les thèmes : {poll.title}", first_question_text),
             poll_title=poll.title,
             poll_question=first_question_text,
         )

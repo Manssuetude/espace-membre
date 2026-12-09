@@ -28,6 +28,7 @@ class Session(Base):
     status = Column(String(20), nullable=False, default="upcoming", index=True)  # upcoming, ongoing, completed, cancelled
     attendance_rate = Column(DECIMAL(5, 2), nullable=True)  # Percentage
     rating_reminder_sent = Column(Boolean, default=False)  # Whether rating reminder email was already sent
+    reminder_24h_sent_at = Column(DateTime, nullable=True)  # When the day before reminder went out
     media_digest_sent_at = Column(DateTime, nullable=True)  # When the photo/video refusals were sent to Communication Digitale
     average_grade = Column(DECIMAL(3, 2), nullable=True)  # Out of 5
     created_at = Column(DateTime, default=datetime.utcnow)

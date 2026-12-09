@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
@@ -94,6 +94,7 @@ async def get_session(
 @router.post("", response_model=APIResponse)
 async def create_session(
     data: CreateSessionRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user = Depends(get_current_admin)
 ):
@@ -101,7 +102,7 @@ async def create_session(
     Create a new session (Admin only).
     """
     service = SessionService(db)
-    session = service.create_session(data, str(current_user.id))
+    session = service.create_session(data, str(current_user.id), background_tasks)
     
     return APIResponse(
         success=True,

@@ -13,7 +13,8 @@ from app.models.questionnaire import (
 )
 from app.models.user import User
 from app.services.email_service import ResendEmailService
-from app.services.bulk_email import active_member_recipients, dispatch_bulk
+from app.services.bulk_email import dispatch_bulk
+from app.services.notification_service import announce_to_members
 from fastapi import BackgroundTasks
 from app.schemas.questionnaire import (
     CreateQuestionnaireRequest,
@@ -374,7 +375,10 @@ class QuestionnaireService:
             dispatch_bulk(
                 background_tasks,
                 ResendEmailService().send_questionnaire_published_email,
-                active_member_recipients(self.db),
+                announce_to_members(
+                    self.db, "questionnaire_published", f"Nouveau questionnaire : {questionnaire.title}",
+                    "Un nouveau questionnaire est disponible.",
+                ),
                 questionnaire_title=questionnaire.title,
                 end_date=end_date_str,
             )

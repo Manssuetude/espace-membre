@@ -48,7 +48,7 @@ if not os.environ.get("VERCEL"):
 logger = logging.getLogger(__name__)
 
 # Import routers
-from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log, cron, members, attendance, integration, email_templates, directory, obligations
+from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log, cron, members, attendance, integration, email_templates, directory, obligations, notifications
 
 # Importing registers the scheduled jobs run by /api/v1/cron/tick
 import app.services.scheduled_jobs  # noqa: E402,F401
@@ -382,6 +382,7 @@ app.include_router(email_templates.router, prefix="/api/v1/email-templates", tag
 app.include_router(directory.router, prefix="/api/v1/directory", tags=["Directory"], dependencies=members_only)
 # Reachable while blocked: it is how an account gets unblocked
 app.include_router(obligations.router, prefix="/api/v1/obligations", tags=["Obligations"])
+app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["Notifications"], dependencies=members_only)
 app.include_router(members.router, prefix="/api/v1/members", tags=["Members management"], dependencies=members_only)
 app.include_router(audit_log.router, prefix="/api/v1/audit-log", tags=["Audit"], dependencies=members_only)
 # Called by Vercel Cron with the CRON_SECRET, not by a logged in user

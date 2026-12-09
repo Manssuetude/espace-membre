@@ -4,7 +4,8 @@ from sqlalchemy.exc import IntegrityError
 from typing import Optional, List
 from datetime import datetime, date, timezone
 from app.services.email_service import ResendEmailService
-from app.services.bulk_email import active_member_recipients, dispatch_bulk
+from app.services.bulk_email import dispatch_bulk
+from app.services.notification_service import announce_to_members
 from fastapi import BackgroundTasks
 
 from app.models.poll import Poll, PollQuestion, PollOption, PollVote
@@ -360,7 +361,7 @@ class PollService:
         dispatch_bulk(
             background_tasks,
             ResendEmailService().send_poll_created_email,
-            active_member_recipients(self.db),
+            announce_to_members(self.db, "poll_created", f"Nouveau sondage : {poll.title}", first_question_text),
             poll_title=poll.title,
             poll_question=first_question_text,
             end_date=end_date_str,
