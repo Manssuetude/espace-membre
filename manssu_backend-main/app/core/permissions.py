@@ -1,0 +1,61 @@
+"""Access granted by commission membership.
+
+Roles (member, admin, super_admin) say what someone is in the tool; some screens are shared
+with the people of a commission instead, e.g. members management is read by the Secretariat,
+the Bureau and the Integration commission. A commission is matched on its name, ignoring case
+and accents, so "Secrétariat", "SECRETARIAT" and "Secrétariat général" all count.
+"""
+import unicodedata
+from typing import Callable, Iterable, List
+
+from fastapi import Depends
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from app.core.exceptions import ForbiddenException
+from app.database import get_db
+from app.dependencies import get_current_user
+from app.models.commission import Commission, CommissionMember
+
+SECRETARIAT = "secretariat"
+BUREAU = "bureau"
+INTEGRATION = "integration"
+
+ADMIN_ROLES = ("admin", "super_admin")
+
+
+def normalize(text: str) -> str:
+    """Lowercase without accents: 'Intégration' -> 'integration'."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower().strip()
+
+
+def active_commission_names(db: Session, user) -> List[str]:
+    """Names of the active commissions the user belongs to or leads."""
+    rows = (
+        db.query(Commission.name)
+        .outerjoin(CommissionMember, CommissionMember.commission_id == Commission.id)
+        .filter(
+            Commission.status == "active",
+            or_(Commission.leader_id == user.id, CommissionMember.user_id == user.id),
+        )
+        .distinct()
+        .all()
+    )
+    return [name for (name,) in rows]
+
+
+def in_commission(db: Session, user, prefixes: Iterable[str]) -> bool:
+    wanted = tuple(prefixes)
+    return any(normalize(name).startswith(wanted) for name in active_commission_names(db, user))
+
+
+def admin_or_commission(*prefixes: str) -> Callable:
+    """FastAPI dependency: admins, plus the members and leaders of the given commissions."""
+
+    def dependency(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
+        if current_user.role in ADMIN_ROLES or in_commission(db, current_user, prefixes):
+            return current_user
+        raise ForbiddenException("Accès réservé aux administrateurs et aux commissions concernées")
+
+    return dependency
