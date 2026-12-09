@@ -16,6 +16,7 @@ from app.core.exceptions import ForbiddenException
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.commission import Commission, CommissionMember
+from app.models.user import User
 
 SECRETARIAT = "secretariat"
 BUREAU = "bureau"
@@ -59,3 +60,25 @@ def admin_or_commission(*prefixes: str) -> Callable:
         raise ForbiddenException("Accès réservé aux administrateurs et aux commissions concernées")
 
     return dependency
+
+
+def commission_people(db: Session, prefixes: Iterable[str], leaders_only: bool = False) -> List[User]:
+    """Active accounts that lead, and unless leaders_only belong to, the active commissions whose name
+    starts with one of the prefixes. Each person once."""
+    wanted = tuple(prefixes)
+    commissions = [
+        c for c in db.query(Commission).filter(Commission.status == "active") if normalize(c.name).startswith(wanted)
+    ]
+    if not commissions:
+        return []
+    ids = {c.leader_id for c in commissions if c.leader_id}
+    if not leaders_only:
+        ids |= {
+            user_id
+            for (user_id,) in db.query(CommissionMember.user_id).filter(
+                CommissionMember.commission_id.in_([c.id for c in commissions])
+            )
+        }
+    if not ids:
+        return []
+    return db.query(User).filter(User.id.in_(ids), User.status == "active").all()

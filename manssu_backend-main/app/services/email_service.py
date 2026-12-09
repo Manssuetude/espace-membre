@@ -1,3 +1,4 @@
+import base64
 import html
 """
 Email service for sending transactional emails via Resend or MailerSend API.
@@ -796,6 +797,7 @@ class ResendEmailService:
         text_content: Optional[str] = None,
         reply_to: Optional[str] = None,
         tags: Optional[List[str]] = None,
+        attachments: Optional[List[dict]] = None,
     ) -> bool:
         """
         Send an email via the Resend API.
@@ -808,6 +810,7 @@ class ResendEmailService:
             text_content: Plain text email body (optional, auto-generated from HTML if not provided)
             reply_to: Reply-to email address (optional)
             tags: List of tags for tracking (optional, not used by Resend the same way)
+            attachments: Files to attach, as dicts with filename and content (bytes)
 
         Returns:
             bool: True if email sent successfully, False otherwise
@@ -844,6 +847,11 @@ class ResendEmailService:
         }
         if reply_to:
             payload["reply_to"] = [reply_to]
+        if attachments:
+            payload["attachments"] = [
+                {"filename": item["filename"], "content": base64.b64encode(item["content"]).decode("ascii")}
+                for item in attachments
+            ]
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -1620,6 +1628,32 @@ class ResendEmailService:
             html_content=html_content
         )
     
+    def send_template_email(
+        self,
+        to_email: str,
+        to_name: str,
+        subject: str,
+        title: str,
+        body_html: str,
+        attachments: Optional[List[dict]] = None,
+        tags: Optional[List[str]] = None,
+    ) -> bool:
+        """Send an editable email: `body_html` is already safe HTML built by EmailTemplateService."""
+        html_content = self._render_notification_template(
+            name=html.escape(to_name or ""),
+            title=html.escape(title),
+            message="",
+            custom_content=body_html,
+        )
+        return self._send_email(
+            to_email=to_email,
+            to_name=to_name,
+            subject=subject,
+            html_content=html_content,
+            tags=tags or ["template"],
+            attachments=attachments,
+        )
+
     def send_notification_email(
         self,
         to_email: str,

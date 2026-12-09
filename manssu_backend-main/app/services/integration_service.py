@@ -3,6 +3,8 @@ they used, and the decision to validate or refuse them.
 
 Becoming a member (validation) goes through UserService.upgrade_guest_to_member, the single
 place where a guest is promoted, so the decision is recorded whoever triggers it."""
+import logging
+from datetime import datetime
 from typing import Dict, List, Optional
 from uuid import UUID
 
@@ -15,6 +17,9 @@ from app.models.session import Session as SessionModel, SessionRegistration
 from app.models.user import User
 from app.services.audit_service import AuditAction, AuditService
 from app.services.user_service import UserService
+from app.services.welcome_service import WelcomeMailService
+
+logger = logging.getLogger(__name__)
 
 # Oral rule of the association: a guest may attend three séances before joining or leaving
 GUEST_SESSION_LIMIT = 3
@@ -23,6 +28,12 @@ GUEST_SESSION_LIMIT = 3
 class IntegrationService:
     class NotAGuest(Exception):
         """The person is not a guest (any more): nothing to decide."""
+
+    class NotConfirmable(Exception):
+        """Only active members have a membership to confirm."""
+
+    class AlreadyConfirmed(Exception):
+        """The membership of this person was already confirmed."""
 
     def __init__(self, db: Session):
         self.db = db
@@ -160,3 +171,27 @@ class IntegrationService:
         )
         self.db.commit()
         return {"userId": str(guest.id), "role": guest.role, "decision": self._latest_decisions([guest.id]).get(guest.id)}
+
+    def confirm_membership(self, user_id: str, actor: User) -> Optional[dict]:
+        """The responsables confirm a validated member: welcome mail 2 goes out (rules, start of the
+        contribution, useful links). None when the person does not exist."""
+        user = self.db.query(User).filter(User.id == user_id).first()
+        if user is None:
+            return None
+        if user.role != "member" or user.status != "active":
+            raise self.NotConfirmable("Seuls les membres actifs peuvent être confirmés")
+        if user.welcome_confirmed_at is not None:
+            raise self.AlreadyConfirmed("L'adhésion de ce membre est déjà confirmée")
+
+        user.welcome_confirmed_at = datetime.utcnow()
+        AuditService(self.db).record(
+            actor, AuditAction.USER_MEMBERSHIP_CONFIRMED, "user", str(user.id), target_label=user.email,
+        )
+        self.db.commit()
+
+        # After the commit: a mail failure is logged and does not undo the confirmation
+        try:
+            WelcomeMailService(self.db).send_welcome_confirmed(user)
+        except Exception:
+            logger.error("Could not send the confirmation welcome mail to %s", user.email, exc_info=True)
+        return {"userId": str(user.id), "confirmedAt": user.welcome_confirmed_at.isoformat()}

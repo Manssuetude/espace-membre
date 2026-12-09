@@ -57,9 +57,15 @@ def sent_emails(monkeypatch):
 
     recorded = []
 
-    def fake_send(self, to_email, to_name=None, subject="", html_content="", text_content=None, reply_to=None, tags=None):
+    def fake_send(
+        self, to_email, to_name=None, subject="", html_content="", text_content=None, reply_to=None, tags=None,
+        attachments=None,
+    ):
         recorded.append(
-            {"to_email": to_email, "to_name": to_name, "subject": subject, "html_content": html_content, "tags": tags}
+            {
+                "to_email": to_email, "to_name": to_name, "subject": subject, "html_content": html_content,
+                "tags": tags, "attachments": attachments or [],
+            }
         )
         return True
 

@@ -81,6 +81,13 @@ class R2StorageService:
         # Persist object key. Temporary signed URLs are generated on read.
         return key, file_size
 
+    def download(self, file_reference: str) -> bytes:
+        """Read a stored file back, e.g. to attach it to an email."""
+        key = self._extract_key_from_reference(file_reference)
+        if not key:
+            raise ValueError("Invalid file reference")
+        return self._get_client().get_object(Bucket=self.bucket_name, Key=key)["Body"].read()
+
     def _extract_key_from_reference(self, file_reference: str) -> Optional[str]:
         if not file_reference:
             return None

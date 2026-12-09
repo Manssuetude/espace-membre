@@ -37,32 +37,19 @@ class UserService:
         if user_id:
             dashboard_cache.delete(f"member_dashboard_{user_id}")
 
-    def _send_guest_promoted_email(self, user: User):
-        """
-        Send a welcome/congratulations email when a guest becomes a member.
-        Uses a dedicated template when available, otherwise falls back to welcome email.
-        """
-        try:
-            email_service = EmailService()
-            to_name = f"{user.first_name} {user.last_name}"
+    def _send_guest_promoted_email(self, user: User, actor: Optional[User] = None):
+        """Welcome mail 1 to the new member, and a notice to the people who must confirm them. A mail
+        failure is logged and never undoes the promotion."""
+        # Imported here: the welcome flow depends on permissions, which depend on this app's auth layer
+        from app.services.welcome_service import WelcomeMailService
 
-            if hasattr(email_service, "send_guest_promoted_to_member_email"):
-                email_service.send_guest_promoted_to_member_email(
-                    to_email=user.email,
-                    to_name=to_name
-                )
-            else:
-                email_service.send_welcome_email(
-                    to_email=user.email,
-                    to_name=to_name,
-                    temporary_password=None
-                )
+        try:
+            welcome = WelcomeMailService(self.db)
+            welcome.send_welcome_member(user)
+            welcome.notify_responsables_of_validation(user, actor)
         except Exception as e:
-            # Log error but don't fail the role change if email fails
-            logger.error(
-                f"Failed to send guest->member email to {user.email}: {str(e)}"
-            )
-    
+            logger.error(f"Failed to send validation mails for {user.email}: {str(e)}", exc_info=True)
+
     def get_users(
         self,
         status: Optional[str] = None,
@@ -365,7 +352,7 @@ class UserService:
 
         # Send welcome/congratulations email when a guest is promoted to member
         if old_role == "guest" and user.role == "member":
-            self._send_guest_promoted_email(user)
+            self._send_guest_promoted_email(user, actor)
         
         return self._user_to_dict(user)
     
@@ -497,7 +484,7 @@ class UserService:
         self.db.commit()
         self.db.refresh(user)
         self._invalidate_cache()
-        self._send_guest_promoted_email(user)
+        self._send_guest_promoted_email(user, actor)
         return self._user_to_dict(user)
     
     def remove_member(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> Optional[User]:

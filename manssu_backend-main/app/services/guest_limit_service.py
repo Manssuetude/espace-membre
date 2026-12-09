@@ -3,8 +3,7 @@ from typing import Dict, List
 
 from sqlalchemy.orm import Session
 
-from app.core.permissions import INTEGRATION, normalize
-from app.models.commission import Commission, CommissionMember
+from app.core.permissions import INTEGRATION, commission_people
 from app.models.guest_limit_alert import GuestLimitAlert
 from app.models.user import User
 from app.services.email_service import ResendEmailService
@@ -52,22 +51,7 @@ class GuestLimitAlertService:
 
     def _integration_team(self) -> List[User]:
         """Leaders and members of the active Integration commission, once each, active accounts only."""
-        commissions = [
-            c for c in self.db.query(Commission).filter(Commission.status == "active")
-            if normalize(c.name).startswith(INTEGRATION)
-        ]
-        if not commissions:
-            return []
-        ids = {c.leader_id for c in commissions if c.leader_id}
-        ids |= {
-            user_id
-            for (user_id,) in self.db.query(CommissionMember.user_id).filter(
-                CommissionMember.commission_id.in_([c.id for c in commissions])
-            )
-        }
-        if not ids:
-            return []
-        return self.db.query(User).filter(User.id.in_(ids), User.status == "active").all()
+        return commission_people(self.db, (INTEGRATION,))
 
     @staticmethod
     def _notify(mailer: ResendEmailService, person: User, guest: dict, level: str, consumed: int) -> bool:

@@ -26,6 +26,8 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     last_login = Column(DateTime, nullable=True)
+    # Set when the responsables confirmed a new member's membership (triggers the second welcome mail)
+    welcome_confirmed_at = Column(DateTime, nullable=True)
     
     # Relationships
     submitted_themes = relationship("Theme", back_populates="submitted_by_user", foreign_keys="Theme.submitted_by")

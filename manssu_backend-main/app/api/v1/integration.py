@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.permissions import INTEGRATION, admin_or_commission
+from app.core.permissions import INTEGRATION, SECRETARIAT, admin_or_commission
 from app.database import get_db
 from app.schemas.common import APIResponse
 from app.services.integration_service import IntegrationService
@@ -14,6 +14,8 @@ router = APIRouter()
 
 # The Integration commission decides on guests; admins keep the right for recovery
 integration_manager = admin_or_commission(INTEGRATION)
+# Confirming a new member is shared with the Secretariat, who handles the contribution start
+confirm_manager = admin_or_commission(INTEGRATION, SECRETARIAT)
 
 
 class RefuseRequest(BaseModel):
@@ -67,3 +69,19 @@ async def refuse_guest(
     if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invité introuvable")
     return APIResponse(success=True, data=result, message="Invité refusé")
+
+
+@router.post("/members/{user_id}/confirm", response_model=APIResponse)
+async def confirm_member(
+    user_id: UUID,
+    db: Session = Depends(get_db),
+    current_user=Depends(confirm_manager),
+):
+    """Confirm a validated member's membership: the second welcome mail goes out. Traced; once only."""
+    try:
+        result = IntegrationService(db).confirm_membership(str(user_id), current_user)
+    except (IntegrationService.NotConfirmable, IntegrationService.AlreadyConfirmed) as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Membre introuvable")
+    return APIResponse(success=True, data=result, message="Adhésion confirmée")
