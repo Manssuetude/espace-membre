@@ -1,3 +1,6 @@
+from typing import List
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -82,3 +85,43 @@ async def scan(
         data={"sessionTitle": result.session_title, "alreadyRecorded": result.already_recorded},
         message="Présence déjà enregistrée" if result.already_recorded else "Présence enregistrée",
     )
+
+
+class SetPresenceRequest(BaseModel):
+    userIds: List[UUID] = Field(..., min_length=1, max_length=200, description="People to mark, up to 200")
+    present: bool = Field(..., description="True to mark present, False to mark absent")
+
+
+@router.post("/sessions/{session_id}/records", response_model=APIResponse)
+async def set_presence(
+    session_id: str,
+    data: SetPresenceRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(attendance_manager),
+):
+    """Quick multi member validation: mark several people present or absent at once, or correct
+    a presence afterwards (admins, Secretary). Only real changes are written and traced; people
+    that cannot be marked (unknown, or guests not invited to the séance) are reported in `skipped`."""
+    try:
+        result = AttendanceService(db).set_presence_bulk(session_id, data.userIds, data.present, current_user)
+    except AttendanceService.SessionNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Séance introuvable")
+    return APIResponse(
+        success=True,
+        data={"updated": result.updated, "skipped": result.skipped},
+        message="Présences mises à jour",
+    )
+
+
+@router.get("/sessions/{session_id}/records", response_model=APIResponse)
+async def list_presence_records(
+    session_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(attendance_manager),
+):
+    """The dated presence history of a séance: who, present or not, how (qr or manual) and when."""
+    try:
+        records = AttendanceService(db).list_records(session_id)
+    except AttendanceService.SessionNotFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Séance introuvable")
+    return APIResponse(success=True, data=records)

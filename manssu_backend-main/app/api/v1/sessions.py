@@ -288,7 +288,7 @@ async def set_session_attendance(
     - If marking present and user is not registered, creates a registration automatically.
     """
     service = SessionService(db)
-    success = service.set_attendance(session_id, user_id, data.attended)
+    success = service.set_attendance(session_id, user_id, data.attended, actor=current_user)
     
     if not success:
         raise HTTPException(

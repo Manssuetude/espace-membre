@@ -1,17 +1,22 @@
-"""Presence by QR code.
+"""Presence: QR scans, manual entry and a posteriori correction.
 
-The Secretary or an admin opens a scan window for a séance; members and invited guests scan the
+The Secretary or an admin opens a QR scan window for a séance; members and invited guests scan the
 code, log in, and their presence is recorded. The window closes by itself one hour after it
 opened: that is checked at every scan, so no scheduled job is needed.
+
+Every way of recording a presence goes through `_write_presence`, so the dated history
+(`attendances`), the registrations the rest of the app reads (`attended`) and the séance's
+attendance rate always agree.
 """
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Dict, Iterable, List, Optional
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.cache import dashboard_cache, list_cache
 from app.core.config import settings
 from app.models.attendance import Attendance, AttendanceScanSession
 from app.models.session import Session as SessionModel, SessionRegistration
@@ -25,6 +30,12 @@ SCAN_WINDOW = timedelta(hours=1)
 class ScanResult:
     session_title: str
     already_recorded: bool
+
+
+@dataclass(frozen=True)
+class BulkPresenceResult:
+    updated: int
+    skipped: List[Dict[str, str]] = field(default_factory=list)
 
 
 class AttendanceService:
@@ -132,37 +143,161 @@ class AttendanceService:
             raise self.ScanClosed(code)
 
         session = self.db.query(SessionModel).filter(SessionModel.id == scan_session.session_id).first()
-        registration = (
-            self.db.query(SessionRegistration)
-            .filter(SessionRegistration.session_id == session.id, SessionRegistration.user_id == user.id)
-            .first()
-        )
+        registration = self._registration(session.id, user.id)
         # Guests only see the séance they were invited to: that includes scanning for it
         if user.role == "guest" and not registration:
             raise self.NotInvited(code)
 
-        already = (
-            self.db.query(Attendance)
-            .filter(Attendance.session_id == session.id, Attendance.user_id == user.id)
-            .first()
-        )
-        if already:
+        if self._attendance(session.id, user.id):
             return ScanResult(session.title, already_recorded=True)
 
-        self.db.add(
-            Attendance(session_id=session.id, user_id=user.id, present=True, method="qr", recorded_at=now, recorded_by=user.id)
-        )
-        # Keep the registration (and the existing attendance stats built on it) in line
-        if registration:
-            registration.attended = True
-        else:
-            self.db.add(SessionRegistration(session_id=session.id, user_id=user.id, attended=True))
-            session.registered = (session.registered or 0) + 1
-
+        self._write_presence(session, user, True, method="qr", actor_id=user.id, now=now)
+        self._refresh_attendance_rate(session)
         try:
             self.db.commit()
         except IntegrityError:
             # Two scans of the same person at the same instant: the other one won
             self.db.rollback()
             return ScanResult(session.title, already_recorded=True)
+        self._invalidate_cache()
         return ScanResult(session.title, already_recorded=False)
+
+    # --- manual entry and correction -----------------------------------------------------------------
+
+    def set_presence_bulk(
+        self,
+        session_id: str,
+        user_ids: Iterable,
+        present: bool,
+        actor: User,
+        now: Optional[datetime] = None,
+    ) -> BulkPresenceResult:
+        """Mark many people present or absent in one go (admins, Secretary). Re-running it, or
+        correcting a QR presence, is allowed: only real changes are written and traced."""
+        now = now or datetime.utcnow()
+        session = self.db.query(SessionModel).filter(SessionModel.id == session_id).first()
+        if not session:
+            raise self.SessionNotFound(session_id)
+
+        wanted = list(dict.fromkeys(str(uid) for uid in user_ids))
+        users = {str(u.id): u for u in self.db.query(User).filter(User.id.in_(wanted)).all()} if wanted else {}
+        audit = AuditService(self.db)
+
+        updated = 0
+        skipped: List[Dict[str, str]] = []
+        for uid in wanted:
+            user = users.get(uid)
+            if user is None:
+                skipped.append({"userId": uid, "reason": "unknown_user"})
+                continue
+            if user.role == "guest" and not self._registration(session.id, user.id):
+                skipped.append({"userId": uid, "reason": "guest_not_invited"})
+                continue
+
+            before = self._write_presence(session, user, present, method="manual", actor_id=actor.id, now=now)
+            if before.unchanged:
+                continue
+            updated += 1
+            audit.record(
+                actor,
+                AuditAction.ATTENDANCE_SET,
+                "user",
+                str(user.id),
+                target_label=user.email,
+                before=None if before.previous is None else {"present": before.previous},
+                after={"present": present, "sessionId": str(session.id), "sessionTitle": session.title},
+            )
+
+        self._refresh_attendance_rate(session)
+        self.db.commit()
+        self._invalidate_cache()
+        return BulkPresenceResult(updated=updated, skipped=skipped)
+
+    def list_records(self, session_id: str) -> List[dict]:
+        if not self.db.query(SessionModel.id).filter(SessionModel.id == session_id).first():
+            raise self.SessionNotFound(session_id)
+        rows = (
+            self.db.query(Attendance, User)
+            .join(User, User.id == Attendance.user_id)
+            .filter(Attendance.session_id == session_id)
+            .order_by(Attendance.recorded_at)
+            .all()
+        )
+        return [
+            {
+                "userId": str(user.id),
+                "name": f"{user.first_name} {user.last_name}".strip(),
+                "present": attendance.present,
+                "method": attendance.method,
+                "recordedAt": attendance.recorded_at.isoformat(),
+                "recordedBy": str(attendance.recorded_by) if attendance.recorded_by else None,
+            }
+            for attendance, user in rows
+        ]
+
+    # --- shared write path ---------------------------------------------------------------------------
+
+    @dataclass
+    class _Previous:
+        previous: Optional[bool]  # None when there was no history row yet
+        present: bool
+        unchanged: bool
+
+    def _registration(self, session_id, user_id) -> Optional[SessionRegistration]:
+        return (
+            self.db.query(SessionRegistration)
+            .filter(SessionRegistration.session_id == session_id, SessionRegistration.user_id == user_id)
+            .first()
+        )
+
+    def _attendance(self, session_id, user_id) -> Optional[Attendance]:
+        return (
+            self.db.query(Attendance)
+            .filter(Attendance.session_id == session_id, Attendance.user_id == user_id)
+            .first()
+        )
+
+    def _write_presence(
+        self, session: SessionModel, user: User, present: bool, method: str, actor_id, now: datetime
+    ) -> "AttendanceService._Previous":
+        """Record one person's presence in the history and keep their registration in line.
+        Returns what was there before so callers can tell a real change from a repeat."""
+        attendance = self._attendance(session.id, user.id)
+        registration = self._registration(session.id, user.id)
+
+        if registration:
+            registration.attended = present
+        elif present:
+            self.db.add(SessionRegistration(session_id=session.id, user_id=user.id, attended=True))
+            session.registered = (session.registered or 0) + 1
+
+        if attendance is None:
+            self.db.add(
+                Attendance(
+                    session_id=session.id, user_id=user.id, present=present,
+                    method=method, recorded_at=now, recorded_by=actor_id,
+                )
+            )
+            return self._Previous(previous=None, present=present, unchanged=False)
+
+        previous = attendance.present
+        unchanged = previous == present
+        if not unchanged:
+            attendance.present = present
+            attendance.method = method
+            attendance.recorded_at = now
+            attendance.recorded_by = actor_id
+        return self._Previous(previous=previous, present=present, unchanged=unchanged)
+
+    def _refresh_attendance_rate(self, session: SessionModel) -> None:
+        self.db.flush()
+        registrations = self.db.query(SessionRegistration).filter(SessionRegistration.session_id == session.id)
+        total = registrations.count()
+        attended = registrations.filter(SessionRegistration.attended.is_(True)).count()
+        session.attendance_rate = (attended / total) * 100 if total else None
+
+    @staticmethod
+    def _invalidate_cache() -> None:
+        list_cache.invalidate_pattern("sessions_list")
+        dashboard_cache.invalidate_pattern("member_dashboard")
+        dashboard_cache.invalidate_pattern("admin_dashboard")

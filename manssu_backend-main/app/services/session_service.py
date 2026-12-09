@@ -537,59 +537,30 @@ class SessionService:
         
         return True
 
-    def set_attendance(self, session_id: str, user_id: str, attended: bool) -> bool:
+    def set_attendance(self, session_id: str, user_id: str, attended: bool, actor=None) -> bool:
         """Admin: mark or unmark a user's attendance for a session.
-        If marking present and user is not registered, creates a registration automatically."""
+        If marking present and user is not registered, creates a registration automatically.
+        Goes through AttendanceService so the dated history, the registration and the attendance
+        rate stay consistent with QR scans and bulk entry."""
+        from app.services.attendance_service import AttendanceService
+
+        session = self.db.query(Session).filter(Session.id == session_id).first()
+        if not session:
+            return False
+
         registration = self.db.query(SessionRegistration).filter(
             and_(
                 SessionRegistration.session_id == session_id,
                 SessionRegistration.user_id == user_id
             )
         ).first()
-        
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
+        # Can't mark absent someone who didn't register
+        if not registration and not attended:
             return False
-        
-        # If no registration exists and we're marking as attended, create one
-        if not registration:
-            if attended:
-                # Create new registration with attended=True
-                registration = SessionRegistration(
-                    session_id=session_id,
-                    user_id=user_id,
-                    attended=True
-                )
-                self.db.add(registration)
-                # Update registered count
-                session.registered += 1
-            else:
-                # Can't mark absent someone who didn't register
-                return False
-        else:
-            # Update existing registration
-            registration.attended = attended
-        
-        # Recalculate attendance_rate for the session
-        total_regs = self.db.query(SessionRegistration).filter(
-            SessionRegistration.session_id == session_id
-        ).count()
-        attended_count = self.db.query(SessionRegistration).filter(
-            and_(
-                SessionRegistration.session_id == session_id,
-                SessionRegistration.attended.is_(True)
-            )
-        ).count()
-        
-        if total_regs > 0:
-            session.attendance_rate = (attended_count / total_regs) * 100
-        else:
-            session.attendance_rate = None
-        
-        self.db.commit()
-        self._invalidate_cache()
-        return True
-    
+
+        result = AttendanceService(self.db).set_presence_bulk(session_id, [user_id], attended, actor)
+        return not result.skipped
+
     def rate_session(self, session_id: str, user_id: str, rating: int, comment: Optional[str] = None) -> bool:
         """Rate a session (user must be registered, marked as attended, and session must be completed/cancelled)"""
         # Find registration

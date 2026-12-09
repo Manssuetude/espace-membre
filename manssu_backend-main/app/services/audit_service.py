@@ -21,6 +21,7 @@ class AuditAction:
     USER_DELETED = "user.deleted"
     ATTENDANCE_SCAN_OPENED = "attendance.scan_opened"
     ATTENDANCE_SCAN_CLOSED = "attendance.scan_closed"
+    ATTENDANCE_SET = "attendance.set"
 
 
 class AuditService:
