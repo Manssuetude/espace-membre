@@ -1,0 +1,16 @@
+"""Scheduled jobs of the application. Importing this module registers them with the scheduler
+(see app.services.scheduler); app.main imports it at startup.
+
+Each job must be idempotent: the Vercel cron may run late or be triggered by hand."""
+from datetime import datetime
+from typing import Optional
+
+from sqlalchemy.orm import Session
+
+from app.services.absence_alert_service import AbsenceAlertService
+from app.services.scheduler import cron_job
+
+
+@cron_job("absence_alerts")
+def absence_alerts(db: Session, now: datetime) -> Optional[dict]:
+    return AbsenceAlertService(db).run(now)

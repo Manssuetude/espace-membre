@@ -1,7 +1,7 @@
 from typing import List
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,9 @@ from app.core.permissions import SECRETARIAT, admin_or_commission
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.schemas.common import APIResponse
+from typing import Optional
+
+from app.services.absence_alert_service import AbsenceAlertService
 from app.services.attendance_service import AttendanceService
 
 router = APIRouter()
@@ -125,3 +128,33 @@ async def list_presence_records(
     except AttendanceService.SessionNotFound:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Séance introuvable")
     return APIResponse(success=True, data=records)
+
+
+@router.get("/absence-alerts", response_model=APIResponse)
+async def list_absence_alerts(
+    includeFollowedUp: bool = Query(False, description="Also list the alerts already followed up"),
+    db: Session = Depends(get_db),
+    current_user=Depends(attendance_manager),
+):
+    """Members who missed 3 séances in a row (raised daily by the scheduled job), biggest streak
+    first. By default only those nobody has followed up yet."""
+    return APIResponse(success=True, data=AbsenceAlertService(db).list_alerts(includeFollowedUp))
+
+
+class FollowUpRequest(BaseModel):
+    followedUp: bool = Field(..., description="True once somebody got back in touch with the person")
+    note: Optional[str] = Field(None, max_length=1000, description="What was said or decided")
+
+
+@router.patch("/absence-alerts/{alert_id}", response_model=APIResponse)
+async def follow_up_absence_alert(
+    alert_id: UUID,
+    data: FollowUpRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(attendance_manager),
+):
+    """Record that an admin contacted the person (or undo it). Who and when are kept, and traced."""
+    alert = AbsenceAlertService(db).follow_up(str(alert_id), data.followedUp, data.note, current_user)
+    if alert is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alerte introuvable")
+    return APIResponse(success=True, data=alert, message="Suivi mis à jour")

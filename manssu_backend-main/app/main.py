@@ -50,6 +50,9 @@ logger = logging.getLogger(__name__)
 # Import routers
 from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log, cron, members, attendance
 
+# Importing registers the scheduled jobs run by /api/v1/cron/tick
+import app.services.scheduled_jobs  # noqa: E402,F401
+
 app = FastAPI(
     title="MANSSU API",
     description="Backend API for MANSSU platform",

@@ -22,6 +22,7 @@ class AuditAction:
     ATTENDANCE_SCAN_OPENED = "attendance.scan_opened"
     ATTENDANCE_SCAN_CLOSED = "attendance.scan_closed"
     ATTENDANCE_SET = "attendance.set"
+    ATTENDANCE_ALERT_FOLLOWED_UP = "attendance.alert_followed_up"
 
 
 class AuditService:
