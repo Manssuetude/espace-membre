@@ -168,5 +168,6 @@ Modèle de branches : `main` (protégée, production) / `front` (travail fronten
 | ---------------------------------------------------------------------------------- | -------------------------------------------- |
 | [docs/WORKFLOWS.md](docs/WORKFLOWS.md)                                             | Branches, commits, PR, CI, hooks Husky     |
 | [docs/V2_BACKEND.md](docs/V2_BACKEND.md)                                           | v2 backend: features, scheduled jobs, rules, local setup without any real key |
+| [docs/RELEASE_V2.md](docs/RELEASE_V2.md)                                           | Release runbook: backup, migrations, checks, rollback |
 | [manssu_backend-main/docs/](manssu_backend-main/docs/)                             | Guides API détaillés par domaine (auth, sessions, thèmes, ressources, sondages, questionnaires, commissions, bibliothèque, locations, invitations, templates d'activité, restrictions invités) |
 | [manssu_frontend-main/PROJECT_OVERVIEW.md](manssu_frontend-main/PROJECT_OVERVIEW.md) | Vue d'ensemble frontend                    |
