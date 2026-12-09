@@ -49,6 +49,25 @@ def _clean_tables():
 
 
 @pytest.fixture(autouse=True)
+def sent_emails(monkeypatch):
+    """Nothing in the suite may reach a real mail provider. Every mail the app would send is
+    recorded here as a dict (to_email, to_name, subject, html_content, tags); tests that care
+    about mails read this list."""
+    from app.services.email_service import ResendEmailService
+
+    recorded = []
+
+    def fake_send(self, to_email, to_name=None, subject="", html_content="", text_content=None, reply_to=None, tags=None):
+        recorded.append(
+            {"to_email": to_email, "to_name": to_name, "subject": subject, "html_content": html_content, "tags": tags}
+        )
+        return True
+
+    monkeypatch.setattr(ResendEmailService, "_send_email", fake_send)
+    return recorded
+
+
+@pytest.fixture(autouse=True)
 def _clear_app_caches():
     """The in-memory list and dashboard caches outlive the truncated tables: without this a
     test can be served another test's cached rows."""

@@ -6,6 +6,7 @@ import logging
 
 from app.models.user import User
 from app.services.audit_service import AuditAction, AuditService
+from app.models.guest_decision import GuestDecision
 from app.models.session import SessionRegistration, Session
 from app.models.feedback import Feedback
 from app.models.theme import Theme
@@ -19,9 +20,12 @@ logger = logging.getLogger(__name__)
 
 
 class UserService:
+    class StatusConflict(ValueError):
+        """The account is already in the requested state (or cannot be put in it)."""
+
     def __init__(self, db: Session):
         self.db = db
-    
+
     def _invalidate_cache(self):
         """Invalidate all user-related caches"""
         list_cache.invalidate_pattern("users_list")
@@ -432,7 +436,7 @@ class UserService:
         
         # Check if user is actually suspended
         if user.status != "suspended":
-            raise ValueError("L'utilisateur n'est pas suspendu")
+            raise self.StatusConflict("L'utilisateur n'est pas suspendu")
         
         # Check if trying to unsuspend an admin
         if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
@@ -481,10 +485,11 @@ class UserService:
             return None
         
         if user.role != "guest":
-            raise ValueError("Seuls les invités peuvent être promus membres")
+            raise self.StatusConflict("Seuls les invités peuvent être promus membres")
         
         user.role = "member"
         user.updated_at = datetime.now(timezone.utc)
+        self.db.add(GuestDecision(user_id=user.id, decision="validated", decided_by=actor.id if actor else None))
         AuditService(self.db).record(
             actor, AuditAction.USER_PROMOTED, "user", str(user.id),
             target_label=user.email, before={"role": "guest"}, after={"role": "member"},
@@ -495,6 +500,36 @@ class UserService:
         self._send_guest_promoted_email(user)
         return self._user_to_dict(user)
     
+    def remove_member(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> Optional[User]:
+        """Take a member out of the association (status "left"): they can no longer log in, but their
+        history is kept, unlike delete_user. None when the person does not exist.
+
+        Raises:
+            ValueError: removing an admin without being super_admin, or removing a guest
+            StatusConflict: already left
+        """
+        user = self.db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return None
+        if user.role == "guest":
+            raise ValueError("Un invité ne se retire pas : son accès prend fin tout seul")
+        if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
+            raise ValueError("Seuls les super administrateurs peuvent retirer d'autres administrateurs")
+        if user.status == "left":
+            raise self.StatusConflict("Ce membre a déjà été retiré")
+
+        before = {"status": user.status}
+        user.status = "left"
+        user.updated_at = datetime.now(timezone.utc)
+        AuditService(self.db).record(
+            actor, AuditAction.USER_REMOVED, "user", str(user.id),
+            target_label=user.email, before=before, after={"status": "left"},
+        )
+        self.db.commit()
+        self.db.refresh(user)
+        self._invalidate_cache()
+        return user
+
     def delete_user(self, user_id: str, current_user_role: str, actor: Optional[User] = None) -> bool:
         """
         Delete a user.

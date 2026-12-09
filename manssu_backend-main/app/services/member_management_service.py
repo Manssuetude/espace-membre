@@ -15,14 +15,14 @@ from app.models.commission import Commission, CommissionMember
 from app.models.user import User
 
 ROLE_LABELS = {"member": "Membre", "admin": "Administrateur", "super_admin": "Super administrateur"}
-STATUS_LABELS = {"active": "Actif", "suspended": "Suspendu"}
+STATUS_LABELS = {"active": "Actif", "suspended": "Suspendu", "left": "Sorti"}
 EXPORT_HEADERS = ["Nom", "Prénom", "E-mail", "Rôle", "Statut", "Commissions", "Membre depuis"]
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @dataclass(frozen=True)
 class MemberFilters:
-    status: Optional[str] = None  # active | suspended
+    status: Optional[str] = None  # active | suspended | left
     role: Optional[str] = None  # member | admin (admin includes super_admin)
     leader: bool = False  # only leaders of an active commission
     search: Optional[str] = None
@@ -134,6 +134,7 @@ class MemberManagementService:
         return {
             "active": base.filter(User.status == "active").count(),
             "suspended": base.filter(User.status == "suspended").count(),
+            "left": base.filter(User.status == "left").count(),
             "administrators": base.filter(User.role.in_(["admin", "super_admin"])).count(),
             "commissionLeaders": base.filter(User.id.in_(self._leader_ids())).count(),
         }

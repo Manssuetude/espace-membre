@@ -7,6 +7,7 @@ from app.models.revoked_token import RevokedToken
 from app.models.audit_log import AuditLog
 from app.models.attendance import AttendanceScanSession, Attendance
 from app.models.absence_alert import AbsenceAlert
+from app.models.guest_decision import GuestDecision
 from app.models.theme import Theme, ThemeProposalWindow
 from app.models.location import Location
 from app.models.session import Session, SessionObjective, SessionRegistration

@@ -232,7 +232,7 @@ def test_stats_count_the_whole_population_not_the_page(client, db, staff):
 
     stats = client.get(f"{URL}?limit=1", headers=auth_headers(staff)).json()["data"]["stats"]
 
-    assert stats == {"active": 3, "suspended": 1, "administrators": 1, "commissionLeaders": 1}
+    assert stats == {"active": 3, "suspended": 1, "left": 0, "administrators": 1, "commissionLeaders": 1}
 
 
 # --- timing ----------------------------------------------------------------------------------------

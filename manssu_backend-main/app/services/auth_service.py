@@ -118,6 +118,8 @@ class AuthService:
             raise ValueError("Email non enregistré. Veuillez contacter un administrateur.")
         
         # Check if user is active
+        if user.status == "left":
+            raise ValueError("Ce compte n'est plus actif. Veuillez contacter un administrateur.")
         if user.status != "active":
             raise ValueError("Compte utilisateur suspendu. Veuillez contacter un administrateur.")
         
