@@ -67,7 +67,7 @@ class MemberManagementService:
     def _sorted(query: Query) -> Query:
         return query.order_by(func.lower(User.last_name), func.lower(User.first_name), User.id)
 
-    def _commissions_by_user(self, user_ids: List) -> Dict[str, List[dict]]:
+    def commissions_by_user(self, user_ids: List) -> Dict[str, List[dict]]:
         """Commission badges for many users in two queries (no N+1)."""
         badges: Dict[str, Dict[str, dict]] = {str(uid): {} for uid in user_ids}
         if not user_ids:
@@ -96,7 +96,7 @@ class MemberManagementService:
         return {uid: sorted(by_id.values(), key=lambda c: c["name"]) for uid, by_id in badges.items()}
 
     def _rows(self, users: List[User]) -> List[dict]:
-        commissions = self._commissions_by_user([u.id for u in users])
+        commissions = self.commissions_by_user([u.id for u in users])
         return [
             {
                 "id": str(u.id),

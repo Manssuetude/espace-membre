@@ -7,6 +7,7 @@ import logging
 from app.models.user import User
 from app.services.audit_service import AuditAction, AuditService
 from app.models.guest_decision import GuestDecision
+from app.core.profile import effective_visibility, missing_required_fields
 from app.models.session import SessionRegistration, Session
 from app.models.feedback import Feedback
 from app.models.theme import Theme
@@ -329,6 +330,23 @@ class UserService:
             user.bio = data.bio
         if data.avatar is not None:
             user.avatar_url = data.avatar
+        if data.dateOfBirth is not None:
+            user.date_of_birth = data.dateOfBirth
+        if data.emergencyContactName is not None:
+            user.emergency_contact_name = data.emergencyContactName.strip() or None
+        if data.emergencyContactPhone is not None:
+            user.emergency_contact_phone = data.emergencyContactPhone.strip() or None
+        if data.jobTitle is not None:
+            user.job_title = data.jobTitle.strip() or None
+        if data.socialLinks is not None:
+            user.social_links = [link.model_dump() for link in data.socialLinks]
+        if data.fieldVisibility is not None:
+            # Merged over what the member already chose, so changing one field keeps the others
+            user.field_visibility = {**(user.field_visibility or {}), **data.fieldVisibility}
+        if data.photoRefused is not None:
+            user.photo_refused = data.photoRefused
+        if data.videoRefused is not None:
+            user.video_refused = data.videoRefused
         if data.role is not None:
             user.role = data.role
         if data.status is not None:
@@ -560,6 +578,14 @@ class UserService:
         "city": "city",
         "bio": "bio",
         "avatar": "avatar_url",
+        "dateOfBirth": "date_of_birth",
+        "emergencyContactName": "emergency_contact_name",
+        "emergencyContactPhone": "emergency_contact_phone",
+        "jobTitle": "job_title",
+        "socialLinks": "social_links",
+        "fieldVisibility": "field_visibility",
+        "photoRefused": "photo_refused",
+        "videoRefused": "video_refused",
     }
 
     def _audited_snapshot(self, user: User) -> dict:
@@ -787,5 +813,15 @@ class UserService:
             lastLogin=user.last_login.isoformat() if user.last_login else None,
             pollHistory=poll_history,
             feedbacksHistory=feedbacks_history,
-            sessionAttendanceHistory=session_attendance_history
+            sessionAttendanceHistory=session_attendance_history,
+            dateOfBirth=user.date_of_birth.isoformat() if user.date_of_birth else None,
+            emergencyContactName=user.emergency_contact_name,
+            emergencyContactPhone=user.emergency_contact_phone,
+            jobTitle=user.job_title,
+            socialLinks=user.social_links or [],
+            fieldVisibility=effective_visibility(user),
+            photoRefused=user.photo_refused,
+            videoRefused=user.video_refused,
+            profileComplete=not missing_required_fields(user),
+            missingFields=missing_required_fields(user),
         )

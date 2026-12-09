@@ -48,7 +48,7 @@ if not os.environ.get("VERCEL"):
 logger = logging.getLogger(__name__)
 
 # Import routers
-from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log, cron, members, attendance, integration, email_templates
+from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, audit_log, cron, members, attendance, integration, email_templates, directory
 
 # Importing registers the scheduled jobs run by /api/v1/cron/tick
 import app.services.scheduled_jobs  # noqa: E402,F401
@@ -379,6 +379,7 @@ app.include_router(user_awards.router, prefix="/api/v1/award-wins", tags=["Award
 app.include_router(attendance.router, prefix="/api/v1/attendance", tags=["Attendance"])
 app.include_router(integration.router, prefix="/api/v1/integration", tags=["Integration"], dependencies=members_only)
 app.include_router(email_templates.router, prefix="/api/v1/email-templates", tags=["Email templates"], dependencies=members_only)
+app.include_router(directory.router, prefix="/api/v1/directory", tags=["Directory"], dependencies=members_only)
 app.include_router(members.router, prefix="/api/v1/members", tags=["Members management"], dependencies=members_only)
 app.include_router(audit_log.router, prefix="/api/v1/audit-log", tags=["Audit"], dependencies=members_only)
 # Called by Vercel Cron with the CRON_SECRET, not by a logged in user
