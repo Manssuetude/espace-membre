@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Text, DateTime, ForeignKey, Index
+from sqlalchemy import Column, String, Integer, Text, Date, DateTime, ForeignKey, Index, CheckConstraint, PrimaryKeyConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -26,9 +26,30 @@ class Resource(Base):
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    kind = Column(Text, nullable=False, server_default=text("'session_resource'"))  # session_resource, minutes (v2)
     
     # Relationships
     session = relationship("Session", back_populates="resources")
     creator = relationship("User", back_populates="created_resources", foreign_keys=[created_by])
     reviewer = relationship("User", foreign_keys=[reviewed_by])
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('session_resource','minutes')", name="ck_resources_kind"),
+    )
+
+
+class ResourceRead(Base):
+    """Unique readers of a resource (v2, EM-006). reader_hash is sha256(secret salt +
+    member + resource): readers are counted without knowing who read."""
+    __tablename__ = "resource_reads"
+
+    resource_id = Column(UUID(as_uuid=True), ForeignKey("resources.id"), nullable=False)
+    reader_hash = Column(Text, nullable=False)
+    first_read_at = Column(Date, nullable=False, server_default=text("CURRENT_DATE"))
+    opens = Column(Integer, nullable=False, server_default=text("1"))
+
+    __table_args__ = (
+        PrimaryKeyConstraint("resource_id", "reader_hash"),
+        CheckConstraint("opens >= 1", name="ck_resource_reads_opens"),
+    )
 

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Boolean, Date, Time, DateTime, DECIMAL, Text, ForeignKey, Index
+from sqlalchemy import Column, String, Integer, Boolean, Date, Time, DateTime, DECIMAL, Text, ForeignKey, Index, CheckConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -66,6 +66,7 @@ class SessionRegistration(Base):
     rating = Column(Integer, nullable=True)  # 1-5
     comment = Column(Text, nullable=True)
     rated_at = Column(DateTime, nullable=True)  # Timestamp when rating was submitted
+    source = Column(Text, nullable=False, server_default=text("'app'"))  # app, on_site (v2)
     
     # Relationships
     session = relationship("Session", back_populates="registrations")
@@ -74,5 +75,6 @@ class SessionRegistration(Base):
     # Unique constraint: one registration per user per session
     __table_args__ = (
         Index('idx_registrations_unique', 'session_id', 'user_id', unique=True),
+        CheckConstraint("source IN ('app','on_site')", name="ck_session_registrations_source"),
     )
 
