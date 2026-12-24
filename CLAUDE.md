@@ -98,7 +98,7 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 
 ## Environment Variables
 
-**Never read, display, copy, source or use the `.env.prod` files** (`manssu_backend-main/.env.prod`, `manssu_frontend-main/.env.prod`, `database/.env.prod`). They are local, gitignored backups of the production variables, kept with `chmod 600`. No tool or code of the repo loads them (only `.env` is read) and none must start to: no `env_file` pattern, Vite mode or script that would pick them up. A developer's `.env` always points to dev, never to production.
+**Never read, display, copy, source or use any `.env.prod` file** (today `manssu_backend-main/.env.prod`). They are local, gitignored backups of the production variables, kept with `chmod 600`. No tool or code of the repo loads them (only `.env` is read) and none must start to: no `env_file` pattern, Vite mode or script that would pick them up. A developer's `.env` always points to dev, never to production.
 
 ### Backend (`.env`)
 - `ENVIRONMENT` — `development` (DB locale) ou `production` (Supabase).
@@ -120,7 +120,7 @@ PostgreSQL. Modèles dans `app/models/`, migrations versionnées dans `alembic/v
 ## Documentation
 
 - **Backend** — guides détaillés par domaine dans `manssu_backend-main/docs/` : `BACKEND_GUIDE.md`, `AUTH_AND_USER_API_GUIDE.md`, `INVITATION_FLOW.md`, `SESSIONS_API_GUIDE.md`, `THEMES_API_GUIDE.md`, `RESOURCES_AND_FEEDBACK_API_GUIDE.md`, `POLLS_API_GUIDE.md`, `QUESTIONNAIRES_API.md`, `COMMISSIONS_API.md`, `LIBRARY_API_GUIDE.md`, `LOCATIONS_API_GUIDE.md`, `ACTIVITY_TEMPLATES_API.md`, `GUEST_USER_RESTRICTIONS.md`, `AWARDS_API_GUIDE.md`.
-- **Frontend** — `manssu_frontend-main/PROJECT_OVERVIEW.md`, `api_docs/`, `README.md`.
+- **Frontend** — `manssu_frontend-main/PROJECT_OVERVIEW.md`, `README.md`. Les guides d'API sont ceux du backend (`manssu_backend-main/docs/`).
 
 ## Git Commits
 

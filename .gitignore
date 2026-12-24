@@ -3,3 +3,11 @@ database/
 
 # OS
 .DS_Store
+
+# Local tooling and deliverables, kept out of the repository
+.mcp.json
+docs/maquettes-awards/
+Claude outputs/
+
+# Finder duplicates ("README 2.md", ".env 2.example"...)
+* 2.*

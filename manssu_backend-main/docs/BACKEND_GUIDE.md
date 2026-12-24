@@ -1278,7 +1278,8 @@ class SessionResponse(SessionBase):
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
-from app.api.deps import get_db, get_current_user
+from app.database import get_db
+from app.dependencies import get_current_user
 from app.schemas.session import SessionResponse, CreateSessionRequest, UpdateSessionRequest
 from app.schemas.common import PaginatedResponse
 from app.services.session_service import SessionService
@@ -1559,7 +1560,8 @@ class LocationResponse(LocationBase):
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import Optional
-from app.api.deps import get_db, get_current_user
+from app.database import get_db
+from app.dependencies import get_current_user
 from app.schemas.location import LocationResponse, CreateLocationRequest, UpdateLocationRequest
 from app.schemas.common import PaginatedResponse
 from app.services.location_service import LocationService
