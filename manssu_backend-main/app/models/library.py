@@ -32,8 +32,8 @@ class Book(Base):
         String(20), nullable=False, default="available", index=True
     )  # available, reserved, loaned, paused
     default_loan_days = Column(Integer, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     __table_args__ = (
         Index("idx_books_owner_status", "owner_id", "status"),
@@ -65,8 +65,8 @@ class BookRequest(Base):
     offer_expires_at = Column(DateTime, nullable=True, index=True)
     accepted_at = Column(DateTime, nullable=True)
     cancelled_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     __table_args__ = (
         Index("idx_book_requests_book_status", "book_id", "status"),
@@ -113,8 +113,8 @@ class BookLoan(Base):
     borrower_handover_confirmed_at = Column(DateTime, nullable=True)
     borrower_return_confirmed_at = Column(DateTime, nullable=True)
     owner_return_confirmed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     __table_args__ = (
         Index("idx_book_loans_book_status", "book_id", "status"),
@@ -138,8 +138,8 @@ class BookWishlistItem(Base):
     category = Column(String(100), nullable=True, index=True)
     comment = Column(Text, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     __table_args__ = (
         Index("idx_book_wishlist_user_active", "user_id", "is_active"),
@@ -160,7 +160,7 @@ class BookNotification(Base):
     payload_json = Column(JSONB, nullable=True)
     sent_at = Column(DateTime, nullable=True)
     read_at = Column(DateTime, nullable=True, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True, nullable=False)
 
     __table_args__ = (
         Index("idx_book_notifications_user_created", "user_id", "created_at"),

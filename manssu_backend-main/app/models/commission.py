@@ -17,11 +17,11 @@ class Commission(Base):
     name = Column(String(100), nullable=False, unique=True)
     description = Column(Text, nullable=True)
     max_members = Column(Integer, nullable=True)  # NULL means unlimited
-    leader_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    status = Column(String(20), nullable=False, default="active", index=True)  # active, archived
+    leader_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    status = Column(String(20), nullable=False, default="active")  # active, archived
     kind = Column(Text, nullable=False, server_default=text("'commission'"))  # commission, bureau (v2)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     
     # Relationships
     leader = relationship("User", foreign_keys=[leader_id], backref="led_commissions")
@@ -29,6 +29,8 @@ class Commission(Base):
     applications = relationship("CommissionApplication", back_populates="commission", cascade="all, delete-orphan")
 
     __table_args__ = (
+        Index('idx_commissions_leader', 'leader_id'),
+        Index('idx_commissions_status', 'status'),
         CheckConstraint("kind IN ('commission','bureau')", name="ck_commissions_kind"),
         Index('uq_commissions_single_bureau', 'kind', unique=True, postgresql_where=text("kind = 'bureau'")),
     )
@@ -41,9 +43,9 @@ class CommissionMember(Base):
     __tablename__ = "commission_members"
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    commission_id = Column(UUID(as_uuid=True), ForeignKey("commissions.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    joined_at = Column(DateTime, default=datetime.utcnow)
+    commission_id = Column(UUID(as_uuid=True), ForeignKey("commissions.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    joined_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     # v2 (EM-006): role inside the commission, and history instead of deletion.
     role = Column(Text, nullable=False, server_default=text("'member'"))  # leader, vice, member
     left_at = Column(DateTime(timezone=True), nullable=True)
@@ -55,6 +57,8 @@ class CommissionMember(Base):
     # One active membership per user per commission, one active leader and one
     # active vice per commission. Former memberships (left_at set) are kept.
     __table_args__ = (
+        Index('idx_commission_members_commission', 'commission_id'),
+        Index('idx_commission_members_user', 'user_id'),
         Index(
             'uq_commission_members_active', 'commission_id', 'user_id',
             unique=True, postgresql_where=text("left_at IS NULL"),
@@ -74,11 +78,11 @@ class CommissionApplication(Base):
     __tablename__ = "commission_applications"
     
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    commission_id = Column(UUID(as_uuid=True), ForeignKey("commissions.id", ondelete="CASCADE"), nullable=False, index=True)
-    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    commission_id = Column(UUID(as_uuid=True), ForeignKey("commissions.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     reason = Column(Text, nullable=False)
-    status = Column(String(20), nullable=False, default="pending", index=True)  # pending, approved, rejected
-    created_at = Column(DateTime, default=datetime.utcnow)
+    status = Column(String(20), nullable=False, default="pending")  # pending, approved, rejected
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     reviewed_at = Column(DateTime, nullable=True)
     reviewed_by_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     rejection_reason = Column(Text, nullable=True)
@@ -90,6 +94,8 @@ class CommissionApplication(Base):
     
     # Index for quick lookup of pending applications
     __table_args__ = (
+        Index('idx_commission_applications_commission', 'commission_id'),
+        Index('idx_commission_applications_user', 'user_id'),
         Index('idx_commission_applications_pending', 'commission_id', 'status'),
     )
 
