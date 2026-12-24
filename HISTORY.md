@@ -2,7 +2,7 @@
 
 ## 2026-12-24 · EM-006, COM-002, COM-004 · Schéma public v2
 
-Branche `feat/em-006-schema-v2`, PR vers `dev`. Révision Alembic
+Branche `feat/em-006-schema-v2`, PR vers `dev` (fusionnée ; la branche de la v2 est désormais `develop`, voir EM-003). Révision Alembic
 `d8e9f0a1b2c3_workspace_v2_public_schema`, après `c7d8e9f0a1b2`.
 
 ### Ce qui a été fait
