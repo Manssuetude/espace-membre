@@ -1,10 +1,10 @@
-# Développement de la v2 — branche `dev`
+# Développement de la v2 — branche `develop`
 
 ## Règles
 
 - **`main` est la branche stable.** Chaque merge sur `main` part en production (Vercel). Aucune PR v2 ne cible `main`.
-- **Toute la v2 se fait sur `dev`.** Ouvrir les PR vers `dev` (backend et frontend). La CI tourne sur chaque PR.
-- **La v2 est livrée en une seule fois** : `dev` → `main`, uniquement après les tests complets en préprod et la recette avec les commissions. Pas de livraison par petits blocs.
+- **Toute la v2 se fait sur `develop`.** Ouvrir les PR vers `develop` (backend et frontend). La CI tourne sur chaque PR.
+- **La v2 est livrée en une seule fois** : `develop` → `main`, uniquement après les tests complets en préprod et la recette avec les commissions. Pas de livraison par petits blocs.
 - **Aucun secret dans le dépôt** (il est public) : ni dans le code, ni dans un commit, une issue ou une PR. Les clés sont transmises à part, par un canal sécurisé.
 - **Jamais les accès de production** en dev ou en préprod : base, clé Resend et bucket R2 sont dédiés.
 
@@ -13,7 +13,7 @@
 | | Base de données | Branche | Usage |
 |---|---|---|---|
 | Production | Supabase `espace-membre` | `main` | Membres réels — interdit en dev |
-| Dev / préprod | Supabase `jntenxczjjdrvcbwpylh` | `dev` | Développement et tests de la v2 |
+| Dev / préprod | Supabase `jntenxczjjdrvcbwpylh` | `develop` | Développement et tests de la v2 |
 | Local | Postgres local | — | Tests automatisés (`pytest`) |
 
 ## Démarrer
@@ -51,7 +51,7 @@ npm run build && npm run lint     # ce que vérifie la CI
 
 ## Livraison de la v2
 
-1. Tout est mergé sur `dev`, la CI est verte.
+1. Tout est mergé sur `develop`, la CI est verte.
 2. Tests complets en préprod avec les vraies clés de préprod : e-mails, uploads R2, parcours invité → membre, etc.
 3. Recette avec chaque commission.
-4. PR `dev` → `main`, relue puis mergée par un mainteneur → déploiement en production.
+4. PR `develop` → `main`, relue puis mergée par un mainteneur → déploiement en production.
