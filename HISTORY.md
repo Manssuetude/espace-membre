@@ -36,6 +36,7 @@ Branche `feature/COM-002-COM-008-migrations-conventions`, PR vers `develop`.
 - `alembic upgrade head --sql` (mode hors ligne) échoue sur une migration qui lit la base.
 - `.env.dev.example` contient `OBLIGATIONS_GATE_ENABLED`, inconnue de la config de `develop` :
   un `.env` copié tel quel fait échouer le démarrage (« Extra inputs are not permitted »).
+  Retirée dans la PR suivante (alignement des modèles).
 
 ## 2026-12-24 · EM-006, COM-002, COM-004 · Schéma public v2
 
