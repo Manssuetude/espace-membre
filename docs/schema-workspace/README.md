@@ -1,0 +1,702 @@
+# Schéma de données Manssuétude Workspace
+
+Version 1 du 23/12/2026. Résultat de l'atelier des tables partagées
+(COM-003), mené avec Wilfried. Le détail colonne par colonne est dans le
+[dictionnaire de
+données](https://docs.google.com/spreadsheets/d/1f7ubd47KQ49MOZROORFwoJyubTPKnYesTH5jqK1kD24/edit)
+(COM-005), qui contient aussi le tableau « qui écrit quoi » (COM-007) et
+les valeurs possibles des listes.
+
+## 1. Principe
+
+- Une seule base Supabase pour l'Espace Membre (EM) et l'Espace Bureau
+  (EB), en trois schémas.
+- **public** appartient à l'EM : il est créé et modifié par Alembic,
+  dans le dépôt EM.
+- **bureau** et **tresorerie** appartiennent à l'EB : ils sont créés par
+  une migration SQL, dans le dépôt EB.
+- Toutes les tables dont les deux apps ont besoin sont créées
+  maintenant, en une seule migration par dépôt, écrite une seule fois.
+  On lance d'abord celle de l'EM, puis celle de l'EB. Ensuite, on ne
+  touche plus au schéma.
+- Les tables ne sont jamais créées à la main dans Supabase, même en dev.
+  À la mise en production, on rejoue les deux mêmes migrations sur la
+  prod, après une répétition sur une copie jetable.
+- L'EM écrit les actions du membre, l'EB celles du Bureau. Une action
+  n'est jamais codée dans les deux apps.
+- On part de l'existant : on ajoute, on ne casse rien de la v1, qui
+  tourne sur la prod jusqu'à la mise en production.
+
+## 2. Règles communes
+
+- Identifiants en uuid (gen_random_uuid()), sauf exercice (année) et
+  audit_log (compteur).
+- Dates : timestamptz pour un instant, date pour un jour. Affichage en
+  heure de Paris.
+- created_at et updated_at sur chaque table ; updated_at mis à jour par
+  un trigger.
+- Listes de valeurs en text avec une contrainte CHECK dans public et
+  bureau ; types énumérés déjà définis dans tresorerie (onglet Valeurs
+  du dictionnaire).
+- RLS activée sur chaque table. Les apps passent par leur API ; la RLS
+  est la deuxième barrière.
+- Historique plutôt que suppression : départs, changements de rôle,
+  annulations et révocations sont datés.
+- Aucune suppression sur les tables financières : on annule avec un
+  motif.
+- Journal d'audit unique (bureau.audit_log) alimenté par trigger sur les
+  tables de bureau et tresorerie, et sur les tables sensibles de public
+  (users, commission_members, session_attendances, guest_decisions).
+- Noms : anglais dans public et bureau ; français dans tresorerie
+  (modèle et dictionnaire déjà écrits).
+
+## 3. Schéma public (EM, Alembic)
+
+Tables lues ou écrites par les deux apps. Les écrans d'administration de
+l'EM disparaissent : toute la gestion se fait dans l'EB.
+
+### Tables existantes modifiées
+
+**users** : Fiche membre unique (invités et membres). Écrite par : EM
+(profil par le membre), EB (rôle, statut, fiche).
+
+- **role** (text) : Invité ou membre. Les droits viennent des rôles de
+  l'EB. CHECK role IN ('guest','member') ; les admins v1 passent en
+  member à la MEP
+- **status** (text) : Actif ou suspendu (sert aussi pour les membres
+  sortis). CHECK status IN ('active','suspended')
+- **directory_visibility** (jsonb) : Ce que le membre affiche dans
+  l'annuaire, champ par champ (au choix, masqué par défaut)
+- **personal_email** (text) : Mail perso affichable (le mail de
+  connexion reste email)
+- **birth_date** (date) : Date de naissance (EM-031)
+- **emergency_contact** (jsonb) : Contact d'urgence : nom et téléphone
+  (EM-031). Jamais renvoyé aux membres, lu par le Bureau seulement
+- **job_title** (text) : Métier
+- **links** (jsonb) : Liens (LinkedIn en premier, plusieurs liens)
+- **cv_url** (text) : CV ou présentation (fichier R2)
+- **what_i_do** (text) : Annuaire de compétences : ce que je fais
+  (EM-036)
+- **skills** (text\[\]) : Ce que je peux apporter (étiquettes)
+- **needs** (text) : Ce dont j'ai besoin
+- **announcements_seen_at** (timestamptz) : Dernière visite des
+  annonces, sert seulement au badge non lu ; jamais affichée au Bureau
+- **password_hash** (varchar) : Gardée pour la v1, vidée à la MEP. Plus
+  utilisée (connexion par code)
+
+**otps** : Codes de connexion à 6 chiffres. Écrite par : EM.
+
+- **code_hash** (text) : Code haché (EM-007). Remplace code (en clair)
+- **attempts** (integer) : Nombre d'essais faux. CHECK \>= 0
+- **locked_until** (timestamptz) : Blocage après 5 essais faux
+- **code** (varchar) : Ancien code en clair (v1). Supprimée à la MEP
+
+**commissions** : Commissions de l'asso, Bureau compris. Écrite par :
+EB.
+
+- **kind** (text) : Le Bureau existe comme une commission pour recevoir
+  les dépenses générales. CHECK kind IN ('commission','bureau') ; une
+  seule ligne bureau
+- **leader_id** (uuid) : Ancien responsable unique. Gardée pour la v1,
+  recopiée dans commission_members.role à la MEP
+
+**commission_members** : Membres des commissions, avec historique.
+Écrite par : EB.
+
+- **role** (text) : Responsable, vice-responsable ou membre. CHECK role
+  IN ('leader','vice','member') ; un seul leader et un seul vice actifs
+  par commission (index unique partiel where left_at is null)
+- **left_at** (timestamptz) : Départ ou changement de rôle : la ligne
+  est fermée et une nouvelle est ouverte. UNIQUE (commission_id,
+  user_id) where left_at is null
+
+**session_registrations** : Inscriptions aux séances. Écrite par : EM
+(inscription), EB (inscrit sur place).
+
+- **source** (text) : Inscrit dans l'app ou ajouté sur place par le
+  Bureau. CHECK source IN ('app','on_site')
+- **attended** (boolean) : Ancienne présence. Gardée pour la v1,
+  recopiée dans session_attendances à la MEP
+
+**session_invites** : Invitation d'un invité à une séance. Écrite par :
+EB.
+
+- **origin** (text) : D'où vient l'invitation. CHECK origin IN
+  ('member_request','integration','website_form')
+- **expires_at** (timestamp) : Expiration du lien. Fixée à 7 jours par
+  l'app
+
+**resources** : Ressources des séances et comptes rendus. Écrite par :
+EM (commissions qui ont la capacité).
+
+- **kind** (text) : Ressource de séance ou compte rendu. CHECK kind IN
+  ('session_resource','minutes')
+- **status** (varchar) : Ancien circuit de validation, gardé pour la v1.
+  Ne sert plus (validation retirée)
+
+**feedbacks** : Boîte à retours, traitée par le Bureau. Écrite par : EM
+(envoi), EB (traitement).
+
+- **treatment_status** (text) : Suivi du traitement. CHECK IN
+  ('received','in_progress','done')
+- **response** (text) : Réponse du Bureau
+- **responded_by** (uuid) : Qui a répondu. FK
+- **responded_at** (timestamptz) : Date de la réponse
+
+### Nouvelles tables
+
+**member_consents** : Historique des consentements. Écrite par : EM. Lue
+par : EM, EB.
+
+- **user_id** : Membre
+- **consent_type** : Droit à l'image ou CGU et confidentialité
+- **granted** : Accepté ou refusé
+- **text_version** : Version du texte accepté
+
+**commission_permissions** : Capacités données à une commission dans
+l'EM (rôles de groupe). Écrite par : EB. Lue par : EM, EB.
+
+- **commission_id** : Commission
+- **capability** : Ex. Ressources : déposer les ressources des séances ;
+  Restitution : déposer les comptes rendus
+- **granted_by** : Qui l'a donnée
+- **revoked_at** : Retrait de la capacité
+
+**attendance_windows** : Fenêtre de présence par QR d'une séance. Écrite
+par : EB. Lue par : EM (API seulement).
+
+- **session_id** : Séance
+- **secret** : Secret qui génère le QR renouvelé
+- **rotation_seconds** : Durée de vie d'un QR
+- **opened_by** : Qui a ouvert la fenêtre
+- **opened_at** : Ouverture
+- **closes_at** : Fermeture prévue
+- **closed_at** : Fermeture réelle
+
+**session_attendances** : Présences aux séances. Écrite par : EM (scan
+qr), EB (manual, on_site). Lue par : EM, EB.
+
+- **session_id** : Séance
+- **user_id** : Présent (membre ou invité)
+- **method** : Comment la présence a été enregistrée
+- **window_id** : Fenêtre QR utilisée
+- **recorded_by** : Qui l'a saisie (vide pour un scan)
+- **recorded_at** : Heure d'enregistrement
+
+**guest_decisions** : Passage invité vers membre ou refus. Écrite par :
+EB. Lue par : EB.
+
+- **guest_user_id** : Invité
+- **decision** : Décision
+- **reason** : Motif
+- **decided_by** : Qui a décidé
+- **decided_at** : Date
+
+**guest_limit_exceptions** : Levée exceptionnelle de la limite de 3
+invitations. Écrite par : EB. Lue par : EB.
+
+- **guest_user_id** : Invité
+- **extra_invitations** : Invitations en plus
+- **reason** : Motif
+- **granted_by** : Qui l'a levée
+
+**resource_reads** : Lectures des ressources, anonymes (EM-049). Écrite
+par : EM. Lue par : EB.
+
+- **resource_id** : Ressource
+- **reader_hash** : Empreinte du lecteur, jamais l'identifiant : compte
+  les lecteurs uniques
+- **first_read_at** : Jour de la première lecture
+- **opens** : Nombre d'ouvertures
+
+**events** : Événements internes et externes. Écrite par : EB. Lue par :
+EM (membres seulement), EB.
+
+- **title** : Titre
+- **description** : Description
+- **kind** : Interne (inscription dans l'app) ou externe (affiché
+  seulement)
+- **status** : État
+- **starts_at** : Début
+- **ends_at** : Fin
+- **location_id** : Lieu connu
+- **location_text** : Lieu libre
+- **ticket_url** : Billetterie (Eventbrite) pour un externe
+- **photos_url** : Dossier Drive des photos
+- **max_participants** : Places (facultatif)
+- **organizer_commission_id** : Commission organisatrice
+
+**event_registrations** : Inscriptions aux événements internes. Écrite
+par : EM. Lue par : EM, EB.
+
+- **event_id** : Événement
+- **user_id** : Membre
+- **registered_at** : Inscription
+- **cancelled_at** : Annulation
+
+**announcements** : Annonces publiées par le Bureau. Écrite par : EB.
+Lue par : EM, EB.
+
+- **title** : Titre
+- **body** : Texte
+- **importance** : Seule une annonce important part aussi par mail
+- **author_id** : Auteur
+- **published_at** : Publication (vide = brouillon)
+
+**announcement_targets** : Cibles d'une annonce (plusieurs possibles).
+Écrite par : EB. Lue par : EM, EB.
+
+- **announcement_id** : Annonce
+- **target_type** : Type de cible
+- **target_id** : Commission ou taskforce visée
+
+**announcement_reads** : Lectures des annonces, anonymes (EM-048,
+EB-060). Écrite par : EM. Lue par : EB.
+
+- **announcement_id** : Annonce
+- **reader_hash** : Empreinte du lecteur : donne le taux de lecture sans
+  savoir qui a lu
+- **first_read_at** : Jour de la première lecture
+
+**notifications** : Notifications dans l'app et par mail. Écrite par :
+EM, EB (service commun COM-013). Lue par : EM, EB.
+
+- **recipient_id** : Destinataire
+- **domain** : Domaine, pour les préférences
+- **type** : Type précis (ex. session_reminder)
+- **title** : Titre
+- **body** : Texte
+- **link** : Lien dans l'app
+- **read_at** : Lecture
+- **email_status** : Envoi par mail (garde-fou de quota COM-014)
+
+**notification_preferences** : Préférences par domaine. Écrite par : EM.
+Lue par : EM, EB.
+
+- **user_id** : Membre
+- **domain** : Domaine
+- **in_app** : Recevoir dans l'app
+- **push** : Recevoir sur le téléphone (notification de l'app installée)
+- **email** : Recevoir par mail
+
+**push_subscriptions** : Abonnements aux notifications du téléphone
+(apps installées). Écrite par : EM, EB. Lue par : EM, EB.
+
+- **user_id** : Personne
+- **app** : App installée
+- **endpoint** : Adresse d'envoi du navigateur
+- **keys** : Clés de chiffrement (p256dh, auth)
+- **last_used_at** : Dernier envoi réussi
+
+**email_daily_counters** : Compteur de mails du jour (quota Resend
+gratuit). Écrite par : EM, EB (service commun COM-014). Lue par : EM,
+EB.
+
+- **day** : Jour
+- **sent** : Mails envoyés
+- **received** : Mails reçus (factures)
+
+**calendar_feeds** : Lien d'abonnement agenda personnel. Écrite par :
+EM. Lue par : EM.
+
+- **user_id** : Membre
+- **token_hash** : Jeton du lien, haché
+- **include_sessions** : Séances
+- **include_events** : Événements
+- **include_commission** : Commission
+- **include_taskforce** : Taskforce
+- **revoked_at** : Lien régénéré : l'ancien ne marche plus
+
+**projects** : Projets de l'asso. Écrite par : EB. Lue par : EM, EB.
+
+- **name** : Nom
+- **description** : Description
+- **status** : Cycle complet du projet (EB-103)
+- **lead_user_id** : Chef de projet
+- **commission_id** : Commission porteuse
+- **drive_url** : Dossier Drive (documentation et passation)
+- **closing_report** : Bilan
+
+**project_milestones** : Jalons datés d'un projet. Écrite par : EB. Lue
+par : EM, EB.
+
+- **project_id** : Projet
+- **title** : Jalon
+- **due_on** : Date prévue
+- **done_at** : Atteint le
+
+**taskforces** : Taskforces d'un projet. Écrite par : EB (création), EM
+(vie de la taskforce). Lue par : EM, EB.
+
+- **project_id** : Projet
+- **name** : Nom
+- **description** : Description
+- **status** : En recrutement, active, terminée
+- **lead_user_id** : Responsable de la taskforce
+
+**taskforce_members** : Membres d'une taskforce, avec historique. Écrite
+par : EM. Lue par : EM, EB.
+
+- **taskforce_id** : Taskforce
+- **user_id** : Membre
+- **joined_at** : Arrivée
+- **left_at** : Départ
+
+**taskforce_tasks** : Tâches d'une taskforce (outil To-Do). Écrite par :
+EM. Lue par : EM, EB.
+
+- **taskforce_id** : Taskforce
+- **title** : Titre
+- **description** : Description
+- **owner_id** : Responsable : valide la tâche
+- **assignee_ids** : Personnes assignées
+- **priority** : Priorité
+- **postponed_count** : Nombre de reports de l'échéance
+- **status** : Statut (tableau en colonnes)
+- **starts_on** : Début (Gantt)
+- **due_on** : Échéance (Gantt, relances)
+- **estimate_hours** : Charge estimée (vue de charge)
+- **validated_by** : Qui a validé
+- **validated_at** : Validation
+
+**governance_documents** : CR de Bureau et PV d'AG (liens Drive). Écrite
+par : EB. Lue par : EM, EB.
+
+- **title** : Titre
+- **doc_type** : CR de Bureau ou PV d'AG
+- **doc_date** : Date de la réunion
+- **drive_url** : Lien Drive
+- **published_by** : Qui l'a publié
+
+### Tables existantes gardées telles quelles
+
+activity_templates, locations, session_objectives, work_groups,
+work_group_members, invitation_requests, commission_applications, polls,
+poll_questions, poll_options, poll_votes, questionnaires,
+questionnaire_questions, questionnaire_options, questionnaire_responses,
+questionnaire_answers, themes, theme_proposal_windows, books,
+book_requests, book_loans, book_wishlist_items, book_notifications,
+award_categories, award_nominations, award_candidates, award_votes,
+award_settings, award_winners, user_award_wins, alembic_version,
+sessions.
+
+## 4. Schéma bureau (EB, SQL)
+
+Tables réservées au Bureau. L'EM n'y accède pas, sauf la vue
+v_public_bureau pour la page Bureau.
+
+### Nouvelles tables
+
+**google_accounts** : Lien compte @manssuetude.com et fiche membre
+(connexion Google). Écrite par : EB. Lue par : EB.
+
+- **user_id** : Fiche membre
+- **workspace_email** : Compte Google
+- **google_sub** : Identifiant Google stable
+- **is_admin** : Admin : voit et modifie tout
+- **is_active** : Accès ouvert
+- **last_login_at** : Dernière connexion
+
+**roles** : Rôles définis par l'admin. Écrite par : EB. Lue par : EB.
+
+- **name** : Nom (ex. Trésorier)
+- **description** : Description
+- **public_title** : Fonction affichée sur la page Bureau de l'EM
+- **google_group_email** : Groupe Google suivi par le rôle (ex.
+  tresorerie@)
+
+**role_rights** : Droits d'un rôle par partie de module. Écrite par :
+EB. Lue par : EB.
+
+- **role_id** : Rôle
+- **module** : Module
+- **part** : Partie du module (ex. depenses)
+- **level** : Aucun, lecture, modification
+
+**role_assignments** : Qui a quel rôle, avec historique (personne par
+personne). Écrite par : EB. Lue par : EB.
+
+- **role_id** : Rôle
+- **user_id** : Personne
+- **starts_on** : Début
+- **ends_on** : Fin (vide = en cours)
+- **assigned_by** : Qui l'a attribué
+
+**one_off_rights** : Droits ponctuels avec date de fin. Écrite par : EB.
+Lue par : EB.
+
+- **user_id** : Personne
+- **module** : Module
+- **part** : Partie
+- **level** : Niveau
+- **reason** : Motif
+- **granted_by** : Qui l'a donné
+- **starts_at** : Début
+- **expires_at** : Expire tout seul
+
+**audit_log** : Journal d'audit unique : qui, quoi, quand, sur qui,
+motif. Écrite par : Trigger en base (les deux apps). Lue par : EB
+(admin).
+
+- **at** : Horodatage
+- **actor_user_id** : Auteur (vide = système)
+- **app** : App d'origine
+- **action** : Action
+- **schema_name** : Schéma
+- **table_name** : Table
+- **row_id** : Ligne touchée
+- **target_user_id** : Membre concerné
+- **before** : Avant
+- **after** : Après
+- **reason** : Motif
+
+**settings** : Paramètres par module. Écrite par : EB. Lue par : EB (EM
+via API).
+
+- **module** : Module
+- **key** : Clé
+- **value** : Valeur
+- **updated_by** : Dernier auteur
+
+**google_sync_log** : Journal des synchronisations Google (groupes,
+agenda, Drive). Écrite par : EB. Lue par : EB.
+
+- **kind** : Service
+- **target** : Groupe, agenda ou dossier
+- **operation** : Ex. add_member, remove_member, create_event
+- **subject_user_id** : Personne concernée
+- **status** : Résultat
+- **error** : Erreur
+
+**engagement_alerts** : Alertes d'engagement. Écrite par : EB (tâche
+quotidienne). Lue par : EB.
+
+- **user_id** : Membre
+- **alert_type** : Type d'alerte
+- **details** : Détail (séances manquées)
+- **status** : État
+
+**engagement_followups** : Relances après une alerte. Écrite par : EB.
+Lue par : EB.
+
+- **alert_id** : Alerte
+- **author_id** : Qui a relancé
+- **action** : Action
+- **note** : Note
+
+**member_assessments** : Appréciations du Bureau par axe (historique).
+Écrite par : EB. Lue par : EB.
+
+- **user_id** : Membre
+- **axis** : Axe
+- **level** : Appréciation
+- **comment** : Commentaire
+- **author_id** : Auteur
+
+**tasks** : Actions internes du Bureau (outil To-Do, EB-101). Écrite par
+: EB. Lue par : EB.
+
+- **commission_id** : Commission concernée
+- **title** : Titre
+- **description** : Description
+- **owner_id** : Responsable : valide la tâche
+- **assignee_ids** : Personnes assignées
+- **priority** : Priorité
+- **postponed_count** : Nombre de reports de l'échéance
+- **status** : Statut (tableau en colonnes)
+- **starts_on** : Début (Gantt)
+- **due_on** : Échéance (Gantt, relances)
+- **estimate_hours** : Charge estimée (vue de charge)
+- **validated_by** : Qui a validé
+- **validated_at** : Validation
+
+**commission_objectives** : Objectifs de l'année par commission
+(EB-105). Écrite par : EB. Lue par : EB.
+
+- **commission_id** : Commission
+- **year** : Année
+- **title** : Objectif
+- **status** : État
+- **review** : Bilan
+
+## 5. Schéma tresorerie (EB, SQL)
+
+On reprend le modèle de données et le dictionnaire du dépôt EB
+(docs/modele-donnees.md, docs/dictionnaire-donnees.md), avec les
+décisions du 13/12, du 17/12 et de l'atelier du 23/12. Les tables
+habilitation, droit_module, parametre, notification et journal_audit du
+modèle sont remplacées par celles du schéma bureau. Les tables
+simulation, simulation_ligne et prediction restent hors périmètre. La
+table evenement est remplacée par public.events.
+
+### Changements par rapport au modèle du dépôt EB
+
+- **mouvement** : commission_id devient obligatoire pour une dépense ;
+  ce qui ne relève d'aucune commission est rattaché au Bureau. Ajout de
+  seance_id (loyer de salle), date_limite, regle_le,
+  preuve_paiement_path, facture_recue_id. evenement_id devient event_id
+  vers public.events.
+- **echeance** : annulation d'une dette avec motif obligatoire et auteur
+  (annulee_par).
+- **paiement** : abonnement_id ; event_id vers public.events ; type de
+  recette billetterie ajouté (saisie à la main, hors Stripe).
+- **relance** : canal (mail ou WhatsApp).
+- **budget_ligne, demande_budget, financement** : gardés (budgets,
+  financements, demandes des commissions) ; event_id vers public.events
+  ; budget_ligne perd simulation_source_id.
+- **nature** : chargée au départ avec location, grignotage et boissons
+  des séances, factures (type libre), abonnements, activités externes,
+  impression, équipement, autres.
+
+### Tables du schéma
+
+**exercice** : Exercices comptables (année).
+
+**grille_tarifaire** : Montants de cotisation par statut et période.
+
+**statut_cotisant** : Statut de cotisant d'un membre dans le temps.
+
+**echeance** : Montant dû par membre et par mois.
+
+**paiement** : Encaissements (Stripe, virement).
+
+**compte_tresorerie** : Porte-monnaie (Stripe, banque, fonds).
+
+**mouvement** : Tout l'argent qui bouge (recettes, dépenses,
+transferts).
+
+**nature** : Natures de dépense et de recette.
+
+**avance_membre** : Avances faites par des membres.
+
+**depense_recurrente** : Dépenses récurrentes (loyer, abonnements).
+
+**dossier_recouvrement** : Dossiers de recouvrement.
+
+**action_recouvrement** : Actions sur un dossier.
+
+**relance** : Relances de cotisation (mail, WhatsApp).
+
+**rapport_mensuel** : Rapport mensuel au Bureau.
+
+**tiers** : Tiers (donateurs, financeurs, fournisseurs).
+
+**financement** : Financements accordés.
+
+**budget_ligne** : Budget prévisionnel par nature, commission,
+événement.
+
+**demande_budget** : Demandes de budget des commissions.
+
+**abonnement** : Abonnements Stripe (prélèvement mensuel) (nouvelle,
+atelier du 23/12).
+
+- **user_id** : Membre
+- **stripe_subscription_id** : Abonnement Stripe
+- **stripe_customer_id** : Client Stripe
+- **statut** : État
+- **debut** : Début
+- **fin** : Fin
+
+**frais_bancaire** : Frais bancaires, suivis à part des dépenses
+(nouvelle, atelier du 23/12).
+
+- **compte_id** : Compte
+- **exercice** : Exercice
+- **date_operation** : Date
+- **mois_rattachement** : Mois
+- **montant** : Montant
+- **libelle** : Libellé (ex. frais de tenue de compte)
+- **est_annule** : Annulé
+- **motif_annulation** : Motif
+
+**facture_recue** : Factures reçues par mail sur tresorerie@ (nouvelle,
+atelier du 23/12).
+
+- **resend_message_id** : Identifiant du mail reçu
+- **recu_le** : Réception
+- **expediteur** : Adresse de l'expéditeur
+- **objet** : Objet du mail
+- **corps_texte** : Corps du mail (la facture y est souvent)
+- **pieces_jointes** : Pièces jointes rangées dans le Drive
+- **montant_detecte** : Montant lu dans le mail, à vérifier
+- **statut** : Traitement
+- **traitee_par** : Qui l'a traitée
+
+## 6. Vues
+
+- **public.active_members** : Membres actifs : role = member et status =
+  active (COM-004). Seule définition pour tous les compteurs
+- **public.member_current_consents** : Dernier choix de chaque membre
+  par type de consentement
+- **public.directory_members** : Annuaire : membres actifs, champs
+  toujours visibles et champs rendus visibles par chaque membre
+- **public.guest_invitation_counts** : Invitations reçues par invité,
+  limite (3 + exceptions) et reste
+- **bureau.v_public_bureau** : Page Bureau de l'EM : nom, photo et
+  fonction seulement, jamais les droits
+- **bureau.v_effective_rights** : Droits effectifs d'une personne :
+  rôles actifs et droits ponctuels non expirés, le plus élevé l'emporte
+- **bureau.v_engagement_indicators** : Indicateurs calculés par axe
+  (présence, cotisation, commissions, vie asso) selon settings
+- **tresorerie.v_situation_membre** : Dû, payé, solde, état (à jour, en
+  retard, en avance). Lue par l'EM pour le membre connecté
+- **tresorerie.v_mois_dus** : Mois restant dus, du plus ancien au plus
+  récent, avec montant
+- **tresorerie.v_historique_cotisations** : Paiements du membre avec
+  mois couverts (calculés) et reçu
+- **tresorerie.v_solde_compte** : Solde par porte-monnaie
+- **tresorerie.v_solde_apres_reglements** : Solde moins les dépenses à
+  régler
+- **tresorerie.v_avances_en_cours** : Avances de membres à rembourser
+- **tresorerie.v_blocage_seances** : Loyer de salle impayé d'un mois
+  précédent : bloque la création d'une séance
+- **tresorerie.v_depenses_par_commission** : Total des dépenses par
+  commission et par mois (Bureau compris)
+- **tresorerie.v_comparaison_n_1** : Recettes et dépenses d'un mois
+  comparées au même mois de l'année précédente
+
+## 7. Ce que les migrations ne font pas, et que fait la mise en production
+
+Les migrations créent les tables. La reprise des données de la v1 se
+fait par des scripts lancés à la mise en production, répétés avant sur
+la copie jetable :
+
+- users : admins et super-admins passent en member, et reçoivent le rôle
+  correspondant dans bureau.role_assignments ; password_hash est vidé.
+- commissions : création de la ligne Bureau (kind = bureau) ; leader_id
+  est recopié dans commission_members.role = leader.
+- session_registrations : attended = true est recopié dans
+  session_attendances avec method = manual.
+- otps : les codes en clair sont supprimés ; la colonne code est
+  retirée.
+- resources : le circuit de validation ne sert plus ; kind =
+  session_resource par défaut.
+- settings : chargement des paramètres par défaut (règles d'engagement,
+  limite de 3 invitations, rappels).
+- tresorerie.nature : chargement de la liste des natures ;
+  tresorerie.exercice : création de l'exercice en cours.
+
+## 8. Points de vigilance pour les développeurs
+
+- La migration EB dépend de celle de l'EM (clés étrangères vers public).
+  Ordre obligatoire : EM puis EB.
+- Alembic doit ignorer les schémas bureau et tresorerie (include_name
+  dans env.py), sinon un autogenerate proposera de les supprimer
+  (COM-002).
+- L'EM lit trois vues de tresorerie (v_situation_membre, v_mois_dus,
+  v_historique_cotisations) et la vue bureau.v_public_bureau, en lecture
+  seule, filtrées sur le membre connecté.
+- attendance_windows.secret n'est jamais lisible hors API (RLS refuse
+  tout accès direct).
+- email_daily_counters est écrite par les deux apps : c'est le seul
+  compteur technique partagé, voulu pour respecter le quota Resend
+  gratuit.
+- resource_reads et announcement_reads ne stockent qu'une empreinte
+  (sha256 d'un sel secret, du membre et de la ressource ou de l'annonce)
+  : on compte les lecteurs uniques sans pouvoir savoir qui a lu. Le sel
+  est une variable secrète de l'API EM.
+- users.emergency_contact n'est jamais renvoyé aux membres : seul le
+  Bureau le lit, dans l'EB.
+- Aucune donnée réelle de membre dans les tests et le jeu de données de
+  dev (COM-006).

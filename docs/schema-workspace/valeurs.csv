@@ -1,0 +1,103 @@
+Type énuméré (schéma tresorerie),Valeur,Signification
+statut_cotisant_t,membre,Membre (10 € brut en 2026)
+statut_cotisant_t,bureau,Membre du Bureau (15 €)
+statut_cotisant_t,cd,CD (30 €)
+statut_cotisant_t,cd_plus,CD+ (50 €)
+motif_fin_statut_t,changement_statut,Passage à un autre statut
+motif_fin_statut_t,suspension,Membre suspendu dans l'Espace Membre
+motif_fin_statut_t,depart,Départ volontaire
+type_recette_t,cotisation,Cotisation mensuelle d'un membre
+type_recette_t,don,Don
+type_recette_t,subvention,Versement d'une subvention
+type_recette_t,partenariat,Partenariat ou mécénat
+type_recette_t,autre,Autre recette
+type_recette_t,billetterie,Billetterie saisie à la main (hors Stripe)
+source_paiement_t,stripe,Paiement en ligne Stripe
+source_paiement_t,virement,Virement bancaire
+source_paiement_t,autre,Autre moyen
+statut_paiement_t,en_attente,Non rattaché : à classer à la main
+statut_paiement_t,rattache,"Rattaché à un membre, un tiers ou un événement"
+statut_paiement_t,rembourse,Remboursé au payeur
+statut_paiement_t,annule,"Annulé (erreur, doublon)"
+sens_t,entree,Argent qui entre
+sens_t,sortie,Argent qui sort
+type_tiers_t,donateur,Personne ou organisme qui fait un don
+type_tiers_t,financeur,Organisme qui verse une subvention
+type_tiers_t,partenaire,Partenaire ou mécène
+type_tiers_t,fournisseur,"Fournisseur (loyer, abonnement)"
+type_tiers_t,autre,Autre
+type_financement_t,subvention,Subvention publique
+type_financement_t,partenariat,Partenariat avec contrepartie
+type_financement_t,mecenat,Mécénat
+statut_financement_t,demande,Dossier envoyé
+statut_financement_t,accorde,"Accordé, pas encore entièrement versé"
+statut_financement_t,verse,Entièrement versé
+statut_financement_t,justifie,Utilisation justifiée auprès du financeur
+statut_financement_t,refuse,Refusé
+type_budget_t,recurrent,Revient chaque mois ou périodiquement
+type_budget_t,ponctuel,Dépense ou recette unique
+statut_demande_t,soumise,En attente de décision
+statut_demande_t,acceptee,Acceptée
+statut_demande_t,partielle,Acceptée pour un montant réduit
+statut_demande_t,refusee,Refusée
+frequence_t,mensuelle,Chaque mois
+frequence_t,bimestrielle,Tous les 2 mois
+frequence_t,trimestrielle,Tous les 3 mois
+frequence_t,annuelle,Une fois par an
+frequence_t,unique,Une seule fois
+type_relance_t,automatique,Envoyée par la tâche planifiée
+type_relance_t,manuelle,Envoyée depuis l'écran Relances
+statut_envoi_t,envoye,Mail parti
+statut_envoi_t,echec,Échec d'envoi
+origine_mouvement_t,saisie,Saisi à la main
+origine_mouvement_t,paiement,Créé à partir d'un paiement (brut)
+origine_mouvement_t,frais_stripe,"Frais Stripe d'un paiement, seulement si Ken retient cette option (question 3 du CDC v3)"
+origine_mouvement_t,versement_stripe,Versement Stripe vers un autre porte-monnaie
+origine_mouvement_t,depense_recurrente,Ligne prévue générée par un engagement récurrent
+origine_mouvement_t,reprise,Repris du Google Sheet
+type_mouvement_t,recette,Argent qui entre dans l'asso
+type_mouvement_t,depense,Argent qui sort de l'asso
+type_mouvement_t,transfert,Argent qui change de porte-monnaie (ni recette ni dépense)
+statut_mouvement_t,prevue,"Annoncée, pas encore payée"
+statut_mouvement_t,payee,Réellement payée ou encaissée
+type_compte_t,stripe,Solde Stripe
+type_compte_t,fonds_tresoriere,Fonds de l'asso détenus sur le compte personnel de la Trésorière
+type_compte_t,banque,Compte bancaire de l'asso (à ouvrir)
+methode_rattachement_t,lien_personnel,Identifiant du membre ajouté au lien de paiement commun
+methode_rattachement_t,email,Adresse mail du payeur reconnue
+methode_rattachement_t,manuel,Rattaché à la main par la Trésorerie
+statut_avance_t,a_rembourser,L'asso doit cette somme au membre
+statut_avance_t,rembourse,Remboursé
+statut_dossier_t,ouvert,En cours de recouvrement
+statut_dossier_t,regle,Fermé automatiquement : le membre est à jour
+statut_dossier_t,perte,Dette passée en perte (proposition à valider avec la Trésorerie)
+mode_attribution_t,meme_responsable,Responsable précédent du membre
+mode_attribution_t,repartition,Membre de la Trésorerie le moins chargé
+mode_attribution_t,manuel,Choisi à la main
+type_action_t,appel,Appel téléphonique
+type_action_t,message,"Message (mail, WhatsApp)"
+type_action_t,promesse,Promesse de paiement
+type_action_t,remarque,Remarque libre
+niveau_droit_t,aucun,Module invisible
+niveau_droit_t,lecture,Consultation seule
+niveau_droit_t,modification,Consultation et modification
+type_prediction_t,solde_fin_exercice,Solde prévu en fin d'exercice
+type_prediction_t,depenses,Dépenses prévues par mois
+type_prediction_t,taux_recouvrement,Taux de recouvrement du mois
+type_prediction_t,risque_retard,Probabilité de retard d'un membre
+type_notification_t,membre_suspendu,"Membre suspendu, cotisation clôturée automatiquement"
+type_notification_t,paiement_non_reconnu,Paiement Stripe à rattacher
+type_notification_t,webhook_en_panne,Aucun événement Stripe reçu depuis X jours
+type_notification_t,ecart_solde,Écart entre le solde Stripe ou les fonds détenus et l'app
+type_notification_t,versement_echoue,Versement Stripe en échec
+type_notification_t,sauvegarde_echouee,Sauvegarde mensuelle ou hebdomadaire en échec
+type_notification_t,budget_depasse,Budget consommé au-delà du seuil (80 % par défaut)
+type_notification_t,depense_recurrente_impayee,Dépense récurrente prévue non payée en fin de mois
+type_notification_t,abonnement_echeance,Abonnement arrivant à échéance
+type_notification_t,justificatif_manquant,Dépense sans justificatif après X jours
+type_notification_t,avance_non_remboursee,Avance d'un membre non remboursée après X jours
+type_notification_t,dossier_attribue,Nouveaux dossiers de recouvrement attribués
+type_notification_t,liste_retards,Liste des membres en retard (le 29)
+type_notification_t,justification_subvention,Échéance de justification d'une subvention proche
+type_notification_t,rapport_pret,Rapport mensuel généré
+type_notification_t,modif_exercice_clos,Tentative de modification d'un exercice clôturé
