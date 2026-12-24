@@ -27,7 +27,7 @@ class Session(Base):
     active_members_at_creation = Column(Integer, nullable=True)  # Number of active members when session was created
     status = Column(String(20), nullable=False, default="upcoming", index=True)  # upcoming, ongoing, completed, cancelled
     attendance_rate = Column(DECIMAL(5, 2), nullable=True)  # Percentage
-    rating_reminder_sent = Column(Boolean, default=False)  # Whether rating reminder email was already sent
+    rating_reminder_sent = Column(Boolean, default=False, nullable=False)  # Whether rating reminder email was already sent
     average_grade = Column(DECIMAL(3, 2), nullable=True)  # Out of 5
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
