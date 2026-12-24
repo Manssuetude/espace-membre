@@ -30,6 +30,7 @@ ENV/
 .env
 .env.local
 .env.devdb
+.env.prod
 
 # IDE
 .vscode/
