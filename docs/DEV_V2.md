@@ -46,8 +46,7 @@ npm run build && npm run lint     # ce que vérifie la CI
 
 ## Migrations
 
-- Toute évolution de schéma passe par une révision Alembic (`alembic revision --autogenerate -m "..."`), relue avant d'être commitée.
-- Elles sont appliquées sur la base **dev** pendant le développement, puis sur la production **une seule fois**, au moment de la livraison de la v2 (voir `docs/RELEASE_V2.md` sur la branche v2).
+Règles, application en dev pas à pas, production et garde-fou : section [« Migrations » du README](../README.md#migrations). En bref : une migration par PR, appliquée sur la base **dev** par son auteur après fusion dans `develop`, et sur la production **uniquement par Wilfried**, le jour de la livraison de la v2.
 
 ## Livraison de la v2
 

@@ -43,6 +43,30 @@ jobs:
     defaults:
       run:
         working-directory: manssu_backend-main
+    # A real Postgres, like production: the models use JSONB and UUID columns, SQLite cannot stand in.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: manssu_local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # CI-only values: a throwaway database in the job, no real key anywhere.
+    env:
+      ENVIRONMENT: development
+      LOCAL_DB_HOST: localhost
+      LOCAL_DB_PORT: "5432"
+      LOCAL_DB_USER: postgres
+      LOCAL_DB_PASSWORD: postgres
+      LOCAL_DB_NAME: manssu_local
+      SECRET_KEY: ci-only-secret-key-not-used-anywhere-else
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/manssu_test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,3 +83,81 @@ jobs:
 
       - name: Compile check
         run: python -m compileall -q app
+
+      # The whole migration history must apply on an empty database.
+      - name: Migrations on an empty database
+        run: alembic upgrade head
+
+      - name: Create the test database
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE manssu_test"
+
+      - name: Tests
+        run: pytest -q
+
+  # Secrets in the whole Git history (COM-008). The gitleaks binary is used directly:
+  # gitleaks-action needs a paid licence for an organisation's repository.
+  # Accepted false positives: .gitleaksignore (fingerprints only, never values).
+  gitleaks:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" gitleaks
+          sudo install gitleaks /usr/local/bin/gitleaks
+
+      - name: Scan history
+        # --redact: a real secret is never printed in the CI logs.
+        run: gitleaks git . --log-opts="--all" --redact --no-banner --verbose
+
+  # Only human authors in commits: no Co-Authored-By, no AI tool signature (COM-008).
+  # Checks the commits the PR or the push adds, not older history.
+  commit-messages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Refuse Co-Authored-By and AI signatures
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$PUSH_BEFORE" ] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          else
+            # New branch or rewritten history: the previous tip is unknown, check the last commit.
+            range="$PUSH_AFTER~1..$PUSH_AFTER"
+          fi
+          echo "Commits checked: $range"
+
+          pattern='^[[:space:]]*co-authored-by:|generated (with|by) .*(claude|chatgpt|openai|copilot|gemini|cursor|codex)'
+          bad=0
+          for sha in $(git rev-list "$range"); do
+            if git log -1 --format=%B "$sha" | grep -qiE "$pattern"; then
+              echo "::error::$(git log -1 --format='%h %s' "$sha") — Co-Authored-By or AI signature in the message"
+              bad=1
+            fi
+          done
+          if [ "$bad" -ne 0 ]; then
+            echo "Only human authors appear in commits (CONTRIBUTING.md §2). Reword these messages and push again."
+            exit 1
+          fi
+          echo "OK: no Co-Authored-By, no AI signature."

@@ -266,7 +266,7 @@ Content-Type: application/json
   "success": true,
   "message": "Inscription réussie",
   "data": {
-    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "accessToken": "<JWT>",
     "refreshToken": null,
     "user": {
       "id": "880e8400-e29b-41d4-a716-446655440000",
