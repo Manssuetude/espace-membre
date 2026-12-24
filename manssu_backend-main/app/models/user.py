@@ -1,5 +1,5 @@
-from sqlalchemy import Column, String, Text, DateTime, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Column, String, Text, Date, DateTime, ForeignKey, CheckConstraint, text
+from sqlalchemy.dialects.postgresql import UUID, JSONB, ARRAY
 from sqlalchemy.orm import relationship
 from app.database import Base
 import uuid
@@ -26,6 +26,36 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     last_login = Column(DateTime, nullable=True)
+
+    # v2 (EM-006): profile and directory. Each key of directory_visibility says
+    # whether the matching field is shown in public.directory_members.
+    directory_visibility = Column(
+        JSONB,
+        nullable=False,
+        # Everything hidden by default. jsonb_build_object rather than a JSON literal:
+        # text() would read the colon before false as a bind parameter.
+        server_default=text(
+            "jsonb_build_object('phone', false, 'personal_email', false, 'city', false, "
+            "'birth_date', false, 'job_title', false, 'links', false, 'cv_url', false)"
+        ),
+    )
+    personal_email = Column(Text, nullable=True)
+    birth_date = Column(Date, nullable=True)
+    emergency_contact = Column(JSONB, nullable=True)  # never returned to members, Bureau only
+    job_title = Column(Text, nullable=True)
+    links = Column(JSONB, nullable=True, server_default=text("'[]'::jsonb"))
+    cv_url = Column(Text, nullable=True)
+    what_i_do = Column(Text, nullable=True)
+    skills = Column(ARRAY(Text), nullable=True, server_default=text("'{}'::text[]"))
+    needs = Column(Text, nullable=True)
+    announcements_seen_at = Column(DateTime(timezone=True), nullable=True)
+
+    # admin and super_admin stay allowed while the v1 runs; the go-live script
+    # narrows the role check to ('guest', 'member').
+    __table_args__ = (
+        CheckConstraint("role IN ('guest','member','admin','super_admin')", name="ck_users_role"),
+        CheckConstraint("status IN ('active','suspended')", name="ck_users_status"),
+    )
     
     # Relationships
     submitted_themes = relationship("Theme", back_populates="submitted_by_user", foreign_keys="Theme.submitted_by")
@@ -40,5 +70,5 @@ class User(Base):
         back_populates="user",
         cascade="all, delete-orphan",
     )
-    feedbacks = relationship("Feedback", back_populates="submitter")
+    feedbacks = relationship("Feedback", back_populates="submitter", foreign_keys="Feedback.submitted_by")
 
