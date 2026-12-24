@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, ForeignKey, Index
+from sqlalchemy import Column, String, Text, DateTime, ForeignKey, Index, CheckConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -20,6 +20,8 @@ class SessionInvite(Base):
     used_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # v2: where the invitation comes from (member_request, integration, website_form)
+    origin = Column(Text, nullable=False, server_default=text("'integration'"))
     
     # Relationships
     session = relationship("Session", backref="invites")
@@ -29,6 +31,9 @@ class SessionInvite(Base):
     # Index to ensure one pending invite per email
     __table_args__ = (
         Index('idx_pending_invite_per_email', 'email', 'status', unique=False),
+        CheckConstraint(
+            "origin IN ('member_request','integration','website_form')", name="ck_session_invites_origin"
+        ),
     )
 
 

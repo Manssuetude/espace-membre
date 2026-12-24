@@ -14,6 +14,7 @@ from app.database import Base
 
 # Import all models so Alembic can detect them
 from app.models import *  # noqa
+import app.models.questionnaire  # noqa: F401  (not re-exported by app.models)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -32,6 +33,19 @@ config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"
 # add your model's MetaData object here
 # for 'autogenerate' support
 target_metadata = Base.metadata
+
+# The database also holds the Espace Bureau schemas (bureau, tresorerie), managed by
+# the EB repository's own SQL migration, and on Supabase the platform schemas (auth,
+# storage, realtime...). Alembic only manages public: without this filter an
+# autogenerate would propose dropping every table of the other schemas (COM-002).
+MANAGED_SCHEMAS = {None, "public"}  # None is how Alembic names the default schema
+
+
+def include_name(name, type_, parent_names):
+    if type_ == "schema":
+        return name in MANAGED_SCHEMAS
+    return True
+
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -57,6 +71,8 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_schemas=True,
+        include_name=include_name,
     )
 
     with context.begin_transaction():
@@ -78,7 +94,10 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection,
+            target_metadata=target_metadata,
+            include_schemas=True,
+            include_name=include_name,
         )
 
         with context.begin_transaction():
