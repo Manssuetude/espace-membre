@@ -14,15 +14,15 @@ class Questionnaire(Base):
     description = Column(Text, nullable=True)
 
     # Lifecycle and scheduling
-    status = Column(String(20), nullable=False, default="draft", index=True)  # draft, published, closed
+    status = Column(String(20), nullable=False, default="draft")  # draft, published, closed
     start_date = Column(Date, nullable=True)  # optional start date; if null, active immediately on publish
     end_date = Column(Date, nullable=True)  # optional end date; after this, questionnaire is effectively closed
 
     # How long a user can edit answers after first submission (in minutes)
     edit_window_minutes = Column(Integer, nullable=True)  # if null, use default (e.g. 60) in service
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     # Relationships
     questions = relationship(
@@ -51,7 +51,6 @@ class QuestionnaireQuestion(Base):
         UUID(as_uuid=True),
         ForeignKey("questionnaires.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
 
     question = Column(Text, nullable=False)
@@ -62,11 +61,11 @@ class QuestionnaireQuestion(Base):
     type = Column(String(30), nullable=False, default="single_choice")
 
     # Whether answering this question is mandatory
-    required = Column(Boolean, default=False)
+    required = Column(Boolean, default=False, nullable=False)
 
-    order_index = Column(Integer, default=0)
+    order_index = Column(Integer, default=0, nullable=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     questionnaire = relationship("Questionnaire", back_populates="questions")
     options = relationship(
@@ -94,14 +93,13 @@ class QuestionnaireOption(Base):
         UUID(as_uuid=True),
         ForeignKey("questionnaire_questions.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
 
     label = Column(String(255), nullable=False)
     value = Column(String(255), nullable=True)  # optional internal value/code
-    order_index = Column(Integer, default=0)
+    order_index = Column(Integer, default=0, nullable=False)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     question = relationship("QuestionnaireQuestion", back_populates="options")
 
@@ -118,23 +116,20 @@ class QuestionnaireResponse(Base):
         UUID(as_uuid=True),
         ForeignKey("questionnaires.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
     user_id = Column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
 
     status = Column(
         String(20),
         nullable=False,
         default="in_progress",
-        index=True,
     )  # in_progress, submitted
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     submitted_at = Column(DateTime, nullable=True)
 
     # Last time the user is allowed to edit this response
@@ -167,13 +162,11 @@ class QuestionnaireAnswer(Base):
         UUID(as_uuid=True),
         ForeignKey("questionnaire_responses.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
     question_id = Column(
         UUID(as_uuid=True),
         ForeignKey("questionnaire_questions.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
 
     # Generic answer payload, shape depends on question.type:
@@ -185,8 +178,8 @@ class QuestionnaireAnswer(Base):
     # - date: {"date": "2026-01-28"}
     answer = Column(JSONB, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     response = relationship("QuestionnaireResponse", back_populates="answers")
     question = relationship("QuestionnaireQuestion", back_populates="answers")
