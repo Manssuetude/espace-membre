@@ -41,6 +41,8 @@ npm run build          # tsc --noEmit + vite build
 
 ```bash
 python -m compileall -q app   # vérifie la syntaxe/l'import de tout le code
+alembic upgrade head          # tout l'historique des migrations passe sur une base vide (Postgres 16 du job)
+pytest -q                     # suite de tests, sur la base manssu_test du job
 ```
 
 **Tout le dépôt :**
@@ -58,7 +60,7 @@ Règles de protection appliquées sur `main` : **pull request obligatoire pour m
 
 ## Hooks Git (Husky — frontend uniquement)
 
-Husky n'est configuré que côté `manssu_frontend-main/` (pas d'équivalent Python côté backend, la CI `compileall` suffit à ce stade).
+Husky n'est configuré que côté `manssu_frontend-main/` (pas d'équivalent Python côté backend : la CI y lance compilation, migrations et `pytest`).
 
 **Hooks configurés :**
 

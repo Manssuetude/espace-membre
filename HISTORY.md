@@ -1,5 +1,42 @@
 # Historique
 
+## 2026-12-24 · COM-002, COM-008 · Procédure de migration commune et conventions
+
+Branche `feature/COM-002-COM-008-migrations-conventions`, PR vers `develop`.
+
+### Ce qui a été fait
+
+- **Garde-fou prod** dans `alembic/env.py` (`app/core/migration_guard.py`) :
+  `upgrade`, `downgrade`, `stamp` et tout appel d'Alembic depuis Python sont refusés
+  avant connexion si l'hôte ou l'utilisateur contient la référence du projet de prod,
+  sauf avec `ALLOW_PROD_MIGRATION=oui`. 40 tests.
+- **README, section « Migrations »** : règles communes avec la procédure EB, application
+  en dev pas à pas, échec, production (Wilfried seul), garde-fou ; `.env` des devs
+  toujours sur la dev.
+- **CONTRIBUTING.md** (partie commune EM/EB + section API et nommage de l'EM), modèle de PR.
+- **CI** : `gitleaks` sur tout l'historique, refus de `Co-Authored-By`, et `pytest` avec
+  un Postgres 16 (l'historique des migrations est d'abord appliqué sur une base vide).
+- Exemple de JWT des docs remplacé par `<JWT>` ; occurrences historiques dans `.gitleaksignore`.
+- `.env.devdb` et `.env.prod` ignorés par Git.
+
+### Test du filtre de schémas sur la base de dev (à `d8e9f0a1b2c3`)
+
+- Avec le filtre : 79 différences, **toutes dans `public`**.
+- Sans le filtre : 339 différences, dont **76 `remove_table`** dans `auth`, `storage`,
+  `realtime`, `vault`, `supabase_migrations`, `bureau` et `tresorerie`.
+
+### Points à connaître
+
+- `alembic check` n'est pas encore vide : les 79 différences de `public` sont un écart
+  entre les modèles et le schéma migré, antérieur à cette branche (46 opérations d'index
+  `ix_` contre `idx_`, 33 colonnes NOT NULL en base mais nullables dans les modèles).
+  Alignement des modèles, sans migration, dans une PR séparée (COM-002).
+- La procédure de migration de Bertha est dans le dépôt EB, `supabase/README.md`
+  (présente dans `develop`) ; le README y renvoie.
+- `alembic upgrade head --sql` (mode hors ligne) échoue sur une migration qui lit la base.
+- `.env.dev.example` contient `OBLIGATIONS_GATE_ENABLED`, inconnue de la config de `develop` :
+  un `.env` copié tel quel fait échouer le démarrage (« Extra inputs are not permitted »).
+
 ## 2026-12-24 · EM-006, COM-002, COM-004 · Schéma public v2
 
 Branche `feat/em-006-schema-v2`, PR vers `dev` (fusionnée ; la branche de la v2 est désormais `develop`, voir EM-003). Révision Alembic
