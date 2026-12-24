@@ -122,4 +122,6 @@ PostgreSQL. Modèles dans `app/models/`, migrations versionnées dans `alembic/v
 
 ## Git Commits
 
-Never include `Co-Authored-By` or any Claude attribution in commit messages. Commits must only show the human author.
+Never include `Co-Authored-By` or any Claude attribution in commit messages. Commits must only show the human author (the CI `commit-messages` job rejects them).
+
+Conventions in [`CONTRIBUTING.md`](CONTRIBUTING.md): commits `type(ID): message` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`; ID = backlog ID such as `EM-016`), branches `feature/<ID>-court` / `fix/<ID>-court` from `develop`, PRs always to `develop`. Migrations: README, section « Migrations » (never run a write command against production; `alembic/env.py` refuses it without `ALLOW_PROD_MIGRATION=oui`).

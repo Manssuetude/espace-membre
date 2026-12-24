@@ -1,0 +1,13 @@
+# Détections gitleaks acceptées (COM-008). Une ligne = une empreinte « commit:fichier:règle:ligne »,
+# jamais la valeur. Chaque bloc dit pourquoi la détection est un faux positif (CONTRIBUTING.md §5).
+
+# Exemple de JWT des guides d'API, importé avec le projet (commit initial) : seul l'en-tête
+# standard {"alg":"HS256","typ":"JWT"} suivi de « ... », sans payload ni signature, donc inutilisable.
+# Remplacé par <JWT> dans les docs (COM-008) ; reste visible dans l'historique, qu'on ne réécrit pas.
+d60fd6f590ed993740d5cf347131330eb01114d4:manssu_backend-main/docs/AUTH_AND_USER_API_GUIDE.md:curl-auth-header:930
+d60fd6f590ed993740d5cf347131330eb01114d4:manssu_backend-main/docs/AUTH_AND_USER_API_GUIDE.md:generic-api-key:915
+d60fd6f590ed993740d5cf347131330eb01114d4:manssu_backend-main/docs/AUTH_AND_USER_API_GUIDE.md:generic-api-key:98
+d60fd6f590ed993740d5cf347131330eb01114d4:manssu_backend-main/docs/INVITATION_FLOW.md:generic-api-key:269
+d60fd6f590ed993740d5cf347131330eb01114d4:manssu_frontend-main/api_docs/AUTH_AND_USER_API_GUIDE.md:curl-auth-header:912
+d60fd6f590ed993740d5cf347131330eb01114d4:manssu_frontend-main/api_docs/AUTH_AND_USER_API_GUIDE.md:generic-api-key:897
+d60fd6f590ed993740d5cf347131330eb01114d4:manssu_frontend-main/api_docs/AUTH_AND_USER_API_GUIDE.md:generic-api-key:98
