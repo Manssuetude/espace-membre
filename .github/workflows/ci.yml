@@ -43,6 +43,30 @@ jobs:
     defaults:
       run:
         working-directory: manssu_backend-main
+    # A real Postgres, like production: the models use JSONB and UUID columns, SQLite cannot stand in.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: manssu_local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # CI-only values: a throwaway database in the job, no real key anywhere.
+    env:
+      ENVIRONMENT: development
+      LOCAL_DB_HOST: localhost
+      LOCAL_DB_PORT: "5432"
+      LOCAL_DB_USER: postgres
+      LOCAL_DB_PASSWORD: postgres
+      LOCAL_DB_NAME: manssu_local
+      SECRET_KEY: ci-only-secret-key-not-used-anywhere-else
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/manssu_test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,6 +83,16 @@ jobs:
 
       - name: Compile check
         run: python -m compileall -q app
+
+      # The whole migration history must apply on an empty database.
+      - name: Migrations on an empty database
+        run: alembic upgrade head
+
+      - name: Create the test database
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE manssu_test"
+
+      - name: Tests
+        run: pytest -q
 
   # Secrets in the whole Git history (COM-008). The gitleaks binary is used directly:
   # gitleaks-action needs a paid licence for an organisation's repository.

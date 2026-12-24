@@ -227,7 +227,7 @@ Ce garde-fou rattrape une erreur, il ne remplace pas la règle : le `.env` d'un 
 Modèle de branches : `main` (protégée, production) / `develop` (intégration de la v2, cible de toutes les PR) / `front` (travail frontend v1) / `back` (travail backend v1). Protection de `main`, checks CI, hooks Husky et déploiement : [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md).
 
 - `main` exige une **pull request** pour merger (pas de push direct, y compris admins) et les checks CI `frontend` + `backend` au vert
-- Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend, compilation côté backend, recherche de secrets (gitleaks) et contrôle des messages de commit (pas de `Co-Authored-By`)
+- Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend ; compilation, migrations sur base vide et `pytest` côté backend ; recherche de secrets (gitleaks) et contrôle des messages de commit (pas de `Co-Authored-By`)
 - Un merge dans `main` déclenche le déploiement automatique des deux projets Vercel
 
 ---
