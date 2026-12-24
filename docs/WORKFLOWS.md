@@ -9,10 +9,11 @@
 | Branche | Usage                                                              |
 | ------- | ------------------------------------------------------------------- |
 | `main`  | Version stable, **protégée**, déployée en production (backend + frontend) |
+| `develop` | Branche de travail de la **v2** (Workspace), reliée à l'environnement de dev Vercel (`api-dev.manssuetude.com`) : toutes les PR v2 visent `develop`, livrée en une fois dans `main` après les tests de préprod |
 | `front` | Branche de travail pour les changements `manssu_frontend-main/`   |
 | `back`  | Branche de travail pour les changements `manssu_backend-main/`    |
 
-Pas de `develop` ni de `feature/*` : le repo est à taille réduite, donc `front` et `back` servent directement de branches de travail par domaine. Committer directement sur `front` ou `back` pour les tâches courantes ; ouvrir une branche courte à partir de l'une d'elles pour un chantier plus large si besoin de l'isoler.
+La branche d'intégration de la v2 est `develop`. Pour un chantier v2, ouvrir une branche courte (`feat/…`, `fix/…`, `chore/…`) à partir de `develop` et ouvrir la PR vers `develop`, jamais vers `main`. `front` et `back` restent les branches de travail de la v1 par domaine ; ouvrir une branche courte à partir de l'une d'elles pour un chantier plus large si besoin de l'isoler.
 
 **Flux type :**
 
