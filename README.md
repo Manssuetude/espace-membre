@@ -154,7 +154,7 @@ Détail complet dans les `.env.example` de chaque app :
 
 ## Git, CI et déploiement
 
-Modèle de branches : `main` (protégée, production) / `front` (travail frontend) / `back` (travail backend). Détail complet — conventions de commit, PR, checks CI obligatoires, hooks Husky : [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md).
+Modèle de branches : `main` (protégée, production) / `dev` (intégration de la v2, cible de toutes les PR v2) / `front` (travail frontend v1) / `back` (travail backend v1). Détail complet — conventions de commit, PR, checks CI obligatoires, hooks Husky : [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md).
 
 - `main` exige une **pull request** pour merger (pas de push direct, y compris admins) et les checks CI `frontend` + `backend` au vert
 - Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend, compilation côté backend
