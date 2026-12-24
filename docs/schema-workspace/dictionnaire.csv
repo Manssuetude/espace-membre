@@ -1,0 +1,581 @@
+Schéma,Table,Statut de la table,Colonne,Type,Obligatoire,Défaut,Contraintes,Référence,Description,Donnée perso,Écrite par
+public,users,"Existante, modifiée",role,text,Oui,,"CHECK role IN ('guest','member') ; les admins v1 passent en member à la MEP",,Invité ou membre. Les droits viennent des rôles de l'EB,Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",status,text,Oui,'active',"CHECK status IN ('active','suspended')",,Actif ou suspendu (sert aussi pour les membres sortis),Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",directory_visibility,jsonb,Oui,"'{""phone"":false,""personal_email"":false,""city"":false,""birth_date"":false,""job_title"":false,""links"":false,""cv_url"":false}'",,,"Ce que le membre affiche dans l'annuaire, champ par champ (au choix, masqué par défaut)",Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",personal_email,text,Non,,,,Mail perso affichable (le mail de connexion reste email),Oui,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",birth_date,date,Non,,,,Date de naissance (EM-031),Oui,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",emergency_contact,jsonb,Non,,"Jamais renvoyé aux membres, lu par le Bureau seulement",,Contact d'urgence : nom et téléphone (EM-031),Oui,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",job_title,text,Non,,,,Métier,Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",links,jsonb,Non,'[]',,,"Liens (LinkedIn en premier, plusieurs liens)",Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",cv_url,text,Non,,,,CV ou présentation (fichier R2),Oui,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",what_i_do,text,Non,,,,Annuaire de compétences : ce que je fais (EM-036),Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",skills,text[],Non,'{}',,,Ce que je peux apporter (étiquettes),Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",needs,text,Non,,,,Ce dont j'ai besoin,Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",announcements_seen_at,timestamptz,Non,,,,"Dernière visite des annonces, sert seulement au badge non lu ; jamais affichée au Bureau",Non,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,users,"Existante, modifiée",password_hash,varchar,Non,,Plus utilisée (connexion par code),,"Gardée pour la v1, vidée à la MEP",Oui,"EM (profil par le membre), EB (rôle, statut, fiche)"
+public,otps,"Existante, modifiée",code_hash,text,Oui,,Remplace code (en clair),,Code haché (EM-007),Non,EM
+public,otps,"Existante, modifiée",attempts,integer,Oui,0,CHECK >= 0,,Nombre d'essais faux,Non,EM
+public,otps,"Existante, modifiée",locked_until,timestamptz,Non,,,,Blocage après 5 essais faux,Non,EM
+public,otps,"Existante, modifiée",code,varchar,Non,,Supprimée à la MEP,,Ancien code en clair (v1),Non,EM
+public,commissions,"Existante, modifiée",kind,text,Oui,'commission',"CHECK kind IN ('commission','bureau') ; une seule ligne bureau",,Le Bureau existe comme une commission pour recevoir les dépenses générales,Non,EB
+public,commissions,"Existante, modifiée",leader_id,uuid,Non,,"Gardée pour la v1, recopiée dans commission_members.role à la MEP",public.users.id,Ancien responsable unique,Non,EB
+public,commission_members,"Existante, modifiée",role,text,Oui,'member',"CHECK role IN ('leader','vice','member') ; un seul leader et un seul vice actifs par commission (index unique partiel where left_at is null)",,"Responsable, vice-responsable ou membre",Non,EB
+public,commission_members,"Existante, modifiée",left_at,timestamptz,Non,,"UNIQUE (commission_id, user_id) where left_at is null",,Départ ou changement de rôle : la ligne est fermée et une nouvelle est ouverte,Non,EB
+public,session_registrations,"Existante, modifiée",source,text,Oui,'app',"CHECK source IN ('app','on_site')",,Inscrit dans l'app ou ajouté sur place par le Bureau,Non,"EM (inscription), EB (inscrit sur place)"
+public,session_registrations,"Existante, modifiée",attended,boolean,Non,,"Gardée pour la v1, recopiée dans session_attendances à la MEP",,Ancienne présence,Non,"EM (inscription), EB (inscrit sur place)"
+public,session_invites,"Existante, modifiée",origin,text,Oui,'integration',"CHECK origin IN ('member_request','integration','website_form')",,D'où vient l'invitation,Non,EB
+public,session_invites,"Existante, modifiée",expires_at,timestamp,Oui,,Fixée à 7 jours par l'app,,Expiration du lien,Non,EB
+public,resources,"Existante, modifiée",kind,text,Oui,'session_resource',"CHECK kind IN ('session_resource','minutes')",,Ressource de séance ou compte rendu,Non,EM (commissions qui ont la capacité)
+public,resources,"Existante, modifiée",status,varchar,Non,,Ne sert plus (validation retirée),,"Ancien circuit de validation, gardé pour la v1",Non,EM (commissions qui ont la capacité)
+public,feedbacks,"Existante, modifiée",treatment_status,text,Oui,'received',"CHECK IN ('received','in_progress','done')",,Suivi du traitement,Non,"EM (envoi), EB (traitement)"
+public,feedbacks,"Existante, modifiée",response,text,Non,,,,Réponse du Bureau,Non,"EM (envoi), EB (traitement)"
+public,feedbacks,"Existante, modifiée",responded_by,uuid,Non,,FK,public.users.id,Qui a répondu,Non,"EM (envoi), EB (traitement)"
+public,feedbacks,"Existante, modifiée",responded_at,timestamptz,Non,,,,Date de la réponse,Non,"EM (envoi), EB (traitement)"
+public,member_consents,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EM
+public,member_consents,Nouvelle,user_id,uuid,Oui,,"FK, ON DELETE CASCADE",public.users.id,Membre,Non,EM
+public,member_consents,Nouvelle,consent_type,text,Oui,,"CHECK IN ('image_rights','terms_privacy')",,Droit à l'image ou CGU et confidentialité,Non,EM
+public,member_consents,Nouvelle,granted,boolean,Oui,,,,Accepté ou refusé,Non,EM
+public,member_consents,Nouvelle,text_version,text,Non,,,,Version du texte accepté,Non,EM
+public,member_consents,Nouvelle,created_at,timestamptz,Oui,now(),,,Date du choix,Non,EM
+public,commission_permissions,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,commission_permissions,Nouvelle,commission_id,uuid,Oui,,FK,public.commissions.id,Commission,Non,EB
+public,commission_permissions,Nouvelle,capability,text,Oui,,"CHECK IN ('publish_session_resources','publish_minutes')",,Ex. Ressources : déposer les ressources des séances ; Restitution : déposer les comptes rendus,Non,EB
+public,commission_permissions,Nouvelle,granted_by,uuid,Oui,,FK,public.users.id,Qui l'a donnée,Non,EB
+public,commission_permissions,Nouvelle,revoked_at,timestamptz,Non,,,,Retrait de la capacité,Non,EB
+public,commission_permissions,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+public,attendance_windows,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,attendance_windows,Nouvelle,session_id,uuid,Oui,,FK,public.sessions.id,Séance,Non,EB
+public,attendance_windows,Nouvelle,secret,text,Oui,,Jamais lisible hors API (RLS deny all),,Secret qui génère le QR renouvelé,Non,EB
+public,attendance_windows,Nouvelle,rotation_seconds,integer,Oui,15,CHECK > 0,,Durée de vie d'un QR,Non,EB
+public,attendance_windows,Nouvelle,opened_by,uuid,Oui,,FK,public.users.id,Qui a ouvert la fenêtre,Non,EB
+public,attendance_windows,Nouvelle,opened_at,timestamptz,Oui,now(),,,Ouverture,Non,EB
+public,attendance_windows,Nouvelle,closes_at,timestamptz,Non,,,,Fermeture prévue,Non,EB
+public,attendance_windows,Nouvelle,closed_at,timestamptz,Non,,,,Fermeture réelle,Non,EB
+public,session_attendances,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,"EM (scan qr), EB (manual, on_site)"
+public,session_attendances,Nouvelle,session_id,uuid,Oui,,"FK ; UNIQUE (session_id, user_id)",public.sessions.id,Séance,Non,"EM (scan qr), EB (manual, on_site)"
+public,session_attendances,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Présent (membre ou invité),Non,"EM (scan qr), EB (manual, on_site)"
+public,session_attendances,Nouvelle,method,text,Oui,,"CHECK IN ('qr','manual','on_site') ; qr exige une inscription",,Comment la présence a été enregistrée,Non,"EM (scan qr), EB (manual, on_site)"
+public,session_attendances,Nouvelle,window_id,uuid,Non,,FK,public.attendance_windows.id,Fenêtre QR utilisée,Non,"EM (scan qr), EB (manual, on_site)"
+public,session_attendances,Nouvelle,recorded_by,uuid,Non,,FK,public.users.id,Qui l'a saisie (vide pour un scan),Non,"EM (scan qr), EB (manual, on_site)"
+public,session_attendances,Nouvelle,recorded_at,timestamptz,Oui,now(),,,Heure d'enregistrement,Non,"EM (scan qr), EB (manual, on_site)"
+public,guest_decisions,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,guest_decisions,Nouvelle,guest_user_id,uuid,Oui,,FK,public.users.id,Invité,Non,EB
+public,guest_decisions,Nouvelle,decision,text,Oui,,"CHECK IN ('accepted','refused')",,Décision,Non,EB
+public,guest_decisions,Nouvelle,reason,text,Non,,Obligatoire si refused,,Motif,Non,EB
+public,guest_decisions,Nouvelle,decided_by,uuid,Oui,,FK,public.users.id,Qui a décidé,Non,EB
+public,guest_decisions,Nouvelle,decided_at,timestamptz,Oui,now(),,,Date,Non,EB
+public,guest_limit_exceptions,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,guest_limit_exceptions,Nouvelle,guest_user_id,uuid,Oui,,FK,public.users.id,Invité,Non,EB
+public,guest_limit_exceptions,Nouvelle,extra_invitations,integer,Oui,1,CHECK > 0,,Invitations en plus,Non,EB
+public,guest_limit_exceptions,Nouvelle,reason,text,Oui,,,,Motif,Non,EB
+public,guest_limit_exceptions,Nouvelle,granted_by,uuid,Oui,,FK,public.users.id,Qui l'a levée,Non,EB
+public,guest_limit_exceptions,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+public,resource_reads,Nouvelle,resource_id,uuid,Oui,,"PK (resource_id, reader_hash), FK",public.resources.id,Ressource,Non,EM
+public,resource_reads,Nouvelle,reader_hash,text,Oui,,PK ; sha256(sel secret + membre + ressource),,"Empreinte du lecteur, jamais l'identifiant : compte les lecteurs uniques",Non,EM
+public,resource_reads,Nouvelle,first_read_at,date,Oui,current_date,,,Jour de la première lecture,Non,EM
+public,resource_reads,Nouvelle,opens,integer,Oui,1,CHECK >= 1,,Nombre d'ouvertures,Non,EM
+public,events,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,events,Nouvelle,title,text,Oui,,,,Titre,Non,EB
+public,events,Nouvelle,description,text,Non,,,,Description,Non,EB
+public,events,Nouvelle,kind,text,Oui,,"CHECK IN ('internal','external')",,Interne (inscription dans l'app) ou externe (affiché seulement),Non,EB
+public,events,Nouvelle,status,text,Oui,'draft',"CHECK IN ('draft','published','done','cancelled')",,État,Non,EB
+public,events,Nouvelle,starts_at,timestamptz,Oui,,,,Début,Non,EB
+public,events,Nouvelle,ends_at,timestamptz,Non,,,,Fin,Non,EB
+public,events,Nouvelle,location_id,uuid,Non,,FK,public.locations.id,Lieu connu,Non,EB
+public,events,Nouvelle,location_text,text,Non,,,,Lieu libre,Non,EB
+public,events,Nouvelle,ticket_url,text,Non,,,,Billetterie (Eventbrite) pour un externe,Non,EB
+public,events,Nouvelle,photos_url,text,Non,,,,Dossier Drive des photos,Non,EB
+public,events,Nouvelle,max_participants,integer,Non,,CHECK > 0,,Places (facultatif),Non,EB
+public,events,Nouvelle,organizer_commission_id,uuid,Non,,FK,public.commissions.id,Commission organisatrice,Non,EB
+public,events,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+public,events,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+public,events,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
+public,event_registrations,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EM
+public,event_registrations,Nouvelle,event_id,uuid,Oui,,"FK ; UNIQUE (event_id, user_id) where cancelled_at is null",public.events.id,Événement,Non,EM
+public,event_registrations,Nouvelle,user_id,uuid,Oui,,FK ; membre seulement,public.users.id,Membre,Non,EM
+public,event_registrations,Nouvelle,registered_at,timestamptz,Oui,now(),,,Inscription,Non,EM
+public,event_registrations,Nouvelle,cancelled_at,timestamptz,Non,,,,Annulation,Non,EM
+public,announcements,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,announcements,Nouvelle,title,text,Oui,,,,Titre,Non,EB
+public,announcements,Nouvelle,body,text,Oui,,,,Texte,Non,EB
+public,announcements,Nouvelle,importance,text,Oui,'normal',"CHECK IN ('normal','important')",,Seule une annonce important part aussi par mail,Non,EB
+public,announcements,Nouvelle,author_id,uuid,Oui,,FK,public.users.id,Auteur,Non,EB
+public,announcements,Nouvelle,published_at,timestamptz,Non,,,,Publication (vide = brouillon),Non,EB
+public,announcements,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+public,announcements,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+public,announcement_targets,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,announcement_targets,Nouvelle,announcement_id,uuid,Oui,,"FK, ON DELETE CASCADE",public.announcements.id,Annonce,Non,EB
+public,announcement_targets,Nouvelle,target_type,text,Oui,,"CHECK IN ('all','commission','taskforce','guests','late_dues')",,Type de cible,Non,EB
+public,announcement_targets,Nouvelle,target_id,uuid,Non,,Obligatoire pour commission et taskforce,,Commission ou taskforce visée,Non,EB
+public,announcement_reads,Nouvelle,announcement_id,uuid,Oui,,"PK (announcement_id, reader_hash), FK",public.announcements.id,Annonce,Non,EM
+public,announcement_reads,Nouvelle,reader_hash,text,Oui,,PK ; sha256(sel secret + membre + annonce),,Empreinte du lecteur : donne le taux de lecture sans savoir qui a lu,Non,EM
+public,announcement_reads,Nouvelle,first_read_at,date,Oui,current_date,,,Jour de la première lecture,Non,EM
+public,notifications,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,recipient_id,uuid,Oui,,"FK, ON DELETE CASCADE",public.users.id,Destinataire,Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,domain,text,Oui,,"CHECK IN ('sessions','events','announcements','commissions','taskforces','dues','integration','library','system')",,"Domaine, pour les préférences",Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,type,text,Oui,,,,Type précis (ex. session_reminder),Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,title,text,Oui,,,,Titre,Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,body,text,Non,,,,Texte,Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,link,text,Non,,,,Lien dans l'app,Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,read_at,timestamptz,Non,,,,Lecture,Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,email_status,text,Oui,'none',"CHECK IN ('none','queued','sent','deferred','failed')",,Envoi par mail (garde-fou de quota COM-014),Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,"EM, EB (service commun COM-013)"
+public,notification_preferences,Nouvelle,user_id,uuid,Oui,,"PK (user_id, domain), FK",public.users.id,Membre,Non,EM
+public,notification_preferences,Nouvelle,domain,text,Oui,,PK ; mêmes valeurs que notifications.domain,,Domaine,Non,EM
+public,notification_preferences,Nouvelle,in_app,boolean,Oui,true,,,Recevoir dans l'app,Non,EM
+public,notification_preferences,Nouvelle,push,boolean,Oui,true,,,Recevoir sur le téléphone (notification de l'app installée),Non,EM
+public,notification_preferences,Nouvelle,email,boolean,Oui,false,Les annonces importantes et les relances de cotisation ne se désactivent pas (EM-053),,Recevoir par mail,Non,EM
+public,push_subscriptions,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,"EM, EB"
+public,push_subscriptions,Nouvelle,user_id,uuid,Oui,,"FK, ON DELETE CASCADE",public.users.id,Personne,Non,"EM, EB"
+public,push_subscriptions,Nouvelle,app,text,Oui,,"CHECK IN ('em','eb')",,App installée,Non,"EM, EB"
+public,push_subscriptions,Nouvelle,endpoint,text,Oui,,UNIQUE,,Adresse d'envoi du navigateur,Non,"EM, EB"
+public,push_subscriptions,Nouvelle,keys,jsonb,Oui,,,,"Clés de chiffrement (p256dh, auth)",Non,"EM, EB"
+public,push_subscriptions,Nouvelle,last_used_at,timestamptz,Non,,,,Dernier envoi réussi,Non,"EM, EB"
+public,push_subscriptions,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,"EM, EB"
+public,email_daily_counters,Nouvelle,day,date,Oui,,PK,,Jour,Non,"EM, EB (service commun COM-014)"
+public,email_daily_counters,Nouvelle,sent,integer,Oui,0,CHECK >= 0,,Mails envoyés,Non,"EM, EB (service commun COM-014)"
+public,email_daily_counters,Nouvelle,received,integer,Oui,0,CHECK >= 0,,Mails reçus (factures),Non,"EM, EB (service commun COM-014)"
+public,calendar_feeds,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EM
+public,calendar_feeds,Nouvelle,user_id,uuid,Oui,,FK ; un seul lien actif (UNIQUE where revoked_at is null),public.users.id,Membre,Non,EM
+public,calendar_feeds,Nouvelle,token_hash,text,Oui,,UNIQUE,,"Jeton du lien, haché",Non,EM
+public,calendar_feeds,Nouvelle,include_sessions,boolean,Oui,true,,,Séances,Non,EM
+public,calendar_feeds,Nouvelle,include_events,boolean,Oui,true,,,Événements,Non,EM
+public,calendar_feeds,Nouvelle,include_commission,boolean,Oui,true,,,Commission,Non,EM
+public,calendar_feeds,Nouvelle,include_taskforce,boolean,Oui,true,,,Taskforce,Non,EM
+public,calendar_feeds,Nouvelle,revoked_at,timestamptz,Non,,,,Lien régénéré : l'ancien ne marche plus,Non,EM
+public,calendar_feeds,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EM
+public,projects,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,projects,Nouvelle,name,text,Oui,,,,Nom,Non,EB
+public,projects,Nouvelle,description,text,Non,,,,Description,Non,EB
+public,projects,Nouvelle,status,text,Oui,'proposed',"CHECK IN ('proposed','approved','preparing','in_progress','paused','closed','archived')",,Cycle complet du projet (EB-103),Non,EB
+public,projects,Nouvelle,lead_user_id,uuid,Non,,FK,public.users.id,Chef de projet,Non,EB
+public,projects,Nouvelle,commission_id,uuid,Non,,FK,public.commissions.id,Commission porteuse,Non,EB
+public,projects,Nouvelle,drive_url,text,Non,,,,Dossier Drive (documentation et passation),Non,EB
+public,projects,Nouvelle,closing_report,text,Non,,Obligatoire pour passer en closed,,Bilan,Non,EB
+public,projects,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+public,projects,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+public,projects,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
+public,project_milestones,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,project_milestones,Nouvelle,project_id,uuid,Oui,,"FK, ON DELETE CASCADE",public.projects.id,Projet,Non,EB
+public,project_milestones,Nouvelle,title,text,Oui,,,,Jalon,Non,EB
+public,project_milestones,Nouvelle,due_on,date,Oui,,,,Date prévue,Non,EB
+public,project_milestones,Nouvelle,done_at,timestamptz,Non,,,,Atteint le,Non,EB
+public,project_milestones,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+public,project_milestones,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+public,taskforces,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,"EB (création), EM (vie de la taskforce)"
+public,taskforces,Nouvelle,project_id,uuid,Oui,,FK,public.projects.id,Projet,Non,"EB (création), EM (vie de la taskforce)"
+public,taskforces,Nouvelle,name,text,Oui,,,,Nom,Non,"EB (création), EM (vie de la taskforce)"
+public,taskforces,Nouvelle,description,text,Non,,,,Description,Non,"EB (création), EM (vie de la taskforce)"
+public,taskforces,Nouvelle,status,text,Oui,'recruiting',"CHECK IN ('recruiting','active','closed')",,"En recrutement, active, terminée",Non,"EB (création), EM (vie de la taskforce)"
+public,taskforces,Nouvelle,lead_user_id,uuid,Non,,FK,public.users.id,Responsable de la taskforce,Non,"EB (création), EM (vie de la taskforce)"
+public,taskforces,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,"EB (création), EM (vie de la taskforce)"
+public,taskforces,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,"EB (création), EM (vie de la taskforce)"
+public,taskforces,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,"EB (création), EM (vie de la taskforce)"
+public,taskforce_members,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EM
+public,taskforce_members,Nouvelle,taskforce_id,uuid,Oui,,"FK ; UNIQUE (taskforce_id, user_id) where left_at is null",public.taskforces.id,Taskforce,Non,EM
+public,taskforce_members,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Membre,Non,EM
+public,taskforce_members,Nouvelle,joined_at,timestamptz,Oui,now(),,,Arrivée,Non,EM
+public,taskforce_members,Nouvelle,left_at,timestamptz,Non,,,,Départ,Non,EM
+public,taskforce_tasks,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EM
+public,taskforce_tasks,Nouvelle,taskforce_id,uuid,Oui,,FK,public.taskforces.id,Taskforce,Non,EM
+public,taskforce_tasks,Nouvelle,title,text,Oui,,,,Titre,Non,EM
+public,taskforce_tasks,Nouvelle,description,text,Non,,,,Description,Non,EM
+public,taskforce_tasks,Nouvelle,owner_id,uuid,Non,,FK,public.users.id,Responsable : valide la tâche,Non,EM
+public,taskforce_tasks,Nouvelle,assignee_ids,uuid[],Oui,'{}',,,Personnes assignées,Non,EM
+public,taskforce_tasks,Nouvelle,priority,text,Oui,'normal',"CHECK IN ('low','normal','high')",,Priorité,Non,EM
+public,taskforce_tasks,Nouvelle,postponed_count,integer,Oui,0,CHECK >= 0,,Nombre de reports de l'échéance,Non,EM
+public,taskforce_tasks,Nouvelle,status,text,Oui,'todo',"CHECK IN ('todo','in_progress','in_validation','done')",,Statut (tableau en colonnes),Non,EM
+public,taskforce_tasks,Nouvelle,starts_on,date,Non,,,,Début (Gantt),Non,EM
+public,taskforce_tasks,Nouvelle,due_on,date,Non,,CHECK due_on >= starts_on,,"Échéance (Gantt, relances)",Non,EM
+public,taskforce_tasks,Nouvelle,estimate_hours,"numeric(6,1)",Non,,CHECK >= 0,,Charge estimée (vue de charge),Non,EM
+public,taskforce_tasks,Nouvelle,validated_by,uuid,Non,,FK,public.users.id,Qui a validé,Non,EM
+public,taskforce_tasks,Nouvelle,validated_at,timestamptz,Non,,,,Validation,Non,EM
+public,taskforce_tasks,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EM
+public,taskforce_tasks,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EM
+public,taskforce_tasks,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EM
+public,governance_documents,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+public,governance_documents,Nouvelle,title,text,Oui,,,,Titre,Non,EB
+public,governance_documents,Nouvelle,doc_type,text,Oui,,"CHECK IN ('bureau_minutes','ag_minutes')",,CR de Bureau ou PV d'AG,Non,EB
+public,governance_documents,Nouvelle,doc_date,date,Oui,,,,Date de la réunion,Non,EB
+public,governance_documents,Nouvelle,drive_url,text,Oui,,,,Lien Drive,Non,EB
+public,governance_documents,Nouvelle,published_by,uuid,Oui,,FK,public.users.id,Qui l'a publié,Non,EB
+public,governance_documents,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,google_accounts,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,google_accounts,Nouvelle,user_id,uuid,Oui,,FK ; UNIQUE,public.users.id,Fiche membre,Non,EB
+bureau,google_accounts,Nouvelle,workspace_email,text,Oui,,UNIQUE ; CHECK fin en @manssuetude.com,,Compte Google,Oui,EB
+bureau,google_accounts,Nouvelle,google_sub,text,Non,,UNIQUE,,Identifiant Google stable,Non,EB
+bureau,google_accounts,Nouvelle,is_admin,boolean,Oui,false,,,Admin : voit et modifie tout,Non,EB
+bureau,google_accounts,Nouvelle,is_active,boolean,Oui,true,,,Accès ouvert,Non,EB
+bureau,google_accounts,Nouvelle,last_login_at,timestamptz,Non,,,,Dernière connexion,Non,EB
+bureau,google_accounts,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,google_accounts,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+bureau,google_accounts,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
+bureau,roles,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,roles,Nouvelle,name,text,Oui,,UNIQUE,,Nom (ex. Trésorier),Non,EB
+bureau,roles,Nouvelle,description,text,Non,,,,Description,Non,EB
+bureau,roles,Nouvelle,public_title,text,Non,,,,Fonction affichée sur la page Bureau de l'EM,Non,EB
+bureau,roles,Nouvelle,google_group_email,text,Non,,,,Groupe Google suivi par le rôle (ex. tresorerie@),Non,EB
+bureau,roles,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,roles,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+bureau,roles,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
+bureau,role_rights,Nouvelle,role_id,uuid,Oui,,"PK (role_id, module, part), FK, ON DELETE CASCADE",bureau.roles.id,Rôle,Non,EB
+bureau,role_rights,Nouvelle,module,text,Oui,,"PK ; CHECK IN ('socle','seances','integration','secretariat','annonces','pilotage','tresorerie','engagement','projets')",,Module,Non,EB
+bureau,role_rights,Nouvelle,part,text,Oui,,PK,,Partie du module (ex. depenses),Non,EB
+bureau,role_rights,Nouvelle,level,text,Oui,'none',"CHECK IN ('none','read','write')",,"Aucun, lecture, modification",Non,EB
+bureau,role_assignments,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,role_assignments,Nouvelle,role_id,uuid,Oui,,FK,bureau.roles.id,Rôle,Non,EB
+bureau,role_assignments,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Personne,Non,EB
+bureau,role_assignments,Nouvelle,starts_on,date,Oui,current_date,,,Début,Non,EB
+bureau,role_assignments,Nouvelle,ends_on,date,Non,,,,Fin (vide = en cours),Non,EB
+bureau,role_assignments,Nouvelle,assigned_by,uuid,Oui,,FK,public.users.id,Qui l'a attribué,Non,EB
+bureau,role_assignments,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,one_off_rights,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,one_off_rights,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Personne,Non,EB
+bureau,one_off_rights,Nouvelle,module,text,Oui,,Mêmes valeurs que role_rights.module,,Module,Non,EB
+bureau,one_off_rights,Nouvelle,part,text,Oui,,,,Partie,Non,EB
+bureau,one_off_rights,Nouvelle,level,text,Oui,,"CHECK IN ('read','write')",,Niveau,Non,EB
+bureau,one_off_rights,Nouvelle,reason,text,Oui,,,,Motif,Non,EB
+bureau,one_off_rights,Nouvelle,granted_by,uuid,Oui,,FK,public.users.id,Qui l'a donné,Non,EB
+bureau,one_off_rights,Nouvelle,starts_at,timestamptz,Oui,now(),,,Début,Non,EB
+bureau,one_off_rights,Nouvelle,expires_at,timestamptz,Oui,,CHECK expires_at > starts_at,,Expire tout seul,Non,EB
+bureau,audit_log,Nouvelle,id,bigint,Oui,identity,PK,,Identifiant,Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,at,timestamptz,Oui,now(),,,Horodatage,Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,actor_user_id,uuid,Non,,,public.users.id,Auteur (vide = système),Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,app,text,Non,,"CHECK IN ('em','eb','system')",,App d'origine,Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,action,text,Oui,,"CHECK IN ('insert','update','delete')",,Action,Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,schema_name,text,Oui,,,,Schéma,Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,table_name,text,Oui,,,,Table,Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,row_id,text,Non,,,,Ligne touchée,Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,target_user_id,uuid,Non,,,public.users.id,Membre concerné,Non,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,before,jsonb,Non,,,,Avant,Oui,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,after,jsonb,Non,,,,Après,Oui,Trigger en base (les deux apps)
+bureau,audit_log,Nouvelle,reason,text,Non,,Obligatoire sur les tables financières et les changements de statut,,Motif,Non,Trigger en base (les deux apps)
+bureau,settings,Nouvelle,module,text,Oui,,"PK (module, key)",,Module,Non,EB
+bureau,settings,Nouvelle,key,text,Oui,,PK,,Clé,Non,EB
+bureau,settings,Nouvelle,value,jsonb,Oui,,,,Valeur,Non,EB
+bureau,settings,Nouvelle,updated_by,uuid,Non,,FK,public.users.id,Dernier auteur,Non,EB
+bureau,settings,Nouvelle,updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,google_sync_log,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,google_sync_log,Nouvelle,kind,text,Oui,,"CHECK IN ('group','calendar','drive','docs')",,Service,Non,EB
+bureau,google_sync_log,Nouvelle,target,text,Oui,,,,"Groupe, agenda ou dossier",Non,EB
+bureau,google_sync_log,Nouvelle,operation,text,Oui,,,,"Ex. add_member, remove_member, create_event",Non,EB
+bureau,google_sync_log,Nouvelle,subject_user_id,uuid,Non,,,public.users.id,Personne concernée,Non,EB
+bureau,google_sync_log,Nouvelle,status,text,Oui,,"CHECK IN ('ok','error','retry')",,Résultat,Non,EB
+bureau,google_sync_log,Nouvelle,error,text,Non,,,,Erreur,Non,EB
+bureau,google_sync_log,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,engagement_alerts,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB (tâche quotidienne)
+bureau,engagement_alerts,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Membre,Non,EB (tâche quotidienne)
+bureau,engagement_alerts,Nouvelle,alert_type,text,Oui,,Ex. three_absences,,Type d'alerte,Non,EB (tâche quotidienne)
+bureau,engagement_alerts,Nouvelle,details,jsonb,Non,,,,Détail (séances manquées),Non,EB (tâche quotidienne)
+bureau,engagement_alerts,Nouvelle,status,text,Oui,'open',"CHECK IN ('open','followed_up','closed')",,État,Non,EB (tâche quotidienne)
+bureau,engagement_alerts,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB (tâche quotidienne)
+bureau,engagement_alerts,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB (tâche quotidienne)
+bureau,engagement_followups,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,engagement_followups,Nouvelle,alert_id,uuid,Oui,,FK,bureau.engagement_alerts.id,Alerte,Non,EB
+bureau,engagement_followups,Nouvelle,author_id,uuid,Oui,,FK,public.users.id,Qui a relancé,Non,EB
+bureau,engagement_followups,Nouvelle,action,text,Oui,,"CHECK IN ('call','message','meeting','other')",,Action,Non,EB
+bureau,engagement_followups,Nouvelle,note,text,Non,,,,Note,Oui,EB
+bureau,engagement_followups,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,member_assessments,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,member_assessments,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Membre,Non,EB
+bureau,member_assessments,Nouvelle,axis,text,Oui,,"CHECK IN ('presence','dues','commissions','community')",,Axe,Non,EB
+bureau,member_assessments,Nouvelle,level,text,Oui,,"CHECK IN ('low','medium','high')",,Appréciation,Non,EB
+bureau,member_assessments,Nouvelle,comment,text,Non,,,,Commentaire,Oui,EB
+bureau,member_assessments,Nouvelle,author_id,uuid,Oui,,FK,public.users.id,Auteur,Non,EB
+bureau,member_assessments,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,tasks,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,tasks,Nouvelle,commission_id,uuid,Non,,FK,public.commissions.id,Commission concernée,Non,EB
+bureau,tasks,Nouvelle,title,text,Oui,,,,Titre,Non,EB
+bureau,tasks,Nouvelle,description,text,Non,,,,Description,Non,EB
+bureau,tasks,Nouvelle,owner_id,uuid,Non,,FK,public.users.id,Responsable : valide la tâche,Non,EB
+bureau,tasks,Nouvelle,assignee_ids,uuid[],Oui,'{}',,,Personnes assignées,Non,EB
+bureau,tasks,Nouvelle,priority,text,Oui,'normal',"CHECK IN ('low','normal','high')",,Priorité,Non,EB
+bureau,tasks,Nouvelle,postponed_count,integer,Oui,0,CHECK >= 0,,Nombre de reports de l'échéance,Non,EB
+bureau,tasks,Nouvelle,status,text,Oui,'todo',"CHECK IN ('todo','in_progress','in_validation','done')",,Statut (tableau en colonnes),Non,EB
+bureau,tasks,Nouvelle,starts_on,date,Non,,,,Début (Gantt),Non,EB
+bureau,tasks,Nouvelle,due_on,date,Non,,CHECK due_on >= starts_on,,"Échéance (Gantt, relances)",Non,EB
+bureau,tasks,Nouvelle,estimate_hours,"numeric(6,1)",Non,,CHECK >= 0,,Charge estimée (vue de charge),Non,EB
+bureau,tasks,Nouvelle,validated_by,uuid,Non,,FK,public.users.id,Qui a validé,Non,EB
+bureau,tasks,Nouvelle,validated_at,timestamptz,Non,,,,Validation,Non,EB
+bureau,tasks,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,tasks,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+bureau,tasks,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
+bureau,commission_objectives,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,commission_objectives,Nouvelle,commission_id,uuid,Oui,,FK,public.commissions.id,Commission,Non,EB
+bureau,commission_objectives,Nouvelle,year,integer,Oui,,,,Année,Non,EB
+bureau,commission_objectives,Nouvelle,title,text,Oui,,,,Objectif,Non,EB
+bureau,commission_objectives,Nouvelle,status,text,Oui,'open',"CHECK IN ('open','reached','missed','dropped')",,État,Non,EB
+bureau,commission_objectives,Nouvelle,review,text,Non,,,,Bilan,Non,EB
+bureau,commission_objectives,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,commission_objectives,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+bureau,commission_objectives,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
+tresorerie,exercice,Nouvelle (modèle du dépôt EB),annee,integer,Oui,,PK ; CHECK annee BETWEEN 2026 AND 2100,,Année civile de l'exercice,Non,EB
+tresorerie,exercice,Nouvelle (modèle du dépôt EB),solde_ouverture,"numeric(12,2)",Oui,0,,,"Solde de caisse au 1er janvier, repris de la clôture précédente",Non,EB
+tresorerie,exercice,Nouvelle (modèle du dépôt EB),est_cloture,boolean,Oui,false,,,Exercice verrouillé : plus aucune écriture possible,Non,EB
+tresorerie,exercice,Nouvelle (modèle du dépôt EB),cloture_le,timestamptz,Non,,,,Date de clôture,Non,EB
+tresorerie,exercice,Nouvelle (modèle du dépôt EB),cloture_par,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a clôturé,Non,EB
+tresorerie,exercice,Nouvelle (modèle du dépôt EB),commentaire,text,Non,,,,Remarques sur l'exercice,Non,EB
+tresorerie,exercice,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,exercice,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),statut_cotisant,statut_cotisant_t,Oui,,EXCLUDE : pas de chevauchement de périodes pour un même statut,,Statut auquel s'applique le prix,Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),montant_brut,"numeric(12,2)",Oui,,CHECK > 0,,"Prix mensuel payé par le membre, frais Stripe compris",Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),valable_du,date,Oui,,CHECK 1er du mois,,Premier mois d'application,Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),valable_au,date,Non,,CHECK >= valable_du,,Dernier jour d'application ; vide = tarif en vigueur,Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),libelle,text,Non,,,,Nom affiché,Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,grille_tarifaire,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),user_id,uuid,Oui,,"FK, ON DELETE RESTRICT ; EXCLUDE : pas de chevauchement de périodes pour un même membre",public.users.id,Membre concerné,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),statut,statut_cotisant_t,Oui,,,,Statut cotisant sur la période,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),du,date,Oui,,CHECK 1er du mois,,Premier mois de la période,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),au,date,Non,,CHECK >= du,,Dernier jour de la période ; vide = en cours,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),motif_fin,motif_fin_statut_t,Non,,Obligatoire si au est rempli,,Raison de la fin de période,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),cloture_auto,boolean,Oui,false,,,Vrai si la période a été fermée automatiquement suite à une suspension dans l'Espace Membre,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,statut_cotisant,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),"PK ; UNIQUE (user_id, mois)",,Identifiant,Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),user_id,uuid,Oui,,"FK, ON DELETE RESTRICT",public.users.id,Membre qui doit la somme,Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),exercice,integer,Oui,,FK,exercice.annee,Exercice du mois,Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),mois,date,Oui,,CHECK 1er du mois,,Mois dû,Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),statut_cotisant,statut_cotisant_t,Oui,,,,"Statut du membre ce mois-là, figé à la création",Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),tarif_id,uuid,Oui,,FK,grille_tarifaire.id,Tarif appliqué,Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),montant_du,"numeric(12,2)",Oui,,CHECK >= 0,,"Montant dû, figé à la création (ne change pas si le tarif change)",Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),est_annulee,boolean,Oui,false,,,"Échéance annulée (exonération, erreur)",Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),motif_annulation,text,Non,,Obligatoire si est_annulee,,"Motif de l'annulation de la dette (obligatoire, 17/12)",Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),annulee_par,uuid,Non,,FK,public.users.id,Qui a annulé la dette,Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,echeance,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),type_recette,type_recette_t,Oui,,,,"Nature de la recette, lue dans l'étiquette du lien Stripe",Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),source,source_paiement_t,Oui,,,,Moyen de paiement,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),statut,statut_paiement_t,Oui,'en_attente',"CHECK : si statut = 'rattache' et type_recette = 'cotisation', user_id obligatoire",,État du rattachement,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),methode_rattachement,methode_rattachement_t,Non,,,,Comment le payeur a été reconnu (RG-07),Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),compte_id,uuid,Oui,,FK,compte_tresorerie.id,Porte-monnaie où l'argent arrive (Stripe pour un paiement en ligne),Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),user_id,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,"Membre payeur (cotisation, billet acheté par un membre)",Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),tiers_id,uuid,Non,,FK,tiers.id,"Payeur extérieur (donateur, participant non membre, financeur)",Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),event_id,uuid,Non,,FK,public.events.id,Événement concerné (table partagée),Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),financement_id,uuid,Non,,FK,financement.id,Subvention ou partenariat dont ce paiement est un versement,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),ref_externe,text,Non,,UNIQUE,,Identifiant Stripe de la transaction ; garantit qu'un paiement n'est jamais importé deux fois,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),stripe_payment_link,text,Non,,,,Identifiant du lien de paiement Stripe utilisé,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),date_paiement,timestamptz,Oui,,,,Date réelle d'encaissement ; c'est cette date qui compte en caisse,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),montant_brut,"numeric(12,2)",Oui,,CHECK > 0,,Montant payé par la personne,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),frais,"numeric(12,2)",Oui,0,CHECK >= 0,,"Frais réels prélevés par Stripe, lus dans la transaction",Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),montant_net,"numeric(12,2)",Oui,,GENERATED ALWAYS AS (montant_brut - frais) STORED,,Montant réellement versé sur le compte,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),payeur_nom_saisi,text,Non,,,,"Nom saisi sur Stripe, conservé pour aider au rattachement manuel",Oui,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),payeur_email_saisi,text,Non,,,,E-mail saisi sur Stripe,Oui,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),metadata,jsonb,Non,,,,"Paramètres reçus du lien Stripe commun (client_reference_id, mail prérempli)",Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),rattache_par,uuid,Non,,FK,public.users.id,Personne qui a rattaché à la main un paiement en attente,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),rattache_le,timestamptz,Non,,,,Date du rattachement manuel,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),commentaire,text,Non,,,,Remarque libre,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),abonnement_id,uuid,Non,,FK,tresorerie.abonnement.id,Abonnement Stripe d'origine,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,paiement,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,compte_tresorerie,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,compte_tresorerie,Nouvelle (modèle du dépôt EB),type,type_compte_t,Oui,,,,Nature du porte-monnaie,Non,EB
+tresorerie,compte_tresorerie,Nouvelle (modèle du dépôt EB),libelle,text,Oui,,UNIQUE,,Nom affiché,Non,EB
+tresorerie,compte_tresorerie,Nouvelle (modèle du dépôt EB),detenteur_id,uuid,Non,,FK,public.users.id,Personne qui détient les fonds (compte personnel),Non,EB
+tresorerie,compte_tresorerie,Nouvelle (modèle du dépôt EB),solde_ouverture,"numeric(12,2)",Oui,0,,,Solde au début du premier exercice suivi,Non,EB
+tresorerie,compte_tresorerie,Nouvelle (modèle du dépôt EB),est_actif,boolean,Oui,true,,,Porte-monnaie utilisé ; le compte bancaire reste inactif jusqu'à son ouverture,Non,EB
+tresorerie,compte_tresorerie,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,compte_tresorerie,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),exercice,integer,Oui,,FK ; refus si l'exercice est clôturé,exercice.annee,Exercice de rattachement,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),origine,origine_mouvement_t,Oui,'saisie',,,Comment la ligne a été créée,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),type,type_mouvement_t,Oui,,,,"Recette, dépense ou transfert entre porte-monnaie",Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),statut,statut_mouvement_t,Oui,'payee',,,Prévue (dépense annoncée) ou payée,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),compte_id,uuid,Non,,FK ; obligatoire si statut = payee,compte_tresorerie.id,Porte-monnaie touché,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),transfert_id,uuid,Non,,Commun aux deux lignes d'un même transfert,,Relie la sortie d'un porte-monnaie à l'entrée dans l'autre,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),date_operation,date,Oui,,,,Date à laquelle l'argent est entré ou sorti,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),mois_rattachement,date,Oui,,CHECK 1er du mois,,Mois auquel la dépense se rapporte (ex. loyer de septembre payé en octobre),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),sens,sens_t,Oui,,,,Entrée ou sortie,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),montant,"numeric(12,2)",Oui,,CHECK > 0,,Montant toujours positif ; le sens dit s'il entre ou sort,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),libelle,text,Oui,,,,Description courte,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),nature_id,uuid,Non,,FK ; obligatoire sauf pour un transfert,nature.id,Catégorie (nature),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),commission_id,uuid,Oui,,"FK, ON DELETE RESTRICT ; obligatoire pour une dépense",public.commissions.id,Commission concernée ; Bureau pour ce qui ne relève d'aucune commission (atelier 23/12),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),paiement_id,uuid,Non,,FK,paiement.id,Paiement d'origine (entrée du brut ou sortie des frais Stripe),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),event_id,uuid,Non,,FK,public.events.id,Événement concerné (table partagée),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),tiers_id,uuid,Non,,FK,tiers.id,"Fournisseur, donateur ou financeur concerné",Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),depense_recurrente_id,uuid,Non,,FK,depense_recurrente.id,Engagement récurrent dont la ligne est issue,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),paye_par_user_id,uuid,Non,,FK,public.users.id,Membre qui a avancé la dépense ; crée une avance à rembourser (RG-10),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),stripe_payout_id,text,Non,,UNIQUE,,Versement Stripe à l'origine d'un transfert (RG-09),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),justificatif_path,text,Non,,,,Chemin du justificatif dans le stockage privé Supabase,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),commentaire,text,Non,,,,Remarque libre,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),saisi_par,uuid,Non,,FK,public.users.id,Personne qui a saisi la ligne ; vide si créée automatiquement,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),est_annule,boolean,Oui,false,,,Ligne annulée ; on n'efface jamais un mouvement,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),motif_annulation,text,Non,,Obligatoire si est_annule,,Raison de l'annulation,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),seance_id,uuid,Non,,FK,public.sessions.id,Séance (loyer de salle),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),date_limite,date,Non,,,,Date limite de paiement d'une dépense à régler,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),regle_le,date,Non,,,,Date de règlement,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),preuve_paiement_path,text,Non,,,,Preuve de paiement (Drive),Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),facture_recue_id,uuid,Non,,FK,tresorerie.facture_recue.id,Facture reçue par mail à l'origine de la dépense,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,mouvement,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),parent_id,uuid,Non,,FK,nature.id,Catégorie parente ; vide pour une catégorie principale,Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),code,text,Oui,,UNIQUE,,"Code court stable, utilisé par le code",Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),libelle,text,Oui,,,,Nom affiché,Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),sens,sens_t,Non,,,,Sens attendu ; vide si les deux sont possibles,Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),est_active,boolean,Oui,true,,,"Masquée des listes si fausse, l'historique reste",Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),ordre,integer,Oui,0,,,Ordre d'affichage,Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,nature,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),user_id,uuid,Oui,,"FK, ON DELETE RESTRICT",public.users.id,Membre qui a avancé l'argent,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),mouvement_id,uuid,Oui,,FK ; UNIQUE,mouvement.id,Dépense avancée,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),montant,"numeric(12,2)",Oui,,CHECK > 0,,Montant dû au membre,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),statut,statut_avance_t,Oui,'a_rembourser',,,État,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),rembourse_le,date,Non,,,,Date du remboursement,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),remboursement_mouvement_id,uuid,Non,,FK,mouvement.id,Sortie d'argent correspondant au remboursement,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,avance_membre,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),libelle,text,Oui,,,,Engagement,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),nature_id,uuid,Oui,,FK,nature.id,Catégorie,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),commission_id,uuid,Non,,"FK, ON DELETE SET NULL",public.commissions.id,Commission concernée,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),tiers_id,uuid,Non,,FK,tiers.id,Fournisseur,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),montant,"numeric(12,2)",Oui,,CHECK > 0,,Montant à chaque échéance,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),frequence,frequence_t,Oui,'mensuelle',,,Fréquence,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),jour_echeance,integer,Non,,CHECK 1 à 31,,Jour habituel de prélèvement,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),compte_id,uuid,Non,,FK,compte_tresorerie.id,Porte-monnaie habituel,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),date_debut,date,Oui,,,,Début de l'engagement,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),date_fin,date,Non,,,,Fin ou date de renouvellement ; déclenche une alerte,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),est_actif,boolean,Oui,true,,,Génère encore des lignes prévues,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,depense_recurrente,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),user_id,uuid,Oui,,"FK, ON DELETE RESTRICT",public.users.id,Membre en retard,Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),responsable_id,uuid,Non,,FK,public.users.id,Membre de la Trésorerie chargé du dossier,Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),ouvert_le,date,Oui,,,,Date d'ouverture (le 29 par défaut),Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),montant_ouverture,"numeric(12,2)",Oui,,CHECK > 0,,Solde dû à l'ouverture,Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),statut,statut_dossier_t,Oui,'ouvert',,,État du dossier,Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),ferme_le,date,Non,,,,Date de fermeture,Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),mode_attribution,mode_attribution_t,Oui,,,,Comment le responsable a été choisi,Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,dossier_recouvrement,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,action_recouvrement,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,action_recouvrement,Nouvelle (modèle du dépôt EB),dossier_id,uuid,Oui,,"FK, ON DELETE CASCADE",dossier_recouvrement.id,Dossier,Non,EB
+tresorerie,action_recouvrement,Nouvelle (modèle du dépôt EB),type,type_action_t,Oui,,,,Type d'action,Non,EB
+tresorerie,action_recouvrement,Nouvelle (modèle du dépôt EB),date_action,timestamptz,Oui,now(),,,Moment de l'action,Non,EB
+tresorerie,action_recouvrement,Nouvelle (modèle du dépôt EB),auteur_id,uuid,Oui,,FK,public.users.id,Personne qui a agi,Non,EB
+tresorerie,action_recouvrement,Nouvelle (modèle du dépôt EB),note,text,Non,,,,Compte rendu court,Oui,EB
+tresorerie,action_recouvrement,Nouvelle (modèle du dépôt EB),date_promesse,date,Non,,,,Date de paiement promise,Non,EB
+tresorerie,action_recouvrement,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),user_id,uuid,Oui,,"FK, ON DELETE RESTRICT",public.users.id,Membre relancé,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),dossier_id,uuid,Non,,FK,dossier_recouvrement.id,Dossier de recouvrement lié,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),type,type_relance_t,Oui,,,,Automatique ou manuelle,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),date_envoi,timestamptz,Oui,now(),,,Date d'envoi,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),montant_reclame,"numeric(12,2)",Oui,,CHECK > 0,,Solde dû au moment de la relance,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),mois_de_retard,integer,Oui,,CHECK >= 1,,Ancienneté de la dette en mois,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),envoye_par,uuid,Non,,FK,public.users.id,Auteur d'une relance manuelle ; vide si automatique,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),email_destinataire,text,Oui,,,,Adresse utilisée pour l'envoi,Oui,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),statut_envoi,statut_envoi_t,Oui,'envoye',,,Résultat de l'envoi,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),message_id,text,Non,,,,"Identifiant du mail chez Google, pour le suivi",Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),canal,text,Oui,'mail',"CHECK IN ('mail','whatsapp')",,Canal de la relance,Non,EB
+tresorerie,relance,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),mois,date,Oui,,UNIQUE ; CHECK 1er du mois,,Mois couvert par le rapport,Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),exercice,integer,Oui,,FK,exercice.annee,Exercice,Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),genere_le,timestamptz,Oui,now(),,,Date de génération,Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),envoye_le,timestamptz,Non,,,,Date d'envoi du mail,Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),destinataires,text[],Non,,,,Adresses de la commission Trésorerie au moment de l'envoi,Oui,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),pdf_path,text,Oui,,,,PDF archivé dans le stockage privé,Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),export_path,text,Non,,,,"Export complet de sauvegarde (classeur, PDF, justificatifs) dans le dossier restreint",Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),sauvegarde_ok,boolean,Oui,false,,,Export de sauvegarde réussi,Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),chiffres_cles,jsonb,Oui,,,,"Chiffres figés au moment de l'envoi (solde, entrées, sorties, recouvrement)",Non,EB
+tresorerie,rapport_mensuel,Nouvelle (modèle du dépôt EB),statut_envoi,statut_envoi_t,Oui,'envoye',,,Résultat de l'envoi,Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),type,type_tiers_t,Oui,,,,Catégorie de tiers,Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),nom,text,Oui,,,,Nom de la personne ou de l'organisme,Oui,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),email,text,Non,,,,E-mail de contact,Oui,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),telephone,text,Non,,,,Téléphone de contact,Oui,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),siret,text,Non,,CHECK 14 chiffres,,SIRET pour un organisme ou fournisseur,Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),stripe_customer_id,text,Non,,UNIQUE,,"Client Stripe associé, pour reconnaître un payeur qui revient",Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),notes,text,Non,,,,Remarques,Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),est_actif,boolean,Oui,true,,,Masqué des listes si faux,Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,tiers,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),tiers_id,uuid,Oui,,FK,tiers.id,Financeur ou partenaire,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),type,type_financement_t,Oui,,,,Type de financement,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),objet,text,Oui,,,,Ce que le financement doit payer,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),event_id,uuid,Non,,FK,public.events.id,Événement concerné (table partagée),Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),commission_id,uuid,Non,,"FK, ON DELETE SET NULL",public.commissions.id,Commission bénéficiaire,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),montant_demande,"numeric(12,2)",Non,,CHECK >= 0,,Montant demandé,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),montant_accorde,"numeric(12,2)",Non,,CHECK >= 0,,Montant accordé ; le versé se calcule à partir des paiements liés,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),statut,statut_financement_t,Oui,'demande',,,Avancement,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),date_decision,date,Non,,,,Date de la décision du financeur,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),date_limite_justification,date,Non,,,,Date avant laquelle il faut justifier l'utilisation ; déclenche une alerte,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),document_path,text,Non,,,,Convention ou notification dans le stockage privé,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,financement,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),exercice,integer,Oui,,FK,exercice.annee,Exercice budgété,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),nature_id,uuid,Oui,,FK,nature.id,Nature budgétée,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),commission_id,uuid,Non,,"FK, ON DELETE SET NULL",public.commissions.id,Commission budgétée ; vide = « Général »,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),event_id,uuid,Non,,FK,public.events.id,Événement concerné (table partagée),Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),type,type_budget_t,Oui,,,,Récurrent ou ponctuel,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),libelle,text,Oui,,,,Description,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),mois,date,Non,,CHECK 1er du mois,,Mois concerné ; vide = montant annuel,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),montant,"numeric(12,2)",Oui,,CHECK >= 0,,Montant prévu,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,budget_ligne,Nouvelle (modèle du dépôt EB),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne (vide si créée par le système),Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),exercice,integer,Oui,,FK,exercice.annee,Exercice concerné,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),demandeur_id,uuid,Oui,,FK,public.users.id,Membre qui fait la demande,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),commission_id,uuid,Oui,,FK,public.commissions.id,Commission demandeuse,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),event_id,uuid,Non,,FK,public.events.id,Événement concerné (table partagée),Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),description,text,Oui,,,,Objet de la demande,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),quantite,integer,Oui,1,CHECK > 0,,Quantité,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),montant_unitaire,"numeric(12,2)",Oui,,CHECK >= 0,,Prix unitaire estimé,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),montant_total,"numeric(12,2)",Oui,,GENERATED ALWAYS AS (quantite * montant_unitaire) STORED,,Total demandé,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),statut,statut_demande_t,Oui,'soumise',,,Décision,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),montant_accorde,"numeric(12,2)",Non,,CHECK >= 0,,Montant accordé si différent du demandé,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),decide_par,uuid,Non,,FK,public.users.id,Personne qui a décidé,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),decide_le,timestamptz,Non,,,,Date de décision,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),commentaire_decision,text,Non,,,,Justification de la décision,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,demande_budget,Nouvelle (modèle du dépôt EB),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),user_id,uuid,Oui,,"FK, ON DELETE RESTRICT",public.users.id,Membre,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),stripe_subscription_id,text,Oui,,UNIQUE,,Abonnement Stripe,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),stripe_customer_id,text,Oui,,,,Client Stripe,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),statut,text,Oui,,Copie du statut Stripe,,État,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),debut,date,Oui,,,,Début,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),fin,date,Non,,,,Fin,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,abonnement,Nouvelle (atelier 23/12),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),compte_id,uuid,Oui,,FK,tresorerie.compte_tresorerie.id,Compte,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),exercice,integer,Oui,,FK,tresorerie.exercice.annee,Exercice,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),date_operation,date,Oui,,,,Date,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),mois_rattachement,date,Oui,,CHECK 1er du mois,,Mois,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),montant,"numeric(12,2)",Oui,,CHECK > 0,,Montant,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),libelle,text,Oui,,,,Libellé (ex. frais de tenue de compte),Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),est_annule,boolean,Oui,false,,,Annulé,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),motif_annulation,text,Non,,Obligatoire si est_annule,,Motif,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+tresorerie,frais_bancaire,Nouvelle (atelier 23/12),created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),resend_message_id,text,Oui,,UNIQUE,,Identifiant du mail reçu,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),recu_le,timestamptz,Oui,,,,Réception,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),expediteur,text,Oui,,,,Adresse de l'expéditeur,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),objet,text,Non,,,,Objet du mail,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),corps_texte,text,Non,,,,Corps du mail (la facture y est souvent),Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),pieces_jointes,jsonb,Non,,,,Pièces jointes rangées dans le Drive,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),montant_detecte,"numeric(12,2)",Non,,,,"Montant lu dans le mail, à vérifier",Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),statut,text,Oui,'a_traiter',"CHECK IN ('a_traiter','rattachee','ignoree')",,Traitement,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),traitee_par,uuid,Non,,FK,public.users.id,Qui l'a traitée,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+tresorerie,facture_recue,Nouvelle (atelier 23/12),updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
