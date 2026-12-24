@@ -98,7 +98,7 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 
 ## Environment Variables
 
-**Never read, display, copy, source or use the `.env.prod` files** (`manssu_backend-main/.env.prod`, `manssu_frontend-main/.env.prod`, `database/.env.prod`). They are local, gitignored backups of the production variables, kept with `chmod 600`. No tool or code of the repo loads them (only `.env` is read) and none must start to: no `env_file` pattern, Vite mode or script that would pick them up. A developer's `.env` always points to dev, never to production.
+**Never read, display, copy, source or use any `.env.prod` file** (today `manssu_backend-main/.env.prod`). They are local, gitignored backups of the production variables, kept with `chmod 600`. No tool or code of the repo loads them (only `.env` is read) and none must start to: no `env_file` pattern, Vite mode or script that would pick them up. A developer's `.env` always points to dev, never to production.
 
 ### Backend (`.env`)
 - `ENVIRONMENT` — `development` (DB locale) ou `production` (Supabase).
