@@ -169,3 +169,5 @@ Modèle de branches : `main` (protégée, production) / `front` (travail fronten
 | [docs/WORKFLOWS.md](docs/WORKFLOWS.md)                                             | Branches, commits, PR, CI, hooks Husky     |
 | [manssu_backend-main/docs/](manssu_backend-main/docs/)                             | Guides API détaillés par domaine (auth, sessions, thèmes, ressources, sondages, questionnaires, commissions, bibliothèque, locations, invitations, templates d'activité, restrictions invités) |
 | [manssu_frontend-main/PROJECT_OVERVIEW.md](manssu_frontend-main/PROJECT_OVERVIEW.md) | Vue d'ensemble frontend                    |
+
+Environnement de dev : https://dev.membre.manssuetude.com
