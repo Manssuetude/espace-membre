@@ -1,6 +1,6 @@
 # Workflows Git — Espace Membre Manssuétude
 
-> Conventions de branches, pull requests et commits pour le mono-repo `manssu_backend-main/` + `manssu_frontend-main/`.
+> Branches, flux de travail, checks CI, hooks et déploiement du mono-repo `manssu_backend-main/` + `manssu_frontend-main/`. Les conventions (nommage des branches, commits, pull requests, API) sont dans [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 ---
 
@@ -9,52 +9,25 @@
 | Branche | Usage                                                              |
 | ------- | ------------------------------------------------------------------- |
 | `main`  | Version stable, **protégée**, déployée en production (backend + frontend) |
-| `develop` | Branche de travail de la **v2** (Workspace), reliée à l'environnement de dev Vercel (`api-dev.manssuetude.com`) : toutes les PR v2 visent `develop`, livrée en une fois dans `main` après les tests de préprod |
+| `develop` | Branche d'intégration de la **v2** (Workspace), reliée à l'environnement de dev Vercel (`api-dev.manssuetude.com`) : toutes les PR visent `develop`, livrée en une fois dans `main` après les tests de préprod |
 | `front` | Branche de travail pour les changements `manssu_frontend-main/`   |
 | `back`  | Branche de travail pour les changements `manssu_backend-main/`    |
 
-La branche d'intégration de la v2 est `develop`. Pour un chantier v2, ouvrir une branche courte (`feat/…`, `fix/…`, `chore/…`) à partir de `develop` et ouvrir la PR vers `develop`, jamais vers `main`. `front` et `back` restent les branches de travail de la v1 par domaine ; ouvrir une branche courte à partir de l'une d'elles pour un chantier plus large si besoin de l'isoler.
+La branche d'intégration est `develop` : toute pull request la vise, jamais `main`. Nommage des branches (`feature/<ID>-court`, `fix/<ID>-court`), format des commits et contenu des PR : [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 **Flux type :**
 
-1. Travailler sur `front` (changements frontend) ou `back` (changements backend)
-2. Pousser → la CI se déclenche automatiquement sur la branche
-3. Une fois prêt pour la prod, ouvrir une Pull Request vers `main`
-4. La CI doit passer sur les deux jobs (`frontend` et `backend`) avant que la PR soit mergeable
-5. Merge dans `main` → déploiement Vercel (backend + frontend, projets séparés)
-
----
-
-## Pull Requests
-
-**Chaque PR vers `main` doit inclure :**
-
-- Objectif de la PR
-- App(s) concernée(s) : backend, frontend, ou les deux
-- Étapes de validation exécutées (tests manuels, `npm run build`, `alembic upgrade head` si migration, etc.)
-- Captures d'écran pour les changements UI
-- Notes de migration si le schéma DB change (nouvelle révision Alembic)
-
----
-
-## Convention de commits
-
-**Préfixes à utiliser :**
-
-| Préfixe     | Usage                                       |
-| ----------- | -------------------------------------------- |
-| `feat:`     | Nouvelle fonctionnalité                     |
-| `fix:`      | Correction de bug                           |
-| `refactor:` | Refactoring sans changement de comportement |
-| `docs:`     | Documentation uniquement                    |
-| `test:`     | Ajout ou modification de tests              |
-| `chore:`    | Maintenance, configuration, dépendances     |
+1. Créer une branche courte depuis `develop` (`feature/EM-016-annuaire-membres`)
+2. Pousser → la CI se déclenche automatiquement
+3. Ouvrir une pull request vers `develop`, en remplissant le modèle (`.github/pull_request_template.md`)
+4. Tous les jobs de la CI au vert, relecture faite → fusion dans `develop` (déployée en dev)
+5. Le jour de la mise en production, Wilfried fusionne `develop` dans `main` → déploiement Vercel (backend + frontend, projets séparés)
 
 ---
 
 ## Checks requis avant merge sur `main`
 
-La branche `main` est protégée sur GitHub : les deux jobs CI (`frontend`, `backend`) doivent réussir, même si la PR ne touche qu'une seule des deux apps — le mono-repo est petit, ça reste peu coûteux et ça garantit qu'aucune régression croisée ne passe.
+La branche `main` est protégée sur GitHub : les jobs CI (`frontend`, `backend`, `gitleaks`, `commit-messages`) doivent réussir, même si la PR ne touche qu'une seule des deux apps — le mono-repo est petit, ça reste peu coûteux et ça garantit qu'aucune régression croisée ne passe.
 
 **Frontend (`manssu_frontend-main/`) :**
 
@@ -69,6 +42,13 @@ npm run build          # tsc --noEmit + vite build
 ```bash
 python -m compileall -q app   # vérifie la syntaxe/l'import de tout le code
 ```
+
+**Tout le dépôt :**
+
+- `gitleaks` : aucun secret dans l'historique Git (faux positifs acceptés dans `.gitleaksignore`) ;
+- `commit-messages` : aucun commit ajouté par la PR ou le push ne contient `Co-Authored-By` ni signature d'outil d'IA.
+
+Que faire si l'un d'eux échoue : [`CONTRIBUTING.md`](../CONTRIBUTING.md), section 5.
 
 Détail des jobs : [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 

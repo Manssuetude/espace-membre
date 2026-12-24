@@ -95,7 +95,7 @@ Verify the OTP code and receive JWT access token.
 {
   "success": true,
   "data": {
-    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "accessToken": "<JWT>",
     "refreshToken": null,
     "user": {
       "id": "550e8400-e29b-41d4-a716-446655440000",
@@ -912,7 +912,7 @@ curl -X POST http://localhost:8000/api/v1/auth/verify-otp \
 {
   "success": true,
   "data": {
-    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "accessToken": "<JWT>",
     "user": {
       "id": "550e8400-e29b-41d4-a716-446655440000",
       "email": "user@example.com",
@@ -928,7 +928,7 @@ curl -X POST http://localhost:8000/api/v1/auth/verify-otp \
 #### Step 3: Use Token for Authenticated Requests
 ```bash
 curl -X GET http://localhost:8000/api/v1/auth/me \
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  -H "Authorization: Bearer <JWT>"
 ```
 
 ---
