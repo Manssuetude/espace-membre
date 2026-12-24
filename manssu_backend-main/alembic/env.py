@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 # Import app settings
 from app.core.config import settings
+from app.core.migration_guard import check_migration_allowed
 from app.database import Base
 
 # Import all models so Alembic can detect them
@@ -45,6 +46,13 @@ def include_name(name, type_, parent_names):
     if type_ == "schema":
         return name in MANAGED_SCHEMAS
     return True
+
+
+def command_name():
+    """Name of the Alembic command being run (upgrade, check...), or None when Alembic
+    is called from Python rather than from the command line."""
+    cmd = getattr(config.cmd_opts, "cmd", None)
+    return cmd[0].__name__ if cmd else None
 
 
 # other values from the config, defined by the needs of env.py,
@@ -86,6 +94,10 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    # Refuses upgrade/downgrade/stamp on the production database before connecting,
+    # unless ALLOW_PROD_MIGRATION=oui (COM-002, app/core/migration_guard.py).
+    check_migration_allowed(command_name(), settings.DATABASE_URL, os.environ)
+
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

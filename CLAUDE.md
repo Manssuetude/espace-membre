@@ -98,6 +98,8 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 
 ## Environment Variables
 
+**Never read, display, copy, source or use the `.env.prod` files** (`manssu_backend-main/.env.prod`, `manssu_frontend-main/.env.prod`, `database/.env.prod`). They are local, gitignored backups of the production variables, kept with `chmod 600`. No tool or code of the repo loads them (only `.env` is read) and none must start to: no `env_file` pattern, Vite mode or script that would pick them up. A developer's `.env` always points to dev, never to production.
+
 ### Backend (`.env`)
 - `ENVIRONMENT` — `development` (DB locale) ou `production` (Supabase).
 - DB locale : `LOCAL_DB_HOST/USER/PASSWORD/PORT/NAME`. DB prod : `DB_USER`, `DB_PASSWORD`, `SUPABASE_HOST`, `DB_PORT`, `DB_NAME`.
@@ -122,4 +124,6 @@ PostgreSQL. Modèles dans `app/models/`, migrations versionnées dans `alembic/v
 
 ## Git Commits
 
-Never include `Co-Authored-By` or any Claude attribution in commit messages. Commits must only show the human author.
+Never include `Co-Authored-By` or any Claude attribution in commit messages. Commits must only show the human author (the CI `commit-messages` job rejects them).
+
+Conventions in [`CONTRIBUTING.md`](CONTRIBUTING.md): commits `type(ID): message` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`; ID = backlog ID such as `EM-016`), branches `feature/<ID>-court` / `fix/<ID>-court` from `develop`, PRs always to `develop`. Migrations: README, section « Migrations » (never run a write command against production; `alembic/env.py` refuses it without `ALLOW_PROD_MIGRATION=oui`).
