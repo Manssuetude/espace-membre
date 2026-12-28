@@ -1,8 +1,10 @@
 from pydantic_settings import BaseSettings
-from pydantic import field_validator
+from pydantic import Field, field_validator, model_validator
 from typing import List, Union
 from urllib.parse import quote_plus
 import secrets
+
+from app.core.connection_guard import check_database_url
 
 
 class Settings(BaseSettings):
@@ -23,11 +25,23 @@ class Settings(BaseSettings):
     LOCAL_DB_PORT: int = 5432
     LOCAL_DB_NAME: str = "manssu_local"
     
+    # Optional full URL (EM-065, EM-066): when set, it replaces the URL built from the
+    # variables above. New Vercel project: em_api on the transaction pooler (port 6543).
+    # Checked at startup by app/core/connection_guard.py.
+    EXPLICIT_DATABASE_URL: str = Field("", validation_alias="DATABASE_URL")
+
+    @model_validator(mode="after")
+    def refuse_dangerous_database_url(self):
+        check_database_url(self.ENVIRONMENT, self.EXPLICIT_DATABASE_URL)
+        return self
+
     @property
     def DATABASE_URL(self) -> str:
-        """Construct PostgreSQL connection URL from components.
-        Uses local database in development, Supabase in production.
+        """DATABASE_URL when set, otherwise built from components:
+        local database in development, Supabase in production.
         """
+        if self.EXPLICIT_DATABASE_URL:
+            return self.EXPLICIT_DATABASE_URL
         if self.ENVIRONMENT.lower() == "development":
             # Use local database
             user = quote_plus(self.LOCAL_DB_USER)
@@ -101,6 +115,8 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = True
+        # A configuration error never echoes the values (database password, keys).
+        hide_input_in_errors = True
 
 
 # Generate a secret key if not provided

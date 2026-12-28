@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 # Import app settings
 from app.core.config import settings
-from app.core.migration_guard import check_migration_allowed
+from app.core.migration_guard import check_migration_allowed, check_migration_role
 from app.database import Base
 
 # Import all models so Alembic can detect them
@@ -97,6 +97,8 @@ def run_migrations_online() -> None:
     # Refuses upgrade/downgrade/stamp on the production database before connecting,
     # unless ALLOW_PROD_MIGRATION=oui (COM-002, app/core/migration_guard.py).
     check_migration_allowed(command_name(), settings.DATABASE_URL, os.environ)
+    # Migrations run as postgres, never as the API role em_api (EM-065).
+    check_migration_role(command_name(), settings.DATABASE_URL)
 
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),

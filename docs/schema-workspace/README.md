@@ -49,6 +49,12 @@ les valeurs possibles des listes.
   (users, commission_members, session_attendances, guest_decisions).
 - Noms : anglais dans public et bureau ; français dans tresorerie
   (modèle et dictionnaire déjà écrits).
+- Chaque API se connecte avec son propre rôle, jamais avec postgres
+  (réservé aux migrations) : em_api pour l'EM (EM-065, migration Alembic
+  27ec4af28567), eb_api pour l'EB (décision 0012 du dépôt EB). Leurs
+  droits suivent le tableau « qui écrit quoi », table par table. Une
+  migration qui crée une table donne ses droits au rôle de chaque app
+  qui l'utilise.
 
 ## 3. Schéma public (EM, Alembic)
 
@@ -193,7 +199,8 @@ EB. Lue par : EB.
 - **decided_at** : Date
 
 **guest_limit_exceptions** : Levée exceptionnelle de la limite de 3
-invitations. Écrite par : EB. Lue par : EB.
+invitations. Écrite par : EB. Lue par : EB, EM (via la vue
+guest_invitation_counts).
 
 - **guest_user_id** : Invité
 - **extra_invitations** : Invitations en plus
@@ -379,6 +386,9 @@ book_requests, book_loans, book_wishlist_items, book_notifications,
 award_categories, award_nominations, award_candidates, award_votes,
 award_settings, award_winners, user_award_wins, alembic_version,
 sessions.
+
+Depuis le 28/12/2026, activity_templates, session_objectives, work_groups
+et work_group_members sont écrites par l'EM (lues par l'EM et l'EB).
 
 ## 4. Schéma bureau (EB, SQL)
 

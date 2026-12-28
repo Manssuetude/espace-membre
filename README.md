@@ -196,6 +196,8 @@ La base est partagée par deux applications. L'Espace Membre (ce dépôt) gère 
 7. **Évolution qui touche les deux dépôts : EM d'abord, puis EB**, en dev comme en prod (la migration EB a des clés étrangères vers `public`).
 8. **Toute nouvelle table de `public` active la RLS dans sa migration** : `op.execute("ALTER TABLE public.<table> ENABLE ROW LEVEL SECURITY")`, juste après sa création. Sans règle (policy) : l'API se connecte en propriétaire des tables et n'est pas concernée, et l'API PostgREST de Supabase est refusée par défaut. La CI échoue si une table de `public` n'a pas la RLS après `alembic upgrade head` sur une base vide.
 
+9. **Une migration qui crée une table de `public` donne ses droits à `em_api` dans la même migration**, selon [`qui_ecrit_quoi.csv`](docs/schema-workspace/qui_ecrit_quoi.csv) : `SELECT, INSERT, UPDATE` si l'EM l'écrit, `SELECT` s'il la lit seulement, `DELETE` seulement si le code supprime des lignes. Sans ça, l'API ne voit pas la table. [`tests/sql/role_em_api_test.sql`](api/tests/sql/role_em_api_test.sql) échoue en CI si une table de `public` n'a pas au moins `SELECT` pour `em_api`. Si l'EB utilise la table, sa migration donne aussi les droits à `eb_api`.
+
 ### Appliquer en dev
 
 L'auteur applique sa migration sur la base de dev **après la fusion de sa PR dans `develop`**, pas avant (la base de dev reflète `develop`).
@@ -225,6 +227,48 @@ alembic check        # doit afficher « No new upgrade operations detected. »
 - Corriger dans une nouvelle PR (nouvelle migration, ou nettoyage des données par une migration), prévenir Wilfried, puis recommencer.
 - `alembic upgrade` signale plusieurs heads : deux PR ont créé des révisions en parallèle. Créer une révision de fusion (`alembic merge heads -m "merge"`) dans une PR.
 - Pour une évolution sur les deux dépôts, la migration EB n'est appliquée qu'une fois celle de l'EM passée.
+
+### Rôle de connexion de l'API : `em_api` (EM-065)
+
+L'API ne se connecte plus avec `postgres` mais avec **`em_api`**, créé par la migration [`27ec4af28567`](api/alembic/versions/27ec4af28567_role_em_api.py) :
+
+- `login bypassrls`, sans superutilisateur, `createrole` ni `createdb` ; 20 connexions au plus ; `statement_timeout` de 15 s ;
+- droits du tableau [`qui_ecrit_quoi.csv`](docs/schema-workspace/qui_ecrit_quoi.csv), table par table : `SELECT, INSERT, UPDATE` sur ce que l'EM écrit, `SELECT` sur ce qu'il lit seulement ; `DELETE` seulement là où le code supprime des lignes ; ni `TRUNCATE` ni DDL ;
+- **aucun droit sur `bureau` ni `tresorerie`** : les 4 vues que l'EM lit (`v_situation_membre`, `v_mois_dus`, `v_historique_cotisations`, `v_public_bureau`) lui sont ouvertes par une migration de l'EB ;
+- un bloc **transitoire** donne en plus à l'admin v1, encore dans l'EM, l'écriture sur des tables que l'EB écrit en v2. **EM-026 le retire.**
+
+Les **migrations restent lancées avec `postgres`** : `alembic/env.py` refuse `upgrade`, `downgrade` et `stamp` connectés en `em_api`.
+
+L'API refuse de démarrer si `DATABASE_URL` est définie avec `ENVIRONMENT=development` et qu'elle se connecte avec `postgres`, ou qu'elle vise le projet de production. En `production`, `postgres` reste accepté tant que la v1 tourne. La base locale (`LOCAL_DB_*`, sans `DATABASE_URL`) n'est pas concernée. Code : [`app/core/connection_guard.py`](api/app/core/connection_guard.py).
+
+**Mettre en place `em_api` sur la base de dev (une fois, par Wilfried, après la fusion d'EM-065) :**
+
+1. Appliquer la migration comme toute autre (« Appliquer en dev » ci-dessus), **avec `postgres`**. `alembic current` affiche `27ec4af28567 (head)`.
+2. Générer un mot de passe sur votre poste :
+
+   ```bash
+   python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+3. Dans l'éditeur SQL du projet `manssuetude-dev`, dans un nouvel onglet :
+
+   ```sql
+   alter role em_api with password '<mot de passe généré>';
+   ```
+
+   Puis **supprimer cet onglet** : Supabase garde le texte des requêtes.
+
+4. Ranger dans **Bitwarden**, entrée « EM dev · em_api (manssuetude-dev) », le mot de passe et la `DATABASE_URL` complète (Supabase > Connect > **Transaction pooler**) :
+
+   ```
+   postgresql://em_api.jntenxczjjdrvcbwpylh:<mot de passe>@<hôte du transaction pooler>:6543/postgres
+   ```
+
+   Le mot de passe ne contient que des lettres, des chiffres, `-` et `_` : rien à encoder dans l'URL.
+
+5. Facultatif : coller [`api/tests/sql/role_em_api_test.sql`](api/tests/sql/role_em_api_test.sql) dans l'éditeur SQL de la dev. Il ne laisse aucune donnée et chaque contrôle affiche `OK`. Sur la dev, les faux schémas qu'il crée n'en sont pas : `bureau` et `tresorerie` existent déjà, il n'y ajoute qu'une table de test, annulée à la fin.
+
+Cette URL sert au nouveau projet Vercel en Services (EM-066). L'ancien `.env` d'un développeur garde les variables `DB_*` avec `postgres` pour lancer les migrations.
 
 ### Production
 
