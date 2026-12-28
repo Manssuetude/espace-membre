@@ -37,41 +37,26 @@ Send a one-time password (OTP) to a registered user's email address.
 }
 ```
 
-**Success Response** (200):
+**Response** (200), the same for every address (EM-007):
 ```json
 {
   "success": true,
   "data": {
-    "message": "OTP envoyé avec succès",
+    "message": "Si cette adresse est enregistrée, un code vous a été envoyé.",
     "expiresIn": 600
   },
-  "message": "OTP envoyé avec succès"
+  "message": "Si cette adresse est enregistrée, un code vous a été envoyé."
 }
 ```
 
-**Error Responses**:
-
-- **400 Bad Request** - Email not registered:
-```json
-{
-  "success": false,
-  "message": "Email non enregistré. Veuillez contacter un administrateur."
-}
-```
-
-- **400 Bad Request** - Account suspended:
-```json
-{
-  "success": false,
-  "message": "Compte utilisateur suspendu. Veuillez contacter un administrateur."
-}
-```
-
-**Business Logic**:
-- Only registered emails can receive OTP
-- User account must be active (not suspended)
-- Invalidates any existing unused OTPs for the email
-- Sends email via MailerSend
+**Business Logic** (EM-007):
+- Same answer for a known, unknown or suspended address, a guest whose access
+  ended, an address over the hourly limit or a locked one: it reveals nothing.
+- The code is e-mailed (Resend) only to an existing account, in a background task
+  after the response, so the response time does not depend on the address.
+- Only an HMAC-SHA256 of the code is stored (`otps.code_hash`), never the code.
+- At most 5 codes per address and per hour. Earlier unused codes are invalidated.
+- Rows of `otps` older than 24 hours are deleted for the address.
 - OTP expires in 10 minutes (configurable via `OTP_EXPIRY_MINUTES`)
 
 ---
@@ -81,6 +66,12 @@ Send a one-time password (OTP) to a registered user's email address.
 **POST** `/api/v1/auth/verify-otp`
 
 Verify the OTP code and receive JWT access token.
+
+**Limits** (EM-007): 5 wrong codes invalidate the code and lock the address for
+15 minutes (no verification, no new code). Errors: **401** « Code OTP invalide ou
+expiré » for a wrong or expired code or a locked address; **403** with the reason
+(« Votre compte est suspendu. Contactez l'association. » or the guest access ended
+message) for a right code on an account that may not log in, without any token.
 
 **Access**: Public (no authentication required)
 
