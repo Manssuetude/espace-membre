@@ -57,7 +57,7 @@ Vercel. `vercel.json` réécrit toutes les routes vers `/index.html` (SPA). Buil
 
 ## Documentation
 
-`PROJECT_OVERVIEW.md`, `api_docs/`, `README.md`.
+`PROJECT_OVERVIEW.md`, `README.md`. Guides d'API (contrat des endpoints) : [`../manssu_backend-main/docs/`](../manssu_backend-main/docs/).
 
 ## Git Commits
 

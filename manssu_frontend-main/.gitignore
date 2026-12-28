@@ -29,3 +29,6 @@ dist-ssr
 *.sln
 *.sw?
 
+
+# Vercel CLI link (project and team ids), never committed
+.vercel/
