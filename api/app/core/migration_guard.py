@@ -27,8 +27,16 @@ OVERRIDE_VALUE = "oui"
 READ_ONLY_COMMANDS = frozenset({"current", "check", "revision", "history", "heads", "show", "branches"})
 
 
+# Role the API connects with (EM-065). It has no DDL right: migrations run as postgres.
+API_ROLE = "em_api"
+
+
 class ProdMigrationRefused(RuntimeError):
     """Raised when an Alembic write command targets production without the override."""
+
+
+class ApiRoleMigrationRefused(RuntimeError):
+    """Raised when an Alembic write command would run with the API role (em_api)."""
 
 
 def targets_production(database_url: str) -> bool:
@@ -49,3 +57,16 @@ def check_migration_allowed(command: str | None, database_url: str, environ: Map
         "Les migrations de prod sont appliquées par Wilfried le jour de la mise en production, "
         f"avec {OVERRIDE_VARIABLE}={OVERRIDE_VALUE} (README, section « Migrations »)."
     )
+
+
+def check_migration_role(command: str | None, database_url: str) -> None:
+    """Refuse write commands connected as em_api (EM-065): it cannot change the schema,
+    and a migration that half-fails on a missing right is worse than a clear refusal."""
+    if command in READ_ONLY_COMMANDS:
+        return
+    username = (make_url(database_url).username or "").split(".", 1)[0].lower()
+    if username == API_ROLE:
+        raise ApiRoleMigrationRefused(
+            f"Refus : « alembic {command or '(appel Python)'} » est connecté avec {API_ROLE}. "
+            "Les migrations se lancent avec postgres (README, section « Migrations »)."
+        )
