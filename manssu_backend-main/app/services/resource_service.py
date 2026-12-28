@@ -136,6 +136,13 @@ class ResourceService:
         
         return [self._resource_to_dict(r) for r in resources]
     
+    def get_resource_author(self, resource_id: str) -> tuple[bool, Optional[str]]:
+        """(exists, created_by) of a resource, for the owner check (EM-007)."""
+        row = self.db.query(Resource.created_by).filter(Resource.id == resource_id).first()
+        if row is None:
+            return False, None
+        return True, str(row.created_by) if row.created_by else None
+
     def get_resource_by_id(self, resource_id: str, user_id: Optional[str] = None) -> Optional[ResourceResponse]:
         """Get resource by ID"""
         resource = self.db.query(Resource).filter(Resource.id == resource_id).first()
