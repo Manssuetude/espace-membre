@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Espace Membre Manssuétude** est la plateforme des membres et des invités de l'association Manssuétude (association intellectuelle française). En v2, l'administration part dans l'Espace Bureau : voir « Règles v2 » ci-dessous et [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). C'est un mono-repo à deux applications indépendantes :
 
-- **`manssu_backend-main/`** — API REST **FastAPI** (Python), SQLAlchemy + Alembic, PostgreSQL (local en dev, Supabase en prod). Authentification par **OTP e-mail + JWT**. Stockage fichiers sur **Cloudflare R2**. Servie en prod sur `https://apis.manssuetude.com`.
-- **`manssu_frontend-main/`** — SPA **React 18 + TypeScript + Vite**, Tailwind CSS, React Router, TanStack Query, axios. Déployée sur **Vercel** (`https://membres.manssuetude.com`).
+- **`api/`** — API REST **FastAPI** (Python), SQLAlchemy + Alembic, PostgreSQL (local en dev, Supabase en prod). Authentification par **OTP e-mail + JWT**. Stockage fichiers sur **Cloudflare R2**. Servie en prod sur `https://apis.manssuetude.com`.
+- **`web/`** — SPA **React 18 + TypeScript + Vite**, Tailwind CSS, React Router, TanStack Query, axios. Déployée sur **Vercel** (`https://membres.manssuetude.com`).
 
 Le frontend consomme exclusivement l'API backend via axios. Aucune logique métier ni accès DB côté front.
 
@@ -25,7 +25,7 @@ L'architecture v2 est décrite dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.m
 
 ## Commands
 
-### Backend (`manssu_backend-main/`)
+### Backend (`api/`)
 
 ```bash
 source .venv/bin/activate                  # Activer le venv (macOS/Linux)
@@ -38,7 +38,7 @@ pytest                                     # Tests
 
 Docs auto : http://localhost:8000/docs (Swagger) · http://localhost:8000/redoc
 
-### Frontend (`manssu_frontend-main/`)
+### Frontend (`web/`)
 
 ```bash
 npm install          # Installer les dépendances
@@ -110,7 +110,7 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 
 ## Environment Variables
 
-**Never read, display, copy, source or use any `.env.prod` file** (today `manssu_backend-main/.env.prod`). They are local, gitignored backups of the production variables, kept with `chmod 600`. No tool or code of the repo loads them (only `.env` is read) and none must start to: no `env_file` pattern, Vite mode or script that would pick them up. A developer's `.env` always points to dev, never to production.
+**Never read, display, copy, source or use any `.env.prod` file** (today `api/.env.prod`). They are local, gitignored backups of the production variables, kept with `chmod 600`. No tool or code of the repo loads them (only `.env` is read) and none must start to: no `env_file` pattern, Vite mode or script that would pick them up. A developer's `.env` always points to dev, never to production.
 
 ### Backend (`.env`)
 - `ENVIRONMENT` — `development` (DB locale) ou `production` (Supabase).
@@ -131,9 +131,9 @@ PostgreSQL. Modèles dans `app/models/`, migrations versionnées dans `alembic/v
 
 ## Documentation
 
-- **Backend** — guides détaillés par domaine dans `manssu_backend-main/docs/` : `BACKEND_GUIDE.md`, `AUTH_AND_USER_API_GUIDE.md`, `INVITATION_FLOW.md`, `SESSIONS_API_GUIDE.md`, `THEMES_API_GUIDE.md`, `RESOURCES_AND_FEEDBACK_API_GUIDE.md`, `POLLS_API_GUIDE.md`, `QUESTIONNAIRES_API.md`, `COMMISSIONS_API.md`, `LIBRARY_API_GUIDE.md`, `LOCATIONS_API_GUIDE.md`, `ACTIVITY_TEMPLATES_API.md`, `GUEST_USER_RESTRICTIONS.md`, `AWARDS_API_GUIDE.md`.
+- **Backend** — guides détaillés par domaine dans `api/docs/` : `BACKEND_GUIDE.md`, `AUTH_AND_USER_API_GUIDE.md`, `INVITATION_FLOW.md`, `SESSIONS_API_GUIDE.md`, `THEMES_API_GUIDE.md`, `RESOURCES_AND_FEEDBACK_API_GUIDE.md`, `POLLS_API_GUIDE.md`, `QUESTIONNAIRES_API.md`, `COMMISSIONS_API.md`, `LIBRARY_API_GUIDE.md`, `LOCATIONS_API_GUIDE.md`, `ACTIVITY_TEMPLATES_API.md`, `GUEST_USER_RESTRICTIONS.md`, `AWARDS_API_GUIDE.md`.
 - **Architecture v2** — [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ; schéma de données commun EM / EB : [`docs/schema-workspace/`](docs/schema-workspace/README.md).
-- **Frontend** — `manssu_frontend-main/PROJECT_OVERVIEW.md` (v1), `README.md`. Les guides d'API sont ceux du backend (`manssu_backend-main/docs/`).
+- **Frontend** — `web/PROJECT_OVERVIEW.md` (v1), `README.md`. Les guides d'API sont ceux du backend (`api/docs/`).
 
 ## Git Commits
 

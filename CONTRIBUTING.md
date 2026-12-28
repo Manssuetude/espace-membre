@@ -133,11 +133,11 @@ route (app/api/v1/<domaine>.py) → dépendances (droits) → schéma Pydantic �
 
 - **Listes paginées** : paramètres de requête `page` (à partir de 1) et `limit` (1 à 100). `data` contient alors un `PaginatedResponse` : `{ "data": [...], "total": 42, "page": 1, "limit": 10, "totalPages": 5 }`.
 - **Champs JSON en camelCase** (`firstName`, `maxParticipants`). Les schémas Pydantic déclarent l'attribut en camelCase avec un alias snake_case qui lit la colonne SQLAlchemy : `firstName: str = Field(..., alias="first_name")`, et `populate_by_name = True`.
-- Chaque domaine est décrit dans son guide, `manssu_backend-main/docs/<DOMAINE>_API_GUIDE.md`, mis à jour dans la même PR que ses routes.
+- Chaque domaine est décrit dans son guide, `api/docs/<DOMAINE>_API_GUIDE.md`, mis à jour dans la même PR que ses routes.
 
 ### 7.2 Erreurs
 
-Les erreurs sortent au format FastAPI, que le front lit dans `manssu_frontend-main/src/services/api/client.ts` :
+Les erreurs sortent au format FastAPI, que le front lit dans `web/src/services/api/client.ts` :
 
 | Statut | Corps                                                         | Levée par                                   | Affichage côté front                       |
 | ------ | ------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------ |
@@ -169,7 +169,7 @@ Les erreurs sortent au format FastAPI, que le front lit dans `manssu_frontend-ma
 
 Toute nouvelle table a `created_at`, et `updated_at` si ses lignes sont modifiées (trigger `public.set_updated_at()`). La référence des tables et colonnes est [`docs/schema-workspace/`](docs/schema-workspace/README.md).
 
-**Backend (`manssu_backend-main/app/`)**
+**Backend (`api/app/`)**
 
 | Élément  | Convention                                         | Exemple                                  |
 | -------- | -------------------------------------------------- | ---------------------------------------- |
@@ -181,7 +181,7 @@ Toute nouvelle table a `created_at`, et `updated_at` si ses lignes sont modifié
 | Fonctions | `snake_case`, verbe explicite                     | `get_themes`, `create_theme`             |
 | Tests    | `tests/test_<sujet>.py`                            | `tests/test_awards.py`                   |
 
-**Frontend (`manssu_frontend-main/src/`)**
+**Frontend (`web/src/`)**
 
 | Élément        | Convention                                 | Exemple                               |
 | -------------- | ------------------------------------------ | ------------------------------------- |

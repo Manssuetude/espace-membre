@@ -1,6 +1,6 @@
 # CLAUDE.md — Backend
 
-Guidance pour Claude Code dans **`manssu_backend-main/`**. Vue d'ensemble du mono-repo et **règles v2** (aucune route d'admin, qui écrit quoi, migrations, données de test) : `../CLAUDE.md` et `../docs/ARCHITECTURE.md`.
+Guidance pour Claude Code dans **`api/`**. Vue d'ensemble du mono-repo et **règles v2** (aucune route d'admin, qui écrit quoi, migrations, données de test) : `../CLAUDE.md` et `../docs/ARCHITECTURE.md`.
 
 ## Overview
 
