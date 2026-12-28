@@ -181,6 +181,7 @@ La base est partagée par deux applications. L'Espace Membre (ce dépôt) gère 
 5. **Une migration générée se relit** avant d'être commitée (`alembic revision --autogenerate` se trompe sur les renommages, les types et les valeurs par défaut).
 6. **Alembic ignore tous les schémas autres que `public`** (`include_name` dans [`alembic/env.py`](manssu_backend-main/alembic/env.py)) : `bureau`, `tresorerie` et ceux de Supabase (`auth`, `storage`, `extensions`, `realtime`…). Sans ce filtre, un autogenerate proposerait de supprimer leurs tables.
 7. **Évolution qui touche les deux dépôts : EM d'abord, puis EB**, en dev comme en prod (la migration EB a des clés étrangères vers `public`).
+8. **Toute nouvelle table de `public` active la RLS dans sa migration** : `op.execute("ALTER TABLE public.<table> ENABLE ROW LEVEL SECURITY")`, juste après sa création. Sans règle (policy) : l'API se connecte en propriétaire des tables et n'est pas concernée, et l'API PostgREST de Supabase est refusée par défaut. La CI échoue si une table de `public` n'a pas la RLS après `alembic upgrade head` sur une base vide.
 
 ### Appliquer en dev
 
