@@ -1,147 +1,99 @@
+import logging
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Optional
+
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
-from typing import Optional
-from datetime import datetime, timedelta
 
 from app.models.user import User
-from app.models.otp import OTP
 from app.models.session_invite import SessionInvite
 from app.models.session import SessionRegistration
 from app.core.config import settings
-from app.core.security import generate_otp, get_otp_expiry, create_access_token
+from app.core.log_privacy import mask_email
+from app.core.security import create_access_token
 from app.schemas.auth import SendOTPResponse, VerifyOTPResponse, UserInfo
 from app.services.email_service import ResendEmailService
 from app.services.invite_service import InviteService
+from app.services.otp_service import OTPService
 from app.services.session_service import SessionService, GUEST_ACCESS_ENDED_MESSAGE
+
+logger = logging.getLogger(__name__)
+
+# Same answer whatever the address: known, unknown, suspended, guest whose access
+# ended, over the hourly limit or locked (EM-007). It reveals nothing.
+GENERIC_OTP_SENT_MESSAGE = "Si cette adresse est enregistrée, un code vous a été envoyé."
+ACCOUNT_SUSPENDED_MESSAGE = "Votre compte est suspendu. Contactez l'association."
+
+
+class AccountUnavailableError(Exception):
+    """A correct code was given, but the account may not log in (suspended, guest
+    access ended). The address is proven, so the precise reason can be shown."""
+
+
+@dataclass
+class OTPDelivery:
+    """A code to e-mail once the response is sent (see send_otp_email_task)."""
+    to_email: str
+    to_name: str
+    code: str
+
+
+def send_otp_email_task(delivery: OTPDelivery) -> None:
+    """Background task: e-mail a login code. Errors are logged, never returned to the
+    caller, who already got the generic answer."""
+    try:
+        if not ResendEmailService().send_otp_email(
+            to_email=delivery.to_email, to_name=delivery.to_name, otp_code=delivery.code
+        ):
+            logger.error("Login code e-mail not sent to %s", mask_email(delivery.to_email))
+    except Exception:
+        logger.exception("Unexpected error sending the login code e-mail to %s", mask_email(delivery.to_email))
 
 
 class AuthService:
     def __init__(self, db: Session):
         self.db = db
-        self.email_service = ResendEmailService()
-    
-    def send_otp(self, email: str) -> SendOTPResponse:
-        """
-        Generate and send OTP to user's email.
-        
-        Args:
-            email: User's email address
-        
-        Returns:
-            SendOTPResponse with message and expiry time
-        
-        Raises:
-            ValueError: If email is not registered
-        """
-        # Check if user exists
+        self.otp_service = OTPService(db)
+
+    def _generic_response(self) -> SendOTPResponse:
+        return SendOTPResponse(message=GENERIC_OTP_SENT_MESSAGE, expiresIn=settings.OTP_EXPIRY_MINUTES * 60)
+
+    def send_otp(self, email: str) -> tuple[SendOTPResponse, Optional[OTPDelivery]]:
+        """Issue a login code. The response is the same for every address; the code is
+        only e-mailed to an existing account (suspended accounts and guests whose access
+        ended included: they learn why after giving the right code)."""
+        code = self.otp_service.issue(email)
         user = self.db.query(User).filter(User.email == email).first()
-        if not user:
-            raise ValueError("Email non enregistré. Veuillez contacter un administrateur.")
-        
-        # Check if user is active
-        if user.status != "active":
-            raise ValueError("Compte utilisateur suspendu. Veuillez contacter un administrateur.")
-        
-        # Guests whose last session is over can only come back through a new invite link
-        if user.role == "guest" and not SessionService(self.db).guest_has_access(str(user.id)):
-            raise ValueError(GUEST_ACCESS_ENDED_MESSAGE)
-        
-        # Generate OTP
-        otp_code = generate_otp()
-        expires_at = get_otp_expiry()
-        
-        # Invalidate any existing unused OTPs for this email
-        self.db.query(OTP).filter(
-            and_(OTP.email == email, OTP.used == False)
-        ).update({"used": True})
-        
-        # Create new OTP record
-        otp = OTP(
-            email=email,
-            code=otp_code,
-            expires_at=expires_at
-        )
-        self.db.add(otp)
-        self.db.commit()
-        
-        # Send email using email service
-        import logging
-        logger = logging.getLogger(__name__)
-        
-        try:
-            user_name = f"{user.first_name} {user.last_name}".strip() or user.email
-            success = self.email_service.send_otp_email(
-                to_email=email,
-                to_name=user_name,
-                otp_code=otp_code
-            )
-            if not success:
-                # Email sending failed - raise error so API returns error response
-                logger.error(f"Failed to send OTP email to {email} - MailerSend returned error")
-                raise ValueError("Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.")
-        except ValueError:
-            # Re-raise ValueError (email sending failure)
-            raise
-        except Exception as e:
-            # Unexpected error - log and raise
-            logger.error(f"Unexpected error sending OTP email to {email}: {e}", exc_info=True)
-            raise ValueError("Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.")
-        
-        expires_in = int((expires_at - datetime.utcnow()).total_seconds())
-        
-        return SendOTPResponse(
-            message="OTP envoyé avec succès",
-            expiresIn=expires_in
-        )
-    
+        delivery = None
+        if code and user:
+            name = f"{user.first_name or ''} {user.last_name or ''}".strip() or user.email
+            delivery = OTPDelivery(to_email=email, to_name=name, code=code)
+        return self._generic_response(), delivery
+
     def verify_otp(self, email: str, otp_code: str) -> Optional[VerifyOTPResponse]:
-        """
-        Verify OTP and create/update user, return JWT token.
-        
-        Args:
-            email: User's email address
-            otp_code: OTP code to verify
-        
-        Returns:
-            VerifyOTPResponse with tokens and user info, or None if invalid
-        """
-        # Find valid OTP
-        otp = self.db.query(OTP).filter(
-            and_(
-                OTP.email == email,
-                OTP.code == otp_code,
-                OTP.used == False,
-                OTP.expires_at > datetime.utcnow()
-            )
-        ).first()
-        
-        if not otp:
+        """Check a login code and return a JWT, or None if the code is wrong, expired
+        or the address locked. Raises AccountUnavailableError for a right code on a
+        suspended account or a guest whose access ended (no token then)."""
+        if not self.otp_service.verify(email, otp_code):
             return None
-        
-        # Mark OTP as used
-        otp.used = True
-        self.db.commit()
-        
-        # Get user (must exist since send_otp checks for it)
+
         user = self.db.query(User).filter(User.email == email).first()
-        
         if not user:
-            # This shouldn't happen if send_otp is called first, but handle it
-            raise ValueError("Email non enregistré")
-        
-        # Update last login
+            return None
+        if user.status != "active":
+            raise AccountUnavailableError(ACCOUNT_SUSPENDED_MESSAGE)
+        if user.role == "guest" and not SessionService(self.db).guest_has_access(str(user.id)):
+            raise AccountUnavailableError(GUEST_ACCESS_ENDED_MESSAGE)
+
         user.last_login = datetime.utcnow()
         self.db.commit()
-        
-        # Generate JWT token
-        token_data = {
+
+        access_token = create_access_token({
             "sub": str(user.id),
             "email": user.email,
             "role": user.role
-        }
-        access_token = create_access_token(token_data)
-        
-        # Create user info
+        })
         user_info = UserInfo(
             id=str(user.id),
             email=user.email,
@@ -150,80 +102,27 @@ class AuthService:
             role=user.role,
             avatar=user.avatar_url
         )
-        
         return VerifyOTPResponse(
             accessToken=access_token,
             refreshToken=None,  # Can implement refresh tokens later
             user=user_info
         )
-    
-    def send_otp_for_invite(self, code: str) -> SendOTPResponse:
-        """
-        Send OTP to email associated with an invite code.
-        Used for guest registration flow.
-        
-        Args:
-            code: Invite code
-            
-        Returns:
-            SendOTPResponse with message and expiry time
-            
+
+    def send_otp_for_invite(self, code: str) -> tuple[SendOTPResponse, Optional[OTPDelivery]]:
+        """Issue a login code for the address of an invite (guest registration).
+
         Raises:
             ValueError: If invite code is invalid or expired
         """
-        # Validate invite code
-        invite_service = InviteService(self.db)
-        validation = invite_service.validate_invite_code(code)
-        
+        validation = InviteService(self.db).validate_invite_code(code)
         if not validation.valid:
             raise ValueError(validation.message or "Code d'invitation invalide")
-        
+
         email = validation.email
-        
-        # Generate OTP
-        otp_code = generate_otp()
-        expires_at = get_otp_expiry()
-        
-        # Invalidate any existing unused OTPs for this email
-        self.db.query(OTP).filter(
-            and_(OTP.email == email, OTP.used == False)
-        ).update({"used": True})
-        
-        # Create new OTP record
-        otp = OTP(
-            email=email,
-            code=otp_code,
-            expires_at=expires_at
-        )
-        self.db.add(otp)
-        self.db.commit()
-        
-        # Send email using email service
-        import logging
-        logger = logging.getLogger(__name__)
-        
-        try:
-            success = self.email_service.send_otp_email(
-                to_email=email,
-                to_name="",
-                otp_code=otp_code
-            )
-            if not success:
-                logger.error(f"Failed to send OTP email to {email} for invite code {code}")
-                raise ValueError("Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.")
-        except ValueError:
-            raise
-        except Exception as e:
-            logger.error(f"Unexpected error sending OTP email to {email}: {e}", exc_info=True)
-            raise ValueError("Erreur lors de l'envoi de l'email. Veuillez réessayer plus tard.")
-        
-        expires_in = int((expires_at - datetime.utcnow()).total_seconds())
-        
-        return SendOTPResponse(
-            message="OTP envoyé avec succès",
-            expiresIn=expires_in
-        )
-    
+        otp_code = self.otp_service.issue(email)
+        delivery = OTPDelivery(to_email=email, to_name="", code=otp_code) if otp_code else None
+        return self._generic_response(), delivery
+
     def register_guest(self, code: str, first_name: str, last_name: str, otp_code: str) -> Optional[VerifyOTPResponse]:
         """
         Register a guest user using invite code and OTP.
@@ -247,23 +146,9 @@ class AuthService:
         email = validation.email
         session_id = validation.sessionId
         
-        # Verify OTP
-        otp = self.db.query(OTP).filter(
-            and_(
-                OTP.email == email,
-                OTP.code == otp_code,
-                OTP.used == False,
-                OTP.expires_at > datetime.utcnow()
-            )
-        ).first()
-        
-        if not otp:
+        if not self.otp_service.verify(email, otp_code):
             return None
-        
-        # Mark OTP as used
-        otp.used = True
-        self.db.commit()
-        
+
         # Check if user already exists (as guest)
         user = self.db.query(User).filter(User.email == email).first()
         

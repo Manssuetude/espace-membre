@@ -1,5 +1,5 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -15,7 +15,8 @@ from app.schemas.auth import (
     GuestRegisterRequest
 )
 from app.schemas.common import APIResponse
-from app.services.auth_service import AuthService
+from app.core.exceptions import ForbiddenException
+from app.services.auth_service import AccountUnavailableError, AuthService, send_otp_email_task
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -24,40 +25,23 @@ router = APIRouter()
 
 @router.post("/send-otp", response_model=APIResponse)
 async def send_otp(
-    request: Request,
     data: SendOTPRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """
-    Send OTP to user's email.
-    Only works for registered users.
+    Send a login code by e-mail.
+    Same answer whatever the address (EM-007); the e-mail goes out after the response,
+    so the response time does not depend on the address either.
     """
-    logger.info(f"Send OTP request for email: {data.email}")
-    logger.info(f"Request headers: {dict(request.headers)}")
-    logger.info(f"Request method: {request.method}")
-    
-    service = AuthService(db)
-    try:
-        result = service.send_otp(data.email)
-        logger.info(f"OTP sent successfully for email: {data.email}")
-        
-        return APIResponse(
-            success=True,
-            data=result.model_dump(),
-            message="OTP envoyé avec succès"
-        )
-    except ValueError as e:
-        logger.warning(f"OTP send failed for {data.email}: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
-    except Exception as e:
-        logger.error(f"Unexpected error sending OTP: {str(e)}", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Erreur lors de l'envoi de l'OTP"
-        )
+    result, delivery = AuthService(db).send_otp(data.email)
+    if delivery:
+        background_tasks.add_task(send_otp_email_task, delivery)
+    return APIResponse(
+        success=True,
+        data=result.model_dump(),
+        message=result.message
+    )
 
 
 @router.post("/verify-otp", response_model=APIResponse)
@@ -66,17 +50,22 @@ async def verify_otp(
     db: Session = Depends(get_db)
 ):
     """
-    Verify OTP and return JWT token.
+    Verify a login code and return a JWT.
+    401 for a wrong or expired code or a locked address; 403 with the reason for a
+    right code on a suspended account or a guest whose access ended (no token).
     """
     service = AuthService(db)
-    result = service.verify_otp(data.email, data.otp)
-    
+    try:
+        result = service.verify_otp(data.email, data.otp)
+    except AccountUnavailableError as e:
+        raise ForbiddenException(str(e))
+
     if not result:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Code OTP invalide ou expiré"
         )
-    
+
     return APIResponse(
         success=True,
         data=result.model_dump(),
@@ -123,25 +112,27 @@ async def get_current_user_info(
 @router.post("/send-otp-invite", response_model=APIResponse)
 async def send_otp_for_invite(
     data: SendOTPForInviteRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """
-    Send OTP to email associated with an invite code.
+    Send a login code to the address of an invite code.
     Used for guest registration flow (Public endpoint).
     """
-    service = AuthService(db)
     try:
-        result = service.send_otp_for_invite(data.code)
-        return APIResponse(
-            success=True,
-            data=result.model_dump(),
-            message="OTP envoyé avec succès"
-        )
+        result, delivery = AuthService(db).send_otp_for_invite(data.code)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
+    if delivery:
+        background_tasks.add_task(send_otp_email_task, delivery)
+    return APIResponse(
+        success=True,
+        data=result.model_dump(),
+        message=result.message
+    )
 
 
 @router.post("/register-guest", response_model=APIResponse)
