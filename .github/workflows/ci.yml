@@ -88,6 +88,19 @@ jobs:
       - name: Migrations on an empty database
         run: alembic upgrade head
 
+      # Every table of public must have Row Level Security after the migrations (EM-007).
+      - name: RLS on every table of public
+        run: |
+          missing=$(PGPASSWORD=postgres psql -h localhost -U postgres -d manssu_local -Atc "
+            SELECT string_agg(c.relname, ', ' ORDER BY c.relname)
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity")
+          if [ -n "$missing" ]; then
+            echo "::error::Tables of public without RLS: $missing (enable it in their migration, README « Migrations »)"
+            exit 1
+          fi
+          echo "RLS enabled on every table of public"
+
       - name: Create the test database
         run: PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE manssu_test"
 
