@@ -1,5 +1,25 @@
 # Historique
 
+## 2026-12-28 · EM-065 · Rôle de connexion em_api
+
+Branche `feature/EM-065-role-em-api`, PR vers `develop`.
+
+- Révision `27ec4af28567` : rôle `em_api` (`login bypassrls`, 20 connexions, `statement_timeout`
+  15 s), sans mot de passe dans le dépôt. Droits de `qui_ecrit_quoi.csv` sur `public` : écriture
+  sur ce que l'EM écrit, lecture sur ce qu'il lit, DELETE là où le code supprime ; ni TRUNCATE ni
+  DDL ; rien sur `bureau` ni `tresorerie`. Bloc transitoire pour l'admin v1, retiré par EM-026.
+- `DATABASE_URL` facultative : l'API refuse de démarrer en `development` si elle utilise
+  `postgres` ou vise la prod (`app/core/connection_guard.py`). Alembic refuse les commandes
+  d'écriture connecté en `em_api`. Erreurs de config sans les valeurs (`hide_input_in_errors`).
+- Tests : `tests/sql/role_em_api_test.sql` (CI, après les migrations), cohérence migration et
+  tableau (`tests/test_role_em_api.py`), et toute la suite pytest relancée connectée en `em_api`.
+- `qui_ecrit_quoi.csv` : `activity_templates`, `session_objectives`, `work_groups`,
+  `work_group_members` écrites par l'EM ; `echeance` et `paiement` lues par l'EM via les vues ;
+  `guest_limit_exceptions` lue par l'EM via `guest_invitation_counts`. La copie de l'EB suit dans
+  la PR de l'EB qui ouvre les 4 vues à `em_api`.
+- README, « Migrations » : règle 9 (droits d'`em_api` dans la migration d'une nouvelle table) et
+  mise en place d'`em_api` sur la dev.
+
 ## 2026-12-28 · EM-066 · Renommage des dossiers : `api/` et `web/`
 
 Branche `feature/EM-066-renommage-dossiers`, PR vers `develop`. Même forme que le dépôt de l'EB.
