@@ -115,6 +115,7 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 ### Backend (`.env`)
 - `ENVIRONMENT` — `development` (DB locale) ou `production` (Supabase).
 - DB locale : `LOCAL_DB_HOST/USER/PASSWORD/PORT/NAME`. DB prod : `DB_USER`, `DB_PASSWORD`, `SUPABASE_HOST`, `DB_PORT`, `DB_NAME`.
+- `DATABASE_URL` (facultative, EM-065) : remplace les deux. L'API se connecte avec le rôle `em_api` (droits de `qui_ecrit_quoi.csv`), jamais avec `postgres` en `development` ; les migrations se lancent avec `postgres`.
 - `SECRET_KEY` (JWT ; auto-généré si absent), `ACCESS_TOKEN_EXPIRE_MINUTES`.
 - E-mail : `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_FROM_NAME`.
 - `CORS_ORIGINS` (CSV), `CORS_ALLOW_LOCAL_NETWORK`.
