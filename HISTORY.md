@@ -1,5 +1,23 @@
 # Historique
 
+## 2026-12-28 · EM-007 · Failles de l'audit : ressources, codes de connexion, journaux
+
+Branche `feature/EM-007-failles-audit`, PR vers `develop`.
+
+- **Ressources** : `PATCH /resources/{id}` réservé à l'auteur ou à un admin v1, 403 sinon.
+  Les autres routes d'écriture des membres vérifiaient déjà le propriétaire.
+- **Codes de connexion** (`app/services/otp_service.py`) : seule une empreinte HMAC-SHA256
+  est stockée ; 5 codes faux bloquent l'adresse 15 min ; 5 codes par adresse et par heure ;
+  même réponse pour toutes les adresses, mail envoyé en tâche de fond ; après un code juste,
+  403 avec le motif (compte suspendu, accès invité terminé) et sans jeton ; lignes de `otps`
+  de plus de 24 h supprimées. Révision `7473bf3a658f` : `otps.code` facultative.
+- **Journaux** : une ligne par requête (identifiant, méthode, route, statut, durée) et en-tête
+  `X-Request-ID` ; plus de corps, d'en-têtes, de paramètres d'URL ni d'IP ; adresses et jetons
+  masqués par tous les handlers (`app/core/log_privacy.py`) ; plus de code ni de nom dans les
+  logs de `email_service.py`.
+- **Front** : texte générique après la demande de code, motif affiché après un code juste
+  refusé (403), bouton « Renvoyer le code » relié à l'API.
+
 ## 2026-12-28 · EM-007 · Migration RLS sur toutes les tables de public
 
 Branche `feature/EM-007-rls-migration`, PR vers `develop`.

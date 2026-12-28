@@ -4,6 +4,7 @@ from typing import Optional
 from datetime import date as date_type
 
 from app.database import get_db
+from app.core.exceptions import ForbiddenException
 from app.dependencies import get_current_user, get_current_admin
 from app.schemas.resource import (
     CreateResourceRequest,
@@ -216,9 +217,19 @@ async def update_resource(
     current_user = Depends(get_current_user)
 ):
     """
-    Update resource.
+    Update resource: its author only, or a v1 admin (EM-007). 403 otherwise.
     """
     service = ResourceService(db)
+    exists, author_id = service.get_resource_author(resource_id)
+    if not exists:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Resource not found"
+        )
+    is_admin = current_user.role in ("admin", "super_admin")
+    if not is_admin and author_id != str(current_user.id):
+        raise ForbiddenException("Seul l'auteur de la ressource peut la modifier")
+
     resource = service.update_resource(resource_id, data)
     
     if not resource:

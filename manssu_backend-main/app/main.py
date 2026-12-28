@@ -1,29 +1,26 @@
 import os
 import logging
 import time
-import json
+import uuid
 from datetime import datetime
 from pathlib import Path
 from fastapi import FastAPI, Request, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.types import Message
-from starlette.responses import StreamingResponse
-import io
 from app.core.config import settings
+from app.core.log_privacy import MaskingFormatter
 from app.dependencies import block_guests
 
-# Configure console logging (captured by Vercel's function logs in production)
+# Every handler masks e-mails and tokens (EM-007, app/core/log_privacy.py).
+# Console logs are captured by Vercel's function logs in production.
 console_handler = logging.StreamHandler()
 console_handler.setLevel(logging.INFO)
-console_formatter = logging.Formatter(
+console_handler.setFormatter(MaskingFormatter(
     '%(asctime)s - %(levelname)s - %(message)s',
     datefmt='%H:%M:%S'
-)
-console_handler.setFormatter(console_formatter)
+))
 
-# Configure root logger
 root_logger = logging.getLogger()
 root_logger.setLevel(logging.INFO)
 root_logger.addHandler(console_handler)
@@ -36,11 +33,10 @@ if not os.environ.get("VERCEL"):
     log_file = log_dir / f"app_{datetime.now().strftime('%Y%m%d')}.log"
     file_handler = logging.FileHandler(log_file, encoding='utf-8')
     file_handler.setLevel(logging.INFO)
-    file_formatter = logging.Formatter(
+    file_handler.setFormatter(MaskingFormatter(
         '%(asctime)s - %(name)s - %(levelname)s - %(message)s',
         datefmt='%Y-%m-%d %H:%M:%S'
-    )
-    file_handler.setFormatter(file_formatter)
+    ))
     root_logger.addHandler(file_handler)
 
 logger = logging.getLogger(__name__)
@@ -55,177 +51,41 @@ app = FastAPI(
 )
 
 
-# Helper function to read request body
-async def read_request_body(request: Request) -> bytes:
-    """Read request body and restore it for the request"""
-    body = await request.body()
-    async def receive() -> Message:
-        return {"type": "http.request", "body": body}
-    request._receive = receive
-    return body
-
-# Helper function to read response body
-async def read_response_body(response) -> bytes:
-    """Read response body"""
-    if hasattr(response, 'body'):
-        return response.body
-    return b""
-
-# Request Logging Middleware
 class LoggingMiddleware(BaseHTTPMiddleware):
+    """One line per request: id, method, route, status and duration (EM-007).
+
+    Never logs bodies, headers (Authorization, Cookie), query strings or the client IP.
+    The route template (/api/v1/invites/validate/{code}) is logged instead of the real
+    path, so ids and invite codes stay out of the logs too.
+    """
+
     async def dispatch(self, request: Request, call_next):
-        start_time = time.time()
-        request_id = f"{int(time.time() * 1000)}"
-        
-        # Handle OPTIONS requests FIRST - before reading body or anything else
-        if request.method == "OPTIONS":
-            logger.info("=" * 80)
-            logger.info(f"OPTIONS REQUEST [{request_id}] {request.url.path}")
-            logger.info(f"Client: {request.client.host}:{request.client.port}" if request.client else "unknown")
-            origin = request.headers.get("origin")
-            logger.info(f"Origin: {origin}")
-            logger.info(f"Allowed origins: {settings.CORS_ORIGINS}")
-            
-            # Check if origin is allowed
-            origin_allowed = False
-            if origin and origin in settings.CORS_ORIGINS:
-                logger.info(f"✓ Origin {origin} is allowed")
-                origin_allowed = True
-            elif "*" in settings.CORS_ORIGINS:
-                logger.info("✓ Wildcard origin allowed")
-                origin_allowed = True
-            else:
-                logger.warning(f"✗ Origin {origin} is NOT in allowed list")
-            
-            # Let CORS middleware handle it, but log what happens
-            try:
-                response = await call_next(request)
-                process_time = time.time() - start_time
-                logger.info(f"OPTIONS RESPONSE [{request_id}] {response.status_code} - {process_time:.3f}s")
-                logger.info(f"Response Headers: {json.dumps(dict(response.headers), indent=2)}")
-                logger.info("=" * 80)
-                return response
-            except Exception as e:
-                logger.error(f"ERROR in OPTIONS handler: {str(e)}", exc_info=True)
-                # Return a proper OPTIONS response even on error
-                return Response(
-                    status_code=200,
-                    headers={
-                        "Access-Control-Allow-Origin": origin if origin_allowed else settings.CORS_ORIGINS[0] if settings.CORS_ORIGINS else "*",
-                        "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-                        "Access-Control-Allow-Headers": "*",
-                        "Access-Control-Allow-Credentials": "true",
-                    }
-                )
-        
-        # For non-OPTIONS requests, read body and log normally
-        request_body = b""
-        try:
-            request_body = await read_request_body(request)
-        except Exception as e:
-            logger.warning(f"Could not read request body: {e}")
-        
-        # Parse request body if JSON
-        request_payload = None
-        if request_body:
-            try:
-                request_payload = json.loads(request_body.decode('utf-8'))
-            except (json.JSONDecodeError, UnicodeDecodeError):
-                request_payload = request_body.decode('utf-8', errors='replace')
-        
-        # Build comprehensive request log
-        request_log = {
-            "request_id": request_id,
-            "method": request.method,
-            "path": str(request.url.path),
-            "query_params": dict(request.query_params),
-            "headers": dict(request.headers),
-            "client": f"{request.client.host}:{request.client.port}" if request.client else "unknown",
-            "body": request_payload if request_payload else None,
-            "body_raw": request_body.decode('utf-8', errors='replace') if request_body else None
-        }
-        
-        logger.info("=" * 80)
-        logger.info(f"REQUEST [{request_id}] {request.method} {request.url.path}")
-        logger.info(f"Client: {request_log['client']}")
-        logger.info(f"Query Params: {json.dumps(request_log['query_params'], indent=2)}")
-        logger.info(f"Headers: {json.dumps({k: v for k, v in request_log['headers'].items() if k.lower() not in ['authorization', 'cookie']}, indent=2)}")
-        if request_payload:
-            logger.info(f"Request Body: {json.dumps(request_payload, indent=2, ensure_ascii=False)}")
-        elif request_body:
-            logger.info(f"Request Body (raw): {request_log['body_raw'][:500]}")  # Limit to 500 chars
-        
+        request_id = uuid.uuid4().hex[:12]
+        start = time.perf_counter()
         try:
             response = await call_next(request)
-            process_time = time.time() - start_time
-            
-            # Capture response body
-            response_body = b""
-            response_payload = None
-            
-            # Try to capture response body
-            if isinstance(response, StreamingResponse):
-                # For streaming responses, capture what we can
-                response_payload = "[Streaming response - body not fully captured]"
-            elif hasattr(response, 'body'):
-                # Direct access to body (JSONResponse, etc.)
-                response_body = response.body
-                try:
-                    response_payload = json.loads(response_body.decode('utf-8'))
-                except (json.JSONDecodeError, UnicodeDecodeError):
-                    response_payload = response_body.decode('utf-8', errors='replace')[:2000]
-            else:
-                # Try to read from body_iterator if available
-                try:
-                    if hasattr(response, 'body_iterator'):
-                        chunks = []
-                        async for chunk in response.body_iterator:
-                            chunks.append(chunk)
-                        response_body = b''.join(chunks)
-                        try:
-                            response_payload = json.loads(response_body.decode('utf-8'))
-                        except (json.JSONDecodeError, UnicodeDecodeError):
-                            response_payload = response_body.decode('utf-8', errors='replace')[:2000]
-                        # Recreate the response with the body we read
-                        response = Response(
-                            content=response_body,
-                            status_code=response.status_code,
-                            headers=dict(response.headers),
-                            media_type=response.media_type if hasattr(response, 'media_type') else None
-                        )
-                except Exception as e:
-                    logger.warning(f"Could not capture response body: {e}")
-            
-            # Build comprehensive response log
-            response_headers = dict(response.headers) if hasattr(response, 'headers') else {}
-            
-            logger.info(f"RESPONSE [{request_id}] {response.status_code} - {process_time:.3f}s")
-            logger.info(f"Response Headers: {json.dumps(response_headers, indent=2)}")
-            if response_payload:
-                if isinstance(response_payload, str) and "not captured" in response_payload:
-                    logger.info(f"Response Body: {response_payload}")
-                else:
-                    logger.info(f"Response Body: {json.dumps(response_payload, indent=2, ensure_ascii=False)}")
-            logger.info("=" * 80)
-            
-            return response
-        except Exception as e:
-            process_time = time.time() - start_time
-            error_log = {
-                "request_id": request_id,
-                "error": str(e),
-                "error_type": type(e).__name__,
-                "process_time": f"{process_time:.3f}s"
-            }
-            logger.error(f"ERROR [{request_id}] {str(e)}")
-            logger.error(f"Error Type: {type(e).__name__}")
-            logger.error(f"Request failed after {process_time:.3f}s")
-            logger.error("=" * 80)
-            logger.exception("Full exception traceback:")
+        except Exception:
+            logger.exception(
+                "[%s] %s %s -> 500 (%.0f ms)",
+                request_id, request.method, _route_of(request), (time.perf_counter() - start) * 1000,
+            )
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                content={"success": False, "message": "Internal server error", "request_id": request_id}
+                content={"success": False, "message": "Internal server error", "request_id": request_id},
+                headers={"X-Request-ID": request_id},
             )
+        response.headers["X-Request-ID"] = request_id
+        logger.info(
+            "[%s] %s %s -> %s (%.0f ms)",
+            request_id, request.method, _route_of(request), response.status_code,
+            (time.perf_counter() - start) * 1000,
+        )
+        return response
+
+
+def _route_of(request: Request) -> str:
+    route = request.scope.get("route")
+    return getattr(route, "path", None) or request.url.path
 
 
 # CORS Configuration - MUST be added FIRST (innermost) to handle OPTIONS before route matching
@@ -328,12 +188,8 @@ else:
         expose_headers=["*"],
     )
 
-# Add logging middleware AFTER CORS (outermost)
-# This way CORS handles OPTIONS first, then logging captures it
+# Logging middleware added last, so it is the outermost one and times every request
 app.add_middleware(LoggingMiddleware)
-
-# Note: OPTIONS requests are now handled directly in LoggingMiddleware
-# This ensures they're processed before any route matching occurs
 
 # Include routers
 # Guests only reach auth, their own profile (/users/me), their invited sessions and invite validation.

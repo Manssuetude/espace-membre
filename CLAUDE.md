@@ -66,7 +66,7 @@ API Route (app/api/v1/)         ← Route Handlers FastAPI, un fichier par domai
 - **`app/models/`** — modèles SQLAlchemy, un fichier par entité.
 - **`app/schemas/`** — schémas Pydantic (validation + sérialisation), un fichier par domaine.
 - **`app/core/`** — `config.py` (settings pydantic), `security.py` (JWT/hash), `cache.py`, `exceptions.py` (exceptions HTTP custom).
-- **`app/main.py`** — app FastAPI, middleware CORS (avec support IP réseau local), middleware de logging verbeux (requêtes/réponses vers `logs/app_YYYYMMDD.log`), montage des routeurs.
+- **`app/main.py`** — app FastAPI, middleware CORS (avec support IP réseau local), middleware de journalisation (une ligne par requête : identifiant, méthode, route, statut, durée ; jamais de corps, d'en-tête ni de donnée personnelle, adresses et jetons masqués par `app/core/log_privacy.py`), montage des routeurs.
 
 ### Frontend — SPA par rôle
 

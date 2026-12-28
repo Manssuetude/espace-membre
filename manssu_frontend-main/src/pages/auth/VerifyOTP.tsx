@@ -1,17 +1,22 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { AxiosError } from "axios";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
+import { getErrorMessage } from "../../utils/errorUtils";
 
 const VerifyOTP = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, isAuthenticated } = useAuth();
+  const { login, sendOTP, isAuthenticated } = useAuth();
   const { email } = location.state || { email: "" };
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [isLoading, setIsLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(60);
   const [canResend, setCanResend] = useState(false);
+  // Right code, but the account may not log in (suspended, guest access ended): the API
+  // answers 403 with the reason, which the global client handler does not show.
+  const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -84,6 +89,7 @@ const VerifyOTP = () => {
     }
 
     setIsLoading(true);
+    setBlockedMessage(null);
 
     try {
       await login(email, otpString);
@@ -97,20 +103,29 @@ const VerifyOTP = () => {
         navigate("/", { replace: true });
       }
     } catch (error) {
-      // Error toast is already shown by API client interceptor
-      // Just handle the error silently here
+      if (error instanceof AxiosError && error.response?.status === 403) {
+        setBlockedMessage(getErrorMessage(error, "Connexion impossible."));
+        return;
+      }
+      // Other errors: the toast is already shown by the API client interceptor
       console.error("Login error:", error);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleResend = () => {
+  const handleResend = async () => {
     if (!canResend) return;
 
     setCanResend(false);
     setResendTimer(60);
-    toast.success("Code de vérification renvoyé à votre adresse email");
+    try {
+      await sendOTP(email);
+      toast.success("Si cette adresse est enregistrée, un nouveau code vous a été envoyé.");
+    } catch (error) {
+      // Error toast is already shown by the API client interceptor
+      console.error("Resend OTP error:", error);
+    }
   };
 
   return (
@@ -130,6 +145,12 @@ const VerifyOTP = () => {
 
         {/* OTP Verification Card */}
         <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-lg border border-gray-200/50 p-6 sm:p-8">
+          {blockedMessage && (
+            <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <i className="fa-solid fa-circle-exclamation mr-2"></i>
+              {blockedMessage}
+            </div>
+          )}
           <form onSubmit={handleVerify} className="space-y-6">
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-4 text-center">Code de vérification</label>
