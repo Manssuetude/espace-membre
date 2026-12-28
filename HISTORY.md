@@ -1,5 +1,26 @@
 # Historique
 
+## 2026-12-28 · EM-066 · Renommage des dossiers : `api/` et `web/`
+
+Branche `feature/EM-066-renommage-dossiers`, PR vers `develop`. Même forme que le dépôt de l'EB.
+
+- `manssu_backend-main/` devient `api/`, `manssu_frontend-main/` devient `web/` (`git mv`,
+  l'historique suit). Aucune modification de code ; les deux `vercel.json` suivent leur dossier.
+- Chemins mis à jour : CI, script `prepare` et hooks Husky, README, CLAUDE.md (×3), CONTRIBUTING,
+  `docs/`. `.gitleaksignore` garde les anciens chemins : ce sont les empreintes de commits passés.
+- **L'ancien projet Vercel de dev ne construit plus `develop`** (son Root Directory
+  `manssu_*-main` n'existe plus). Il est remplacé par le nouveau projet en Services d'EM-066.
+- **Mise en production** : `main` ne change pas maintenant. Quand `develop` sera fusionnée dans
+  `main`, les projets de prod v1 perdront aussi leur Root Directory : soit la prod est déjà sur le
+  projet en Services (EM-066), soit leur Root Directory passe à `api` et `web` le même jour.
+- **Sur un clone existant**, après `git pull`, depuis la racine du dépôt :
+
+  ```bash
+  rm -rf api/.venv && python3.12 -m venv api/.venv
+  api/.venv/bin/pip install -r api/requirements.txt
+  (cd web && npm run prepare)   # core.hooksPath pointe alors vers web/.husky/_
+  ```
+
 ## 2026-12-28 · EM-007 · Failles de l'audit : ressources, codes de connexion, journaux
 
 Branche `feature/EM-007-failles-audit`, PR vers `develop`.

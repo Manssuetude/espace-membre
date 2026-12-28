@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{json,md}\" --ignore-path .gitignore",
-    "prepare": "cd .. && node manssu_frontend-main/node_modules/husky/bin.js manssu_frontend-main/.husky"
+    "prepare": "cd .. && node web/node_modules/husky/bin.js web/.husky"
   },
   "lint-staged": {
     "*.{ts,tsx,json,md,css}": "prettier --write"

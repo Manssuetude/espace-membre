@@ -20,7 +20,7 @@ Architecture de la v2 (rôle de l'EM, environnements, qui écrit quoi) : [`ARCHI
 
 ## Démarrer
 
-### Backend (`manssu_backend-main/`)
+### Backend (`api/`)
 
 ```bash
 cp .env.dev.example .env          # puis remplir les valeurs <...> (transmises à part)
@@ -37,7 +37,7 @@ createdb manssu_test
 pytest
 ```
 
-### Frontend (`manssu_frontend-main/`)
+### Frontend (`web/`)
 
 ```bash
 cp .env.example .env              # VITE_BACKEND_URL=http://127.0.0.1:8000
@@ -57,3 +57,4 @@ Règles, application en dev pas à pas, production et garde-fou : section [« Mi
 3. Répétition de la mise en production (sauvegarde, migrations, reprise des données) sur une copie jetable de la prod.
 4. Recette avec chaque commission.
 5. Le jour de la mise en production, Wilfried fusionne `develop` dans `main` et applique les migrations sur la prod, après sauvegarde → déploiement en production.
+   **Dossiers renommés (EM-066)** : `main` reçoit alors `api/` et `web/` à la place de `manssu_backend-main/` et `manssu_frontend-main/`. Avant la fusion, soit la prod est déjà servie par le projet Vercel en Services (EM-066), soit le Root Directory des deux projets de prod v1 passe à `api` et `web` le même jour, sinon leurs déploiements échouent.
