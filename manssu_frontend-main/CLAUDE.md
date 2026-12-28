@@ -1,10 +1,10 @@
 # CLAUDE.md — Frontend
 
-Guidance pour Claude Code dans **`manssu_frontend-main/`**. Vue d'ensemble du mono-repo : `../CLAUDE.md`.
+Guidance pour Claude Code dans **`manssu_frontend-main/`**. Vue d'ensemble du mono-repo et **règles v2** : `../CLAUDE.md` et `../docs/ARCHITECTURE.md`. En v2, aucun nouvel écran d'administration : `src/pages/admin/` et `AdminLayout` sont la v1, retirés au fil d'EM-026.
 
 ## Overview
 
-SPA **React 18 + TypeScript + Vite** de l'espace membre/admin Manssuétude. Tailwind CSS, React Router 6, TanStack Query 5, axios, sonner. Consomme l'API FastAPI (`../manssu_backend-main/`). Déployée sur **Vercel** (`https://membre.manssuetude.com`).
+SPA **React 18 + TypeScript + Vite** de l'espace membre Manssuétude (et, en v1, de son admin). Tailwind CSS, React Router 6, TanStack Query 5, axios, sonner. Consomme l'API FastAPI (`../manssu_backend-main/`). Déployée sur **Vercel** (`https://membres.manssuetude.com`).
 
 ## Commands
 
@@ -42,7 +42,7 @@ Le routage complet est déclaré dans `src/App.tsx`.
 - **Gestion d'erreur** — déjà centralisée dans `client.ts`. Ne pas dupliquer un toast d'erreur générique ; n'ajouter un toast local que pour un message métier spécifique.
 - **Styling** — Tailwind CSS uniquement (pas de CSS ad hoc hors `index.css`). Palette (`tailwind.config.js`) : `primary #dc2626`, `secondary #f97316`, `accent #3b82f6`, `warning #eab308`, `success #10b981`. Police **Inter**.
 - **Notifications** — `sonner` (`<Toaster position="top-right" richColors />` monté dans `main.tsx`).
-- **Routing par rôle** — protéger les pages avec `ProtectedRoute` + le layout adéquat (`MemberLayout` / `AdminLayout`) ; `BlockGuestRoute` pour interdire les invités. Suivre le pattern existant dans `App.tsx`.
+- **Routing par rôle** — protéger les pages avec `ProtectedRoute` + `MemberLayout` (`AdminLayout` : v1 seulement) ; `BlockGuestRoute` pour interdire les invités. Suivre le pattern existant dans `App.tsx`.
 
 ## Environment (`.env`)
 
@@ -57,7 +57,7 @@ Vercel. `vercel.json` réécrit toutes les routes vers `/index.html` (SPA). Buil
 
 ## Documentation
 
-`PROJECT_OVERVIEW.md`, `README.md`. Guides d'API (contrat des endpoints) : [`../manssu_backend-main/docs/`](../manssu_backend-main/docs/).
+`../docs/ARCHITECTURE.md` (v2), `PROJECT_OVERVIEW.md` (v1), `README.md`. Guides d'API (contrat des endpoints) : [`../manssu_backend-main/docs/`](../manssu_backend-main/docs/).
 
 ## Git Commits
 
