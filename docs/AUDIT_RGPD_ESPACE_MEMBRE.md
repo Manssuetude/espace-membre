@@ -41,7 +41,7 @@
 **Réglementation concernée :** RGPD (intégrité des données, art. 5.1.f) / sécurité applicative
 **Problème :** `PATCH /resources/{resource_id}` n'exige que `Depends(get_current_user)` (tout membre connecté), sans comparer `resource.created_by` à l'appelant. `ResourceService.update_resource` charge la ressource par id seul et applique les modifications.
 **Risque :** N'importe quel membre peut altérer le contenu (lien, description, session de rattachement) d'une ressource créée par un autre membre — intégrité des contenus compromise, vecteur de désinformation ou de sabotage interne.
-**Élément concerné :** `manssu_backend-main/app/api/v1/resources.py:211-234`, `app/services/resource_service.py:235-264`.
+**Élément concerné :** `api/app/api/v1/resources.py:211-234`, `app/services/resource_service.py:235-264`.
 **Correction recommandée :** Ajouter une vérification `resource.created_by == current_user.id or current_user.role in (admin, super_admin)` avant toute modification, sur le modèle de ce qui existe déjà pour la bibliothèque (`_ensure_owner_or_admin`, `library.py:32-39`).
 **Priorité :** Immédiate.
 
@@ -95,9 +95,9 @@
 
 ### [MOYENNE] Environnement de développement configuré pour pointer vers la production
 **Réglementation concernée :** RGPD art. 32 (sécurité) / hygiène opérationnelle
-**Problème :** `manssu_backend-main/.env` local a `ENVIRONMENT=production` avec les vrais identifiants Supabase, Resend et R2. `config.py` (`DATABASE_URL`) bascule automatiquement sur la base Supabase de production dès que `ENVIRONMENT != "development"`.
+**Problème :** `api/.env` local a `ENVIRONMENT=production` avec les vrais identifiants Supabase, Resend et R2. `config.py` (`DATABASE_URL`) bascule automatiquement sur la base Supabase de production dès que `ENVIRONMENT != "development"`.
 **Risque :** Toute manipulation locale (tests, scripts, démarrage accidentel du serveur) agit directement sur les données réelles des membres et peut envoyer de vrais e-mails. Un secret de production (mot de passe DB, clé R2, clé Resend) réside en clair sur un poste de développeur.
-**Élément concerné :** `manssu_backend-main/.env`.
+**Élément concerné :** `api/.env`.
 **Correction recommandée :** Basculer le `.env` local sur `ENVIRONMENT=development` avec une base Postgres locale dédiée, garder les identifiants de prod uniquement dans les variables d'environnement Vercel (jamais en fichier local), régénérer les secrets exposés si le poste ou le fichier a pu être partagé/synchronisé (ex. iCloud, Git, sauvegarde cloud).
 **Priorité :** Haute.
 

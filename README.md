@@ -31,8 +31,8 @@ Mono-repo Git contenant **deux applications indépendantes**, déployées sépar
 
 ```
 espace_membre/
-├── manssu_backend-main/     API REST FastAPI (Python)
-├── manssu_frontend-main/    SPA React + TypeScript
+├── api/                      API REST FastAPI (Python)
+├── web/                      SPA React + TypeScript
 ├── database/                 Scripts one-off DB (gitignoré, secrets locaux uniquement)
 ├── docs/                     Documentation transverse (workflows git, etc.)
 └── .github/workflows/        CI GitHub Actions
@@ -67,7 +67,7 @@ Le frontend consomme **exclusivement** l'API backend via axios — aucune logiqu
 
 ## Architecture
 
-### Backend (`manssu_backend-main/`) — couches à dépendances descendantes
+### Backend (`api/`) — couches à dépendances descendantes
 
 ```
 API Route (app/api/v1/<domaine>.py)
@@ -80,7 +80,7 @@ API Route (app/api/v1/<domaine>.py)
 
 `app/core/` regroupe la config (`config.py`, settings Pydantic), la sécurité (JWT/hash), le cache et les exceptions custom. `app/main.py` monte l'app FastAPI, le middleware CORS (avec support réseau local en dev) et les routeurs.
 
-### Frontend (`manssu_frontend-main/`) — SPA par rôle
+### Frontend (`web/`) — SPA par rôle
 
 ```
 Page (src/pages/{auth,member,admin}/)
@@ -109,7 +109,7 @@ Routes protégées par rôle (`ProtectedRoute`, `BlockGuestRoute`), layouts déd
 ### Backend
 
 ```bash
-cd manssu_backend-main
+cd api
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # renseigner les variables (voir la section ci-dessous)
@@ -122,13 +122,26 @@ API sur `http://localhost:8000` — Swagger `/docs`, ReDoc `/redoc`.
 ### Frontend
 
 ```bash
-cd manssu_frontend-main
+cd web
 npm install
 cp .env.example .env   # VITE_BACKEND_URL=http://127.0.0.1:8000
 npm run dev
 ```
 
 SPA sur `http://localhost:5173`.
+
+### Après le renommage des dossiers (clone existant)
+
+Depuis EM-066, `manssu_backend-main/` s'appelle `api/` et `manssu_frontend-main/` s'appelle `web/`.
+Sur un clone qui existait avant, après `git pull`, lancer une fois depuis la racine du dépôt :
+
+```bash
+rm -rf api/.venv && python3.12 -m venv api/.venv           # le venv contient l'ancien chemin : le recréer en Python 3.12
+api/.venv/bin/pip install -r api/requirements.txt         # réinstaller les dépendances
+(cd web && npm run prepare)                                # core.hooksPath pointe alors vers web/.husky/_
+```
+
+Les fichiers locaux non suivis (`.env`, `node_modules`…) ont suivi leur dossier : rien d'autre à refaire.
 
 ---
 
@@ -141,13 +154,13 @@ Détail complet dans les `.env.example` de chaque app :
 
 ⚠️ Aucun `.env` réel n'est commité (gitignoré dans les deux apps).
 
-**Le `.env` local d'un développeur pointe toujours sur la base de dev, jamais sur la production.** Partir de `manssu_backend-main/.env.dev.example` (valeurs transmises à part). Les identifiants de production ne se trouvent que dans les variables d'environnement des projets Vercel et dans Bitwarden : ils ne sont jamais copiés sur un poste de dev. Un garde-fou refuse en plus toute migration Alembic qui viserait la prod (voir [Migrations](#migrations)).
+**Le `.env` local d'un développeur pointe toujours sur la base de dev, jamais sur la production.** Partir de `api/.env.dev.example` (valeurs transmises à part). Les identifiants de production ne se trouvent que dans les variables d'environnement des projets Vercel et dans Bitwarden : ils ne sont jamais copiés sur un poste de dev. Un garde-fou refuse en plus toute migration Alembic qui viserait la prod (voir [Migrations](#migrations)).
 
 ---
 
 ## Scripts utiles
 
-**Backend** (`manssu_backend-main/`)
+**Backend** (`api/`)
 
 | Commande                                    | Description                |
 | --------------------------------------------- | ----------------------------- |
@@ -156,7 +169,7 @@ Détail complet dans les `.env.example` de chaque app :
 | `alembic upgrade head`                        | Applique les migrations      |
 | `pytest`                                      | Lance les tests               |
 
-**Frontend** (`manssu_frontend-main/`)
+**Frontend** (`web/`)
 
 | Commande                | Description                       |
 | ------------------------- | ------------------------------------ |
@@ -179,7 +192,7 @@ La base est partagée par deux applications. L'Espace Membre (ce dépôt) gère 
 3. **Une migration déjà appliquée n'est jamais modifiée**, même pour une faute de frappe : on écrit une nouvelle migration.
 4. **Supprimer ou renommer une colonne prend deux PR** : la première ajoute la nouvelle colonne et migre les données, la seconde retire l'ancienne une fois fusionné et déployé le code qui la lisait.
 5. **Une migration générée se relit** avant d'être commitée (`alembic revision --autogenerate` se trompe sur les renommages, les types et les valeurs par défaut).
-6. **Alembic ignore tous les schémas autres que `public`** (`include_name` dans [`alembic/env.py`](manssu_backend-main/alembic/env.py)) : `bureau`, `tresorerie` et ceux de Supabase (`auth`, `storage`, `extensions`, `realtime`…). Sans ce filtre, un autogenerate proposerait de supprimer leurs tables.
+6. **Alembic ignore tous les schémas autres que `public`** (`include_name` dans [`alembic/env.py`](api/alembic/env.py)) : `bureau`, `tresorerie` et ceux de Supabase (`auth`, `storage`, `extensions`, `realtime`…). Sans ce filtre, un autogenerate proposerait de supprimer leurs tables.
 7. **Évolution qui touche les deux dépôts : EM d'abord, puis EB**, en dev comme en prod (la migration EB a des clés étrangères vers `public`).
 8. **Toute nouvelle table de `public` active la RLS dans sa migration** : `op.execute("ALTER TABLE public.<table> ENABLE ROW LEVEL SECURITY")`, juste après sa création. Sans règle (policy) : l'API se connecte en propriétaire des tables et n'est pas concernée, et l'API PostgREST de Supabase est refusée par défaut. La CI échoue si une table de `public` n'a pas la RLS après `alembic upgrade head` sur une base vide.
 
@@ -188,7 +201,7 @@ La base est partagée par deux applications. L'Espace Membre (ce dépôt) gère 
 L'auteur applique sa migration sur la base de dev **après la fusion de sa PR dans `develop`**, pas avant (la base de dev reflète `develop`).
 
 ```bash
-cd manssu_backend-main && source .venv/bin/activate
+cd api && source .venv/bin/activate
 git switch develop && git pull
 
 # 1. Vérifier que la config vise bien la base de dev (le mot de passe est masqué)
@@ -223,7 +236,7 @@ Les migrations de production sont appliquées **uniquement par Wilfried, le jour
 
 ### Garde-fou contre la production
 
-[`alembic/env.py`](manssu_backend-main/alembic/env.py) refuse, avant même de se connecter, toute commande qui écrit dans la base (`upgrade`, `downgrade`, `stamp`, ou un appel d'Alembic depuis Python) quand l'hôte ou l'utilisateur de connexion contient la référence du projet de production (`rbfjefhqlmujqxcogufu`). Les commandes en lecture seule (`current`, `check`, `history`, `heads`, `revision`) restent possibles.
+[`alembic/env.py`](api/alembic/env.py) refuse, avant même de se connecter, toute commande qui écrit dans la base (`upgrade`, `downgrade`, `stamp`, ou un appel d'Alembic depuis Python) quand l'hôte ou l'utilisateur de connexion contient la référence du projet de production (`rbfjefhqlmujqxcogufu`). Les commandes en lecture seule (`current`, `check`, `history`, `heads`, `revision`) restent possibles.
 
 Le refus ne se lève qu'avec la variable `ALLOW_PROD_MIGRATION=oui`, **réservée à Wilfried le jour de la mise en production** :
 
@@ -231,7 +244,7 @@ Le refus ne se lève qu'avec la variable `ALLOW_PROD_MIGRATION=oui`, **réservé
 ALLOW_PROD_MIGRATION=oui alembic upgrade head
 ```
 
-Ce garde-fou rattrape une erreur, il ne remplace pas la règle : le `.env` d'un développeur ne contient jamais les identifiants de production. Code : [`app/core/migration_guard.py`](manssu_backend-main/app/core/migration_guard.py), tests : [`tests/test_migration_guard.py`](manssu_backend-main/tests/test_migration_guard.py).
+Ce garde-fou rattrape une erreur, il ne remplace pas la règle : le `.env` d'un développeur ne contient jamais les identifiants de production. Code : [`app/core/migration_guard.py`](api/app/core/migration_guard.py), tests : [`tests/test_migration_guard.py`](api/tests/test_migration_guard.py).
 
 ---
 
@@ -255,7 +268,7 @@ Modèle de branches : `main` (protégée, production) / `develop` (intégration 
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                                 | Conventions : branches, commits, PR, CI, routes et erreurs d'API, nommage |
 | [docs/WORKFLOWS.md](docs/WORKFLOWS.md)                                             | Protection de `main`, checks CI, hooks Husky, déploiement |
 | [docs/schema-workspace/](docs/schema-workspace/README.md)                          | Schéma de données commun EM / EB           |
-| [manssu_backend-main/docs/](manssu_backend-main/docs/)                             | Guides API v1 détaillés par domaine (les parties admin partent dans l'EB) (auth, sessions, thèmes, ressources, sondages, questionnaires, commissions, bibliothèque, locations, invitations, templates d'activité, restrictions invités) |
-| [manssu_frontend-main/PROJECT_OVERVIEW.md](manssu_frontend-main/PROJECT_OVERVIEW.md) | Vue d'ensemble frontend (v1)               |
+| [api/docs/](api/docs/)                             | Guides API v1 détaillés par domaine (les parties admin partent dans l'EB) (auth, sessions, thèmes, ressources, sondages, questionnaires, commissions, bibliothèque, locations, invitations, templates d'activité, restrictions invités) |
+| [web/PROJECT_OVERVIEW.md](web/PROJECT_OVERVIEW.md) | Vue d'ensemble frontend (v1)               |
 
 Environnement de dev : https://dev.membre.manssuetude.com
