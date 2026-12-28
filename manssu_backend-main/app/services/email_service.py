@@ -8,6 +8,7 @@ from html import unescape
 import re
 
 from app.core.config import settings
+from app.core.log_privacy import mask_email
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ class MailerSendEmailService:
         """
         logger.info("=" * 80)
         logger.info(f"📧 Sending email via MailerSend")
-        logger.info(f"   To: {to_name or '(no name)'} <{to_email}>")
+        logger.info(f"   To: {mask_email(to_email)}")
         logger.info(f"   Subject: {subject}")
         logger.info(f"   From: {self.from_name} <{self.from_email}>")
         
@@ -160,33 +161,33 @@ class MailerSendEmailService:
             logger.debug(f"   Response Headers: {dict(response.headers)}")
             
             if response.status_code == 202:
-                logger.info(f"✅ Email sent successfully to {to_email}")
+                logger.info(f"✅ Email sent successfully to {mask_email(to_email)}")
                 logger.info(f"   Subject: {subject}")
                 logger.debug(f"   Response Body: {response.text[:200] if response.text else 'No body'}")
                 logger.info("=" * 80)
                 return True
             else:
-                logger.error(f"❌ Failed to send email to {to_email}")
+                logger.error(f"❌ Failed to send email to {mask_email(to_email)}")
                 logger.error(f"   Status Code: {response.status_code}")
                 logger.error(f"   Response: {response.text}")
                 logger.error("=" * 80)
                 return False
                 
         except requests.exceptions.Timeout as e:
-            logger.error(f"❌ Timeout sending email to {to_email}: {str(e)}")
+            logger.error(f"❌ Timeout sending email to {mask_email(to_email)}: {str(e)}")
             logger.error("=" * 80)
             return False
         except requests.exceptions.ConnectionError as e:
-            logger.error(f"❌ Connection error sending email to {to_email}: {str(e)}")
+            logger.error(f"❌ Connection error sending email to {mask_email(to_email)}: {str(e)}")
             logger.error("=" * 80)
             return False
         except requests.exceptions.RequestException as e:
-            logger.error(f"❌ Request error sending email to {to_email}: {str(e)}")
+            logger.error(f"❌ Request error sending email to {mask_email(to_email)}: {str(e)}")
             logger.error(f"   Error type: {type(e).__name__}")
             logger.error("=" * 80)
             return False
         except Exception as e:
-            logger.error(f"❌ Unexpected error sending email to {to_email}: {str(e)}")
+            logger.error(f"❌ Unexpected error sending email to {mask_email(to_email)}: {str(e)}")
             logger.error(f"   Error type: {type(e).__name__}")
             import traceback
             logger.error(f"   Traceback: {traceback.format_exc()}")
@@ -266,9 +267,8 @@ class MailerSendEmailService:
         Returns:
             bool: True if sent successfully
         """
-        logger.info(f"🔐 Preparing OTP email")
-        logger.info(f"   Recipient: {to_name} <{to_email}>")
-        logger.info(f"   OTP Code: {otp_code}")
+        # Never log the code nor the recipient's name (EM-007)
+        logger.info(f"🔐 Preparing OTP email for {mask_email(to_email)}")
         
         expiration_minutes = settings.OTP_EXPIRY_MINUTES
         logger.debug(f"   OTP Expiration: {expiration_minutes} minutes")
@@ -300,9 +300,9 @@ class MailerSendEmailService:
         )
         
         if result:
-            logger.info(f"✅ OTP email sent successfully to {to_email}")
+            logger.info(f"✅ OTP email sent successfully to {mask_email(to_email)}")
         else:
-            logger.error(f"❌ Failed to send OTP email to {to_email}")
+            logger.error(f"❌ Failed to send OTP email to {mask_email(to_email)}")
         
         return result
     
@@ -814,7 +814,7 @@ class ResendEmailService:
         """
         logger.info("=" * 80)
         logger.info(f"📧 Sending email via Resend")
-        logger.info(f"   To: {to_name or '(no name)'} <{to_email}>")
+        logger.info(f"   To: {mask_email(to_email)}")
         logger.info(f"   Subject: {subject}")
         logger.info(f"   From: {self.from_name} <{self.from_email}>")
 
@@ -856,22 +856,22 @@ class ResendEmailService:
             logger.info(f"   Response Status: {response.status_code}")
 
             if response.status_code in (200, 201):
-                logger.info(f"✅ Email sent successfully via Resend to {to_email}")
+                logger.info(f"✅ Email sent successfully via Resend to {mask_email(to_email)}")
                 logger.info("=" * 80)
                 return True
             else:
-                logger.error(f"❌ Failed to send email to {to_email}")
+                logger.error(f"❌ Failed to send email to {mask_email(to_email)}")
                 logger.error(f"   Status Code: {response.status_code}")
                 logger.error(f"   Response: {response.text}")
                 logger.error("=" * 80)
                 return False
 
         except requests.exceptions.Timeout as e:
-            logger.error(f"❌ Timeout sending email to {to_email}: {str(e)}")
+            logger.error(f"❌ Timeout sending email to {mask_email(to_email)}: {str(e)}")
             logger.error("=" * 80)
             return False
         except requests.exceptions.RequestException as e:
-            logger.error(f"❌ Request error sending email to {to_email}: {str(e)}")
+            logger.error(f"❌ Request error sending email to {mask_email(to_email)}: {str(e)}")
             logger.error("=" * 80)
             return False
         except Exception as e:

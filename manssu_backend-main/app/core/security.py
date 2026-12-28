@@ -2,6 +2,8 @@ from datetime import datetime, timedelta
 from typing import Optional
 from jose import JWTError, jwt
 from passlib.context import CryptContext
+import hashlib
+import hmac
 import secrets
 import string
 from app.core.config import settings
@@ -95,3 +97,20 @@ def get_otp_expiry() -> datetime:
     """
     return datetime.utcnow() + timedelta(minutes=settings.OTP_EXPIRY_MINUTES)
 
+
+
+def hash_otp(email: str, code: str) -> str:
+    """HMAC-SHA256 of a login code, bound to its address (EM-007).
+
+    The key is derived from SECRET_KEY with a label of its own, so no extra secret is
+    needed and the JWT signing key is never used as is. Only this hash is stored.
+    """
+    key = hmac.new(settings.SECRET_KEY.encode(), b"manssu-otp-hmac-v1", hashlib.sha256).digest()
+    return hmac.new(key, f"{email}\n{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def otp_matches(email: str, code: str, code_hash: Optional[str]) -> bool:
+    """Constant-time check of a code against a stored hash; a row without hash never matches."""
+    if not code_hash:
+        return False
+    return hmac.compare_digest(hash_otp(email, code), code_hash)

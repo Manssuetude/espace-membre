@@ -209,9 +209,10 @@ sequenceDiagram
   `app/dependencies.py` (`get_current_user`, `get_optional_user`,
   `block_guests`), jamais d'un décodage du jeton à la main.
 - Seul un compte au statut `active` se connecte.
-- **Aujourd'hui**, le code est stocké en clair et le nombre d'essais n'est pas
-  limité. **Cible v2** (EM-007) : code haché, 5 essais au plus, et vraie
-  déconnexion (jeton révoqué côté serveur).
+- Depuis EM-007, seule une empreinte du code est stockée (HMAC-SHA256), 5 codes
+  faux bloquent l'adresse 15 minutes, et une adresse reçoit au plus 5 codes par
+  heure. La demande de code donne la même réponse pour toutes les adresses.
+  **Cible v2** : vraie déconnexion (jeton révoqué côté serveur).
 - **L'EB se connecte aussi par code mail pendant le développement**, avec sa
   propre API.
 
@@ -301,13 +302,13 @@ Un composant n'appelle jamais axios directement : page → hook → module d'API
 
 | Sujet | Aujourd'hui | Tâche |
 |---|---|---|
-| **Journaux avec données personnelles** | Le middleware de `app/main.py` écrit les en-têtes (sauf `Authorization` et `Cookie`), les corps des requêtes et des réponses dans `logs/app_AAAAMMJJ.log` : adresses, codes de connexion, profils. | **EM-007** : journaux sans jeton ni donnée personnelle |
 | **Réponses trop larges** | La liste des membres et les fiches (`/api/v1/users`) renvoient téléphone, adresse et code postal à tout membre connecté. | **EM-009** : seulement les champs toujours visibles et ceux que le membre a choisi de montrer (vue `directory_members`) ; jamais l'adresse, le code postal ni le contact d'urgence |
 | **Envois groupés bloquants** | `poll_service.create_poll` envoie un mail à chaque membre actif, un par un, avant de répondre. La requête dure autant que l'envoi. | **EM-012** : envois groupés en tâche de fond |
 
 Autres points :
-- Les vérifications de propriétaire (ressources) et la limite d'essais du code
-  font aussi partie d'EM-007.
+- Journaux : depuis EM-007, une ligne par requête (identifiant, méthode, route,
+  statut, durée), sans corps, en-têtes ni adresse IP ; adresses mail et jetons
+  sont masqués dans tous les journaux (`app/core/log_privacy.py`).
 - Un seul cron Vercel existe aujourd'hui (`/api/v1/awards/cron/tick`, une fois
   par jour). Il servira de base aux déclenchements différés (rappels,
   expiration des invitations).
