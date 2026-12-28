@@ -1,5 +1,7 @@
 # Invitation Flow - Frontend Integration Guide
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écart v2 : les invitations et la décision sur les invités se font dans l'EB ; l'EM garde l'accès invité et le passage en membre.
+
 Complete guide to the invitation system flow with all API endpoints, request/response payloads, and error handling.
 
 ---
