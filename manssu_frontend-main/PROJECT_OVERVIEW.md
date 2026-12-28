@@ -1,5 +1,7 @@
 # Manssuétude - Vue d'ensemble du projet
 
+> **v1.** Ce document décrit le frontend actuel (v1), en production. En v2, l'Espace Membre ne garde que les écrans des membres et des invités : l'espace admin ci-dessous part dans l'Espace Bureau et est retiré au fil d'EM-026. Architecture v2 : [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
+
 ## 📋 Description du projet
 
 **Manssuétude** est une application web React/TypeScript pour la gestion d'une association. Elle permet aux membres de participer à des sessions, proposer des thèmes, répondre à des sondages, et partager des ressources. Les administrateurs peuvent gérer tous ces aspects ainsi que les membres de l'association.
@@ -106,6 +108,8 @@
 - Pas d'accès à la proposition de thèmes (`/proposer-theme`)
 
 ## 🛠️ Pages et menus - Espace Admin
+
+> **Obsolète en v2 (EM-026).** Ces pages sont remplacées par l'Espace Bureau. N'en ajouter aucune.
 
 ### Menu de navigation (AdminSidebar)
 

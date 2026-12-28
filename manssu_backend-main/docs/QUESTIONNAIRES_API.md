@@ -1,5 +1,7 @@
 ## Questionnaires API Documentation
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter.
+
 Base URL: `/api/v1/questionnaires`
 
 All endpoints require authentication via Bearer token in the `Authorization` header.

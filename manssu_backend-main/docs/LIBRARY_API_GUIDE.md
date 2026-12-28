@@ -1,5 +1,7 @@
 # Library API Guide (Frontend)
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** La bibliothèque reste entièrement dans l'EM en v2.
+
 This guide documents the current Library module API for the frontend.
 
 Base URL prefix: `/api/v1/library`  

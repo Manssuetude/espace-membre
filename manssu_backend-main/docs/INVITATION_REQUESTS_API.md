@@ -1,5 +1,7 @@
 # Invitation Requests API Documentation
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écart v2 : le membre demande une invitation depuis l'EM ; son traitement se fait dans l'EB.
+
 This document describes all API endpoints for the invitation request system, where members can request to invite people to sessions, and admins can approve or reject these requests.
 
 ## Base URL

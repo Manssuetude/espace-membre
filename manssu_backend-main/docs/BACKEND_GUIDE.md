@@ -1,5 +1,7 @@
 # Backend Development Guide - FastAPI
 
+> **Obsolète en partie.** Document de conception initial de la v1, gardé pour son historique. Plusieurs points ne correspondent plus au code : l'envoi des mails passe par Resend (les variables `SMTP_*` ci-dessous ne servent plus), le schéma SQL ci-dessous est remplacé par les modèles et les migrations Alembic, les rôles `admin` / `super_admin` disparaissent en v2. La référence est [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) et le code.
+
 ## Table of Contents
 1. [Project Setup](#project-setup)
 2. [Project Structure](#project-structure)

@@ -1,12 +1,25 @@
 # Espace Membre Manssuétude
 
-> Plateforme membre/administrateur de l'association Manssuétude — mono-repo API + SPA.
+> Plateforme des membres de l'association Manssuétude — mono-repo API + SPA.
+
+## Espace Membre v2
+
+L'Espace Membre (EM) devient l'application des **membres et des invités** de Manssuétude Workspace : il affiche ce que le Bureau a préparé et enregistre ce que fait le membre. Toute l'administration part dans l'**Espace Bureau** ([dépôt `Espace-Bureau`](https://github.com/Manssuetude/Espace-Bureau)) au fil du lot 1. L'admin actuel de l'EM reste en place jusqu'à EM-026, mais on n'y ajoute plus rien. Les deux applications partagent une base Supabase : le schéma `public` appartient à l'EM, `bureau` et `tresorerie` à l'EB.
+
+À lire, dans cet ordre :
+
+1. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) : rôle de l'EM, schéma d'ensemble, environnements, propriété des données, qui écrit quoi, connexion et rôles, où ajouter du code ;
+2. le guide du développeur de Bertha : **à compléter** (lien à venir) ; <!-- TODO EM-005 : ajouter le lien du guide de Bertha quand il sera dans le Drive -->
+3. [`CONTRIBUTING.md`](CONTRIBUTING.md) : branches, commits, PR, CI, format des routes et des erreurs ;
+4. le [backlog](https://docs.google.com/spreadsheets/d/1Tetfd3cV0ZIY6Fl_vH0OW929VuKNFaqWArpgcHeF3aI/edit), seul outil de suivi des tâches.
+
+> **TODO :** lien du guide du développeur de Bertha à ajouter.
 
 ---
 
 ## Vision
 
-Manssuétude est une association intellectuelle française. L'**espace membre** est l'outil interne où les adhérents gèrent leur profil, s'inscrivent aux sessions, proposent et consultent des thèmes de débat, accèdent aux ressources et à la bibliothèque, répondent aux sondages et questionnaires, et participent aux commissions/groupes de travail. Les administrateurs y pilotent l'ensemble : membres, invitations, contenus, statistiques.
+Manssuétude est une association intellectuelle française. L'**espace membre** est l'outil interne où les adhérents gèrent leur profil, s'inscrivent aux sessions, proposent et consultent des thèmes de débat, accèdent aux ressources et à la bibliothèque, répondent aux sondages et questionnaires, et participent aux commissions/groupes de travail. **Aujourd'hui (v1)**, les administrateurs y pilotent aussi l'ensemble (membres, invitations, contenus, statistiques) ; **en v2**, cette administration passe dans l'Espace Bureau (voir [ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 C'est un projet **hobby / budget zéro** : toute l'infrastructure (hébergement, base de données, stockage, e-mail) tourne sur des offres gratuites ou à très faible coût.
 
@@ -48,7 +61,7 @@ Le frontend consomme **exclusivement** l'API backend via axios — aucune logiqu
 | App      | Domaine                                          |
 | --------- | --------------------------------------------------- |
 | Backend   | `https://apis.manssuetude.com`                      |
-| Frontend  | `https://membre.manssuetude.com`                    |
+| Frontend  | `https://membres.manssuetude.com` (`membre.manssuetude.com` y redirige) |
 
 ---
 
@@ -85,8 +98,9 @@ Routes protégées par rôle (`ProtectedRoute`, `BlockGuestRoute`), layouts déd
 ### Rôles & authentification
 
 - Auth sans mot de passe : OTP envoyé par e-mail (Resend), échangé contre un JWT valable 7 jours
-- Rôles hiérarchiques sur `User.role` : `super_admin` > `admin` > membre
 - Seuls les comptes `status == "active"` sont authentifiés ; pas d'accès admin par défaut
+- **Aujourd'hui (v1)** : rôles hiérarchiques sur `User.role` : `super_admin` > `admin` > membre, plus `guest` pour les invités
+- **Cible v2** : `User.role` vaut `guest` ou `member` ; les droits d'administration viennent des rôles de l'Espace Bureau. Détails : [ARCHITECTURE.md § 5](docs/ARCHITECTURE.md#5-connexion-et-rôles)
 
 ---
 
@@ -224,7 +238,7 @@ Ce garde-fou rattrape une erreur, il ne remplace pas la règle : le `.env` d'un 
 
 **Avant de contribuer, lire [`CONTRIBUTING.md`](CONTRIBUTING.md)** : nommage des branches, format des commits, pull requests, CI, format des routes et des erreurs d'API.
 
-Modèle de branches : `main` (protégée, production) / `develop` (intégration de la v2, cible de toutes les PR) / `front` (travail frontend v1) / `back` (travail backend v1). Protection de `main`, checks CI, hooks Husky et déploiement : [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md).
+Modèle de branches : `main` (protégée, production) / `develop` (intégration de la v2, cible de toutes les PR). Les anciennes branches `front` et `back` (v1) ne servent plus. Protection de `main`, checks CI, hooks Husky et déploiement : [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md).
 
 - `main` exige une **pull request** pour merger (pas de push direct, y compris admins) et les checks CI `frontend` + `backend` au vert
 - Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend ; compilation, migrations sur base vide et `pytest` côté backend ; recherche de secrets (gitleaks) et contrôle des messages de commit (pas de `Co-Authored-By`)
@@ -236,10 +250,11 @@ Modèle de branches : `main` (protégée, production) / `develop` (intégration 
 
 | Document                                                                       | Description                              |
 | ---------------------------------------------------------------------------------- | -------------------------------------------- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                       | Architecture v2 : rôle de l'EM, environnements, propriété des données, qui écrit quoi, rôles, organisation du code |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                                                 | Conventions : branches, commits, PR, CI, routes et erreurs d'API, nommage |
 | [docs/WORKFLOWS.md](docs/WORKFLOWS.md)                                             | Protection de `main`, checks CI, hooks Husky, déploiement |
 | [docs/schema-workspace/](docs/schema-workspace/README.md)                          | Schéma de données commun EM / EB           |
-| [manssu_backend-main/docs/](manssu_backend-main/docs/)                             | Guides API détaillés par domaine (auth, sessions, thèmes, ressources, sondages, questionnaires, commissions, bibliothèque, locations, invitations, templates d'activité, restrictions invités) |
-| [manssu_frontend-main/PROJECT_OVERVIEW.md](manssu_frontend-main/PROJECT_OVERVIEW.md) | Vue d'ensemble frontend                    |
+| [manssu_backend-main/docs/](manssu_backend-main/docs/)                             | Guides API v1 détaillés par domaine (les parties admin partent dans l'EB) (auth, sessions, thèmes, ressources, sondages, questionnaires, commissions, bibliothèque, locations, invitations, templates d'activité, restrictions invités) |
+| [manssu_frontend-main/PROJECT_OVERVIEW.md](manssu_frontend-main/PROJECT_OVERVIEW.md) | Vue d'ensemble frontend (v1)               |
 
 Environnement de dev : https://dev.membre.manssuetude.com
