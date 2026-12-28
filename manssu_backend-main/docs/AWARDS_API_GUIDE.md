@@ -1,5 +1,7 @@
 ## Awards API Documentation
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écart v2 : côté membre, il ne reste que nominations, votes et résultats ; la gestion des Awards part dans l'EB.
+
 Base URL: `/api/v1/awards` (temporary tables, read below) · `/api/v1/award-wins` (permanent).
 
 All endpoints require authentication via Bearer token in the `Authorization` header.

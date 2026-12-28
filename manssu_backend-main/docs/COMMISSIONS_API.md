@@ -1,5 +1,7 @@
 ## Commissions API Documentation
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écarts v2 : le responsable n'est plus `commissions.leader_id` mais `commission_members.role = leader` ; les candidatures sont envoyées depuis l'EM et décidées dans l'EB.
+
 Base URL: `/api/v1/commissions`
 
 All endpoints require authentication via Bearer token in the `Authorization` header.

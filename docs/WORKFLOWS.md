@@ -9,9 +9,9 @@
 | Branche | Usage                                                              |
 | ------- | ------------------------------------------------------------------- |
 | `main`  | Version stable, **protégée**, déployée en production (backend + frontend) |
-| `develop` | Branche d'intégration de la **v2** (Workspace), reliée à l'environnement de dev Vercel (`api-dev.manssuetude.com`) : toutes les PR visent `develop`, livrée en une fois dans `main` après les tests de préprod |
-| `front` | Branche de travail pour les changements `manssu_frontend-main/`   |
-| `back`  | Branche de travail pour les changements `manssu_backend-main/`    |
+| `develop` | Branche d'intégration de la **v2** (Workspace), reliée à l'environnement de dev Vercel (`api-dev.manssuetude.com`) : toutes les PR visent `develop`, livrée en une fois dans `main` après les tests sur la dev (pas de préproduction) |
+| `front` | **v1, ne sert plus.** Ancienne branche de travail du frontend      |
+| `back`  | **v1, ne sert plus.** Ancienne branche de travail du backend       |
 
 La branche d'intégration est `develop` : toute pull request la vise, jamais `main`. Nommage des branches (`feature/<ID>-court`, `fix/<ID>-court`), format des commits et contenu des PR : [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
@@ -77,4 +77,4 @@ Si `format:check` échoue au push : lancer `npx prettier --write .` dans `manssu
 
 ## Déploiement
 
-`main` est la seule branche connectée aux projets Vercel de production (backend → `apis.manssuetude.com`, frontend → `membre.manssuetude.com`). Un merge dans `main` déclenche automatiquement les deux déploiements. `front` et `back` ne déploient pas automatiquement (sauf preview Vercel éventuel sur PR, à activer manuellement si souhaité).
+`main` est la seule branche connectée aux projets Vercel de production (backend → `apis.manssuetude.com`, frontend → `membres.manssuetude.com`). Un merge dans `main` déclenche automatiquement les deux déploiements. `develop` déploie l'environnement de dev (`dev.membre.manssuetude.com`, `api-dev.manssuetude.com`) ; chaque PR a un déploiement de preview Vercel.

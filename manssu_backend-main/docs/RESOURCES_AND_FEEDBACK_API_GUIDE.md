@@ -1,5 +1,7 @@
 # Resources and Feedback API Guide
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écarts v2 : le circuit de proposition et de validation des ressources ne sert plus (`resources.status` est gardé pour la v1 seulement) ; les ressources et comptes rendus sont publiés par les commissions qui en ont la capacité. Les retours (`feedbacks`) sont envoyés depuis l'EM et traités dans l'EB.
+
 Complete documentation for resource management and feedback submission endpoints in the MANSSU backend API.
 
 ---

@@ -1,5 +1,7 @@
 # Authentication & User API Guide
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écarts v2 : `role` vaut `guest` ou `member` ; code de connexion haché et limité à 5 essais (EM-007) ; la liste et les fiches des membres ne renvoient que les champs autorisés (EM-009).
+
 Complete documentation for authentication and user management endpoints in the MANSSU backend API.
 
 ---

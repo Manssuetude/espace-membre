@@ -1,5 +1,7 @@
 # Guest User Restrictions
 
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écart v2 : l'accès invité est limité à ses séances et à leurs ressources (EM-023).
+
 Complete guide to the restrictions and limitations for guest users in the MANSSU platform.
 
 ---
