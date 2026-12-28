@@ -7,19 +7,26 @@ Models use postgresql-dialect columns (UUID, JSONB), so SQLite is not an option.
 
 Setup once, locally: `createdb manssu_test` (trust auth, no password needed).
 """
+import importlib.util
 import os
 import uuid
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "postgresql://localhost/manssu_test")
+# Optional (EM-065): run the app and the fixtures connected as em_api, to prove its rights
+# are enough for the code. The schema is still created and cleaned with TEST_DATABASE_URL.
+# Example: TEST_APP_DATABASE_URL=postgresql://em_api:<local password>@localhost/manssu_test
+TEST_APP_DATABASE_URL = os.environ.get("TEST_APP_DATABASE_URL")
 
 test_engine = create_engine(TEST_DATABASE_URL)
-TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+app_engine = create_engine(TEST_APP_DATABASE_URL) if TEST_APP_DATABASE_URL else test_engine
+TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=app_engine)
 
 import app.models  # noqa: E402  (registers all mappers)
 import app.models.questionnaire  # noqa: E402  (not re-exported by app.models, needed for User relationships)
@@ -30,9 +37,36 @@ from app.models.user import User  # noqa: E402
 from app.models.commission import Commission, CommissionMember  # noqa: E402
 
 
+def _grant_em_api_rights():
+    """Same rights as the migration 27ec4af28567, on the objects create_all made
+    (no views nor alembic_version here)."""
+    spec = importlib.util.spec_from_file_location(
+        "role_em_api", Path(__file__).resolve().parents[1] / "alembic" / "versions" / "27ec4af28567_role_em_api.py"
+    )
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    present = set(Base.metadata.tables)
+
+    def grant(privileges, names):
+        names = [name for name in names if name in present]
+        if names:
+            connection.execute(text(f"GRANT {privileges} ON {', '.join('public.' + n for n in names)} TO em_api"))
+
+    with test_engine.begin() as connection:
+        connection.execute(text("GRANT USAGE ON SCHEMA public TO em_api"))
+        grant("SELECT, INSERT, UPDATE", migration.V2_WRITE)
+        grant("SELECT", migration.V2_READ)
+        grant("DELETE", migration.V2_DELETE)
+        grant("INSERT, UPDATE", migration.V1_ADMIN_WRITE)
+        grant("DELETE", migration.V1_ADMIN_DELETE)
+        connection.execute(text(f"GRANT USAGE, SELECT ON SEQUENCE {', '.join(migration.V1_ADMIN_SEQUENCES)} TO em_api"))
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _create_schema():
     Base.metadata.create_all(bind=test_engine)
+    if TEST_APP_DATABASE_URL:
+        _grant_em_api_rights()
     yield
     Base.metadata.drop_all(bind=test_engine)
 

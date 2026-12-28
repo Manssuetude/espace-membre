@@ -101,11 +101,25 @@ jobs:
           fi
           echo "RLS enabled on every table of public"
 
+      # Rights of the API role em_api, on the migrated database (EM-065).
+      - name: Role em_api
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -d manssu_local -v ON_ERROR_STOP=1 -f tests/sql/role_em_api_test.sql
+
       - name: Create the test database
         run: PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE manssu_test"
 
       - name: Tests
         run: pytest -q
+
+      # Same suite connected as em_api: its rights are enough for the code (EM-065).
+      # CI-only password, on the throwaway Postgres of the job.
+      - name: Tests connected as em_api
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "ALTER ROLE em_api WITH PASSWORD 'ci-only-em-api'"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE manssu_test_em_api"
+          TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/manssu_test_em_api \
+          TEST_APP_DATABASE_URL=postgresql://em_api:ci-only-em-api@localhost:5432/manssu_test_em_api \
+            pytest -q
 
   # Secrets in the whole Git history (COM-008). The gitleaks binary is used directly:
   # gitleaks-action needs a paid licence for an organisation's repository.
