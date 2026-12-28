@@ -1,5 +1,20 @@
 # Historique
 
+## 2026-12-28 · EM-005 · Doc d'architecture de l'Espace Membre v2
+
+Branche `feature/EM-005-doc-architecture`, PR vers `develop`.
+
+- **`docs/ARCHITECTURE.md`** : rôle de l'EM (membres et invités, admin vers l'EB, admin v1
+  gelé jusqu'à EM-026), schéma Mermaid et environnements dev / prod, propriété des schémas,
+  qui écrit quoi par domaine, connexion et rôles (aujourd'hui / cible v2), organisation du
+  code et où ajouter quoi, points d'attention EM-007, EM-009, EM-012.
+- **README** : section « Espace Membre v2 » en tête (lien du guide de Bertha à compléter).
+- **CLAUDE.md** : section « Règles v2 » ; rôles réécrits en v1 / v2 dans les trois CLAUDE.md.
+- Docs v1 marquées : guides d'API du backend (bandeau v1 et écarts v2), `BACKEND_GUIDE.md`
+  (obsolète en partie), `PROJECT_OVERVIEW.md` (espace admin obsolète), `DEV_V2.md` et
+  `WORKFLOWS.md` (pas de préproduction, branches `front` et `back` hors d'usage, domaine
+  `membres.manssuetude.com`).
+
 ## 2026-12-24 · COM-002, COM-008 · Procédure de migration commune et conventions
 
 Branche `feature/COM-002-COM-008-migrations-conventions`, PR vers `develop`.

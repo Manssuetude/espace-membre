@@ -4,12 +4,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Espace Membre Manssuétude** est la plateforme membre/administrateur de l'association Manssuétude (association intellectuelle française). C'est un mono-repo à deux applications indépendantes :
+**Espace Membre Manssuétude** est la plateforme des membres et des invités de l'association Manssuétude (association intellectuelle française). En v2, l'administration part dans l'Espace Bureau : voir « Règles v2 » ci-dessous et [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). C'est un mono-repo à deux applications indépendantes :
 
 - **`manssu_backend-main/`** — API REST **FastAPI** (Python), SQLAlchemy + Alembic, PostgreSQL (local en dev, Supabase en prod). Authentification par **OTP e-mail + JWT**. Stockage fichiers sur **Cloudflare R2**. Servie en prod sur `https://apis.manssuetude.com`.
-- **`manssu_frontend-main/`** — SPA **React 18 + TypeScript + Vite**, Tailwind CSS, React Router, TanStack Query, axios. Déployée sur **Vercel** (`https://membre.manssuetude.com`).
+- **`manssu_frontend-main/`** — SPA **React 18 + TypeScript + Vite**, Tailwind CSS, React Router, TanStack Query, axios. Déployée sur **Vercel** (`https://membres.manssuetude.com`).
 
 Le frontend consomme exclusivement l'API backend via axios. Aucune logique métier ni accès DB côté front.
+
+## Règles v2 (Manssuétude Workspace)
+
+L'architecture v2 est décrite dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) : la lire avant de coder une fonction. L'EM est l'application des membres et des invités ; toute l'administration est dans l'Espace Bureau (dépôt `Espace-Bureau`).
+
+- **Ne créer aucun écran ni aucune route d'administration dans l'EM.** L'admin v1 existant (`src/pages/admin/`, routes sous `get_current_admin` / `get_current_super_admin`) reste en place jusqu'à EM-026, mais on n'y ajoute rien et on ne l'étend pas.
+- **Respecter [`docs/schema-workspace/qui_ecrit_quoi.csv`](docs/schema-workspace/qui_ecrit_quoi.csv).** Avant de coder une écriture, vérifier que la table (ou la partie de table) est écrite par l'EM. Une action n'est codée que dans une seule application : si c'est l'EB qui écrit, l'écran et la route vont dans l'EB.
+- **Toute modification de schéma passe par une migration**, selon [`CONTRIBUTING.md`](CONTRIBUTING.md) et la section « Migrations » du README : Alembic pour `public`, avec l'accord des deux équipes pour une table partagée et la mise à jour de `docs/schema-workspace/` dans la même PR. Ne jamais toucher aux schémas `bureau` et `tresorerie` (propriété de l'EB), ni modifier une base à la main.
+- **Ne jamais lire, afficher, copier ni utiliser un fichier `.env.prod`** (voir « Environment Variables »).
+- **Aucune donnée réelle de membre** dans les tests, les fixtures, les exemples, les docs ni les captures : noms et adresses fictifs (`toto@example.com`).
+- Les réponses de l'API ne renvoient que les champs autorisés pour l'appelant (jamais l'adresse, le code postal ni le contact d'urgence à un autre membre).
+- Quand la v1 et la v2 diffèrent, la référence est le backlog puis `docs/schema-workspace/` ; le CDC EM v2 n'est pas encore réaligné.
 
 ## Commands
 
@@ -83,7 +95,7 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 ### Backend
 - **Python + FastAPI**, SQLAlchemy 2.0, Pydantic v2. Validation à la frontière via schemas Pydantic.
 - **Auth** — OTP e-mail (6 chiffres, expiration 10 min) → JWT (`HS256`, 7 jours). Dépendances : `get_current_user`, `get_current_admin`, `get_current_super_admin`, `get_optional_user`.
-- **Rôles** — `role` sur `User` : `super_admin` > `admin` > membre. Statut utilisateur : seul `status == "active"` est authentifié. **Ne pas réintroduire d'accès admin par défaut.**
+- **Rôles** — aujourd'hui (v1), `role` sur `User` : `super_admin` > `admin` > membre, et `guest` pour les invités. Cible v2 : `role` vaut `guest` ou `member`, et les droits d'administration viennent des rôles de l'Espace Bureau (`bureau.role_assignments`, `commission_permissions`). Statut : `active` ou `suspended`, seul `active` est authentifié. **Ne pas réintroduire d'accès admin par défaut, ni de nouvelle vérification `admin` / `super_admin`.**
 - **Exceptions** — utiliser les exceptions custom de `app/core/exceptions.py` (`UnauthorizedException`, `ForbiddenException`, …).
 - **Migrations** — toute évolution de schéma passe par une révision Alembic (`app/models/` → `alembic revision --autogenerate`). Ne jamais modifier la DB à la main.
 - **E-mail** — OTP/invitations via Resend, voir `app/services/email_service.py`.
@@ -115,12 +127,13 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 
 ## Database
 
-PostgreSQL. Modèles dans `app/models/`, migrations versionnées dans `alembic/versions/` (appliquer avec `alembic upgrade head`). En dev, base locale `manssu_local` ; en prod, Supabase. Entités principales : User, Session (+ SessionInvite), Theme, Resource, Feedback, Poll, Questionnaire, Commission (+ WorkGroup), Library, Location, InvitationRequest, ActivityTemplate, OTP.
+PostgreSQL. Modèles dans `app/models/`, migrations versionnées dans `alembic/versions/` (appliquer avec `alembic upgrade head`). En dev, base Supabase de dev (`manssuetude-dev`) ; tests sur une base Postgres locale ; en prod, Supabase `espace-membre`. Schéma `public` à l'EM (Alembic), `bureau` et `tresorerie` à l'EB : voir [`docs/schema-workspace/`](docs/schema-workspace/README.md). Entités principales : User, Session (+ SessionInvite), Theme, Resource, Feedback, Poll, Questionnaire, Commission (+ WorkGroup), Library, Location, InvitationRequest, ActivityTemplate, OTP.
 
 ## Documentation
 
 - **Backend** — guides détaillés par domaine dans `manssu_backend-main/docs/` : `BACKEND_GUIDE.md`, `AUTH_AND_USER_API_GUIDE.md`, `INVITATION_FLOW.md`, `SESSIONS_API_GUIDE.md`, `THEMES_API_GUIDE.md`, `RESOURCES_AND_FEEDBACK_API_GUIDE.md`, `POLLS_API_GUIDE.md`, `QUESTIONNAIRES_API.md`, `COMMISSIONS_API.md`, `LIBRARY_API_GUIDE.md`, `LOCATIONS_API_GUIDE.md`, `ACTIVITY_TEMPLATES_API.md`, `GUEST_USER_RESTRICTIONS.md`, `AWARDS_API_GUIDE.md`.
-- **Frontend** — `manssu_frontend-main/PROJECT_OVERVIEW.md`, `README.md`. Les guides d'API sont ceux du backend (`manssu_backend-main/docs/`).
+- **Architecture v2** — [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ; schéma de données commun EM / EB : [`docs/schema-workspace/`](docs/schema-workspace/README.md).
+- **Frontend** — `manssu_frontend-main/PROJECT_OVERVIEW.md` (v1), `README.md`. Les guides d'API sont ceux du backend (`manssu_backend-main/docs/`).
 
 ## Git Commits
 

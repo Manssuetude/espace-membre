@@ -1,6 +1,6 @@
 # CLAUDE.md — Backend
 
-Guidance pour Claude Code dans **`manssu_backend-main/`**. Vue d'ensemble du mono-repo : `../CLAUDE.md`.
+Guidance pour Claude Code dans **`manssu_backend-main/`**. Vue d'ensemble du mono-repo et **règles v2** (aucune route d'admin, qui écrit quoi, migrations, données de test) : `../CLAUDE.md` et `../docs/ARCHITECTURE.md`.
 
 ## Overview
 
@@ -43,7 +43,7 @@ Domaines : auth, users, sessions (+ session_invites), themes, resources (+ feedb
 
 - **FastAPI / SQLAlchemy 2.0 / Pydantic v2.** Validation à la frontière via schemas ; ne jamais accepter de dict brut non validé.
 - **Auth** — OTP e-mail (6 chiffres, exp. 10 min) → JWT `HS256` valable 7 jours (`ACCESS_TOKEN_EXPIRE_MINUTES=10080`). Payload : `sub` (user id) + `email`. Récupérer l'utilisateur via les dépendances, jamais en décodant le token à la main.
-- **Rôles & statut** — `User.role` : `super_admin` > `admin` > membre ; garde-fous `get_current_admin` / `get_current_super_admin`. Seul `User.status == "active"` est authentifié. **Ne pas réintroduire d'accès admin par défaut.** Restrictions invités : voir `docs/GUEST_USER_RESTRICTIONS.md`.
+- **Rôles & statut** — aujourd'hui (v1), `User.role` : `super_admin` > `admin` > membre, plus `guest` ; garde-fous `get_current_admin` / `get_current_super_admin`, à ne plus utiliser pour de nouvelles routes (cible v2 : `guest` ou `member`, l'administration est dans l'Espace Bureau). Seul `User.status == "active"` est authentifié. **Ne pas réintroduire d'accès admin par défaut.** Restrictions invités : voir `docs/GUEST_USER_RESTRICTIONS.md`.
 - **Exceptions** — lever les exceptions custom de `app/core/exceptions.py` (`UnauthorizedException`, `ForbiddenException`, …), pas de `HTTPException` brute dispersée.
 - **Migrations** — toute évolution de schéma = nouvelle révision Alembic (`app/models/` modifié → `alembic revision --autogenerate` → relire le fichier généré → `alembic upgrade head`). Ne jamais modifier la DB à la main ni éditer une migration déjà appliquée.
 - **E-mail** — OTP/invitations via `app/services/email_service.py` (Resend).
