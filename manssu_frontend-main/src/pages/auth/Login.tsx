@@ -43,7 +43,7 @@ const Login = () => {
 
     try {
       await sendOTP(email);
-      toast.success("Code OTP envoyé à votre adresse email");
+      toast.success("Si cette adresse est enregistrée, un code vous a été envoyé.");
       // Navigate to OTP verification page
       navigate("/auth/verify-otp", {
         state: {
