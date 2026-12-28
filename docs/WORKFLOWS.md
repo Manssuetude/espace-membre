@@ -1,6 +1,6 @@
 # Workflows Git — Espace Membre Manssuétude
 
-> Branches, flux de travail, checks CI, hooks et déploiement du mono-repo `manssu_backend-main/` + `manssu_frontend-main/`. Les conventions (nommage des branches, commits, pull requests, API) sont dans [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+> Branches, flux de travail, checks CI, hooks et déploiement du mono-repo `api/` + `web/`. Les conventions (nommage des branches, commits, pull requests, API) sont dans [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 ---
 
@@ -29,7 +29,7 @@ La branche d'intégration est `develop` : toute pull request la vise, jamais `ma
 
 La branche `main` est protégée sur GitHub : les jobs CI (`frontend`, `backend`, `gitleaks`, `commit-messages`) doivent réussir, même si la PR ne touche qu'une seule des deux apps — le mono-repo est petit, ça reste peu coûteux et ça garantit qu'aucune régression croisée ne passe.
 
-**Frontend (`manssu_frontend-main/`) :**
+**Frontend (`web/`) :**
 
 ```bash
 npm run lint          # ESLint --max-warnings 0
@@ -37,7 +37,7 @@ npm run format:check  # Prettier
 npm run build          # tsc --noEmit + vite build
 ```
 
-**Backend (`manssu_backend-main/`) :**
+**Backend (`api/`) :**
 
 ```bash
 python -m compileall -q app   # vérifie la syntaxe/l'import de tout le code
@@ -60,7 +60,7 @@ Règles de protection appliquées sur `main` : **pull request obligatoire pour m
 
 ## Hooks Git (Husky — frontend uniquement)
 
-Husky n'est configuré que côté `manssu_frontend-main/` (pas d'équivalent Python côté backend : la CI y lance compilation, migrations et `pytest`).
+Husky n'est configuré que côté `web/` (pas d'équivalent Python côté backend : la CI y lance compilation, migrations et `pytest`).
 
 **Hooks configurés :**
 
@@ -69,9 +69,9 @@ Husky n'est configuré que côté `manssu_frontend-main/` (pas d'équivalent Pyt
 | `pre-commit` | `git commit` | `lint-staged` reformate avec Prettier les fichiers `.ts/.tsx/.json/.md/.css` stagés        |
 | `pre-push`   | `git push`   | Vérifie que tout le frontend est formaté (`npm run format:check`) — bloque le push sinon    |
 
-Comme le repo est un mono-repo, les hooks Husky vivent dans `manssu_frontend-main/.husky/` et sont invoqués avec ce sous-dossier comme cible explicite (Husky v9 ne remonte pas les répertoires parents pour trouver `.git`) ; voir le script `"prepare"` dans `manssu_frontend-main/package.json`.
+Comme le repo est un mono-repo, les hooks Husky vivent dans `web/.husky/` et sont invoqués avec ce sous-dossier comme cible explicite (Husky v9 ne remonte pas les répertoires parents pour trouver `.git`) ; voir le script `"prepare"` dans `web/package.json`.
 
-Si `format:check` échoue au push : lancer `npx prettier --write .` dans `manssu_frontend-main/`, re-commiter, repousser.
+Si `format:check` échoue au push : lancer `npx prettier --write .` dans `web/`, re-commiter, repousser.
 
 ---
 

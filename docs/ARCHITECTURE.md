@@ -127,7 +127,7 @@ mise en production est répétée sur une copie jetable de la prod (décision EB
 
 | Schéma | Propriétaire | Comment il évolue |
 |---|---|---|
-| `public` | EM | Migrations **Alembic**, dans ce dépôt (`manssu_backend-main/alembic/versions/`) |
+| `public` | EM | Migrations **Alembic**, dans ce dépôt (`api/alembic/versions/`) |
 | `bureau` | EB | Migrations **SQL**, dans le dépôt EB |
 | `tresorerie` | EB | Migrations **SQL**, dans le dépôt EB |
 
@@ -242,13 +242,13 @@ personnelle, et gèrent l'association dans l'EB.
 **Aujourd'hui**, l'invité est bloqué sur les routeurs montés avec
 `members_only` (dépendance `block_guests`) et `get_current_user` vérifie qu'il
 a accès à au moins une séance (voir
-[`GUEST_USER_RESTRICTIONS.md`](../manssu_backend-main/docs/GUEST_USER_RESTRICTIONS.md)).
+[`GUEST_USER_RESTRICTIONS.md`](../api/docs/GUEST_USER_RESTRICTIONS.md)).
 
 ---
 
 ## 6. Organisation du code
 
-### Backend (`manssu_backend-main/`)
+### Backend (`api/`)
 
 ```
 app/
@@ -268,7 +268,7 @@ Les dépendances vont toujours vers le bas : route → schéma → service → m
 Une route valide l'entrée, vérifie les droits, appelle le service et renvoie un
 schéma. Seul le service orchestre plusieurs modèles.
 
-### Frontend (`manssu_frontend-main/src/`)
+### Frontend (`web/src/`)
 
 ```
 pages/{auth,member,admin}/   Écrans, par rôle (admin/ : v1, à ne plus enrichir)
