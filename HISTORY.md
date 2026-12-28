@@ -1,5 +1,15 @@
 # Historique
 
+## 2026-12-28 · EM-007 · Migration RLS sur toutes les tables de public
+
+Branche `feature/EM-007-rls-migration`, PR vers `develop`.
+
+- Révision `e0839111506f` : `ENABLE ROW LEVEL SECURITY` sur les 27 tables de `public` qu'aucune
+  migration ne couvrait (dont `alembic_version`). Idempotente, sans règle ni changement de droits ;
+  `downgrade` volontairement vide. Reprend l'intention de la PR #3.
+- CI : échec si une table de `public` n'a pas la RLS après `alembic upgrade head` sur base vide.
+- README, « Migrations » : règle 8, toute nouvelle table de `public` active la RLS dans sa migration.
+
 ## 2026-12-28 · EM-005 · Doc d'architecture de l'Espace Membre v2
 
 Branche `feature/EM-005-doc-architecture`, PR vers `develop`.
