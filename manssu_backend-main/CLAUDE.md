@@ -62,7 +62,7 @@ Domaines : auth, users, sessions (+ session_invites), themes, resources (+ feedb
 
 ## Scripts utiles
 
-`scripts/create_super_admin.py` (bootstrap admin), `scripts/create_debate_groups.py`, `scripts/*_poll*.py`, `scripts/migrate_from_supabase.sh`.
+`scripts/create_super_admin.py` (bootstrap admin).
 
 ## Documentation
 
