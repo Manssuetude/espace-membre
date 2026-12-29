@@ -1,3 +1,5 @@
+import { uiTokens } from "./src/components/common/tailwindTokens.js";
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -6,16 +8,24 @@ export default {
   ],
   theme: {
     extend: {
+      borderRadius: uiTokens.borderRadius,
+      minHeight: uiTokens.minHeight,
+      minWidth: uiTokens.minWidth,
+      spacing: uiTokens.spacing,
       fontFamily: {
+        ...uiTokens.fontFamily,
         'inter': ['Inter', 'sans-serif'],
         'fraunces': ['Fraunces', 'serif'],
       },
+      // Brand colours read the common tokens (src/components/common/tokens.css): same values
+      // as before, changed in one place by the redesign.
       colors: {
-        'primary': '#dc2626',
-        'secondary': '#f97316',
-        'accent': '#3b82f6',
-        'warning': '#eab308',
-        'success': '#10b981',
+        ...uiTokens.colors,
+        'primary': 'rgb(var(--ui-primary) / <alpha-value>)',
+        'secondary': 'rgb(var(--ui-secondary) / <alpha-value>)',
+        'accent': 'rgb(var(--ui-accent) / <alpha-value>)',
+        'warning': 'rgb(var(--ui-warning) / <alpha-value>)',
+        'success': 'rgb(var(--ui-success) / <alpha-value>)',
         'award': {
           'ink': '#1C1917',
           'gold': '#C9A227',
