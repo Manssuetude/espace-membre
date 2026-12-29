@@ -42,12 +42,21 @@ if not os.environ.get("VERCEL"):
 logger = logging.getLogger(__name__)
 
 # Import routers
-from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards
+from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, health
+
+# On Vercel (EM-066), the API is the "api" service of the espace-membre project: the
+# rewrite /api/(.*) passes the full path, /api prefix included. Every route lives under
+# /api, the interactive docs too (hidden in production).
+API_PREFIX = "/api"
+is_production = settings.ENVIRONMENT.lower() == "production"
 
 app = FastAPI(
     title="MANSSU API",
     description="Backend API for MANSSU platform",
-    version="1.0.0"
+    version="1.0.0",
+    docs_url=None if is_production else f"{API_PREFIX}/docs",
+    redoc_url=None if is_production else f"{API_PREFIX}/redoc",
+    openapi_url=None if is_production else f"{API_PREFIX}/openapi.json",
 )
 
 
@@ -196,6 +205,9 @@ app.add_middleware(LoggingMiddleware)
 # Every other domain is closed to them.
 members_only = [Depends(block_guests)]
 
+# Health: /api/health for monitoring, /api/v1/health per the conventions (same as the EB).
+app.include_router(health.router, prefix=API_PREFIX)
+app.include_router(health.router, prefix=f"{API_PREFIX}/v1")
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(users.router, prefix="/api/v1/users", tags=["Users"])
 app.include_router(sessions.router, prefix="/api/v1/sessions", tags=["Sessions"])
