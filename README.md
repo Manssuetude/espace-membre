@@ -225,6 +225,9 @@ Elle est **différente pour chaque environnement** (poste local, dev, prod).
 |---|---|---|
 | `VITE_REACT_GOOGLE_PLACES_API_KEY` | clé Google Places de dev, restreinte par HTTP referrer à `https://dev.membre.manssuetude.com/*` | non : elle est publique dans le JavaScript, c'est la restriction qui la protège |
 | `VITE_BACKEND_URL` | **ne pas saisir** : vide, les appels restent en relatif (`/api/...`). Local seulement | — |
+| `VITE_SHOW_DEV_PAGES` | `true` en **Preview seulement**, jamais en Production : affiche les pages de développement (`/dev/composants`, EM-010) sur la dev en ligne | non |
+
+`VITE_SHOW_DEV_PAGES` ne doit **jamais** être posée en Production : sans elle, ces pages ne sont même pas dans le build. En local (`npm run dev`), elles sont toujours visibles.
 
 `REACT_GOOGLE_PLACES_API_KEY` et `VITE_GOOGLE_PLACES_API_KEY` sont d'anciens noms encore lus par
 `GooglePlacesAutocomplete.tsx` : ne pas les saisir. Ne jamais mettre de secret dans une
