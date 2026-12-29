@@ -115,7 +115,7 @@ mise en production est répétée sur une copie jetable de la prod (décision EB
 
 - Chaque fusion dans `develop` déploie la dev, et chaque fusion dans `main`
   déploie la prod. En dev, le frontend et l'API EM sont un seul projet Vercel
-  en mode Services, `espace-membre` (EM-066, [décision 0001](decisions/0001-un-projet-vercel-services.md)) ;
+  en mode Services, `espace-membre-v2` (EM-066, [décision 0001](decisions/0001-un-projet-vercel-services.md)) ;
   la prod v1 garde ses deux projets jusqu'à la mise en production.
 - La v2 est livrée en une fois : Wilfried fusionne `develop` dans `main` le
   jour de la mise en production.
