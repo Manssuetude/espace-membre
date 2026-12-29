@@ -1,0 +1,30 @@
+/*
+ * Common component tokens (EM-010). The only place where the look of the common components
+ * is set: the visual redesign (COM-027) changes these values, not the components.
+ * Values are today's colours (tailwind.config.js) as "R G B" channels, so that Tailwind can
+ * add an opacity (bg-ui-primary/10). Copied as is into the EB (EB-013).
+ */
+:root {
+  --ui-primary: 220 38 38; /* #dc2626, brand red */
+  --ui-primary-hover: 185 28 28; /* #b91c1c */
+  --ui-on-primary: 255 255 255;
+  --ui-secondary: 249 115 22; /* #f97316 */
+  --ui-accent: 59 130 246; /* #3b82f6 */
+  --ui-success: 16 185 129; /* #10b981 */
+  --ui-warning: 234 179 8; /* #eab308 */
+  --ui-danger: 239 68 68; /* #ef4444, error text and borders */
+
+  --ui-surface: 255 255 255;
+  --ui-surface-muted: 249 250 251; /* gray-50 */
+  --ui-border: 229 231 235; /* gray-200 */
+  --ui-border-strong: 209 213 219; /* gray-300 */
+  --ui-text: 17 24 39; /* gray-900 */
+  --ui-text-label: 55 65 81; /* gray-700 */
+  --ui-text-muted: 107 114 128; /* gray-500 */
+  --ui-overlay: 0 0 0;
+
+  --ui-radius: 0.75rem; /* rounded-xl */
+  --ui-radius-sm: 0.5rem;
+  --ui-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ui-target: 2.75rem; /* 44 px, minimum touch target */
+}

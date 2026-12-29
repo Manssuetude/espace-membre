@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import MemberLayout from "./components/layouts/MemberLayout";
 import AdminLayout from "./components/layouts/AdminLayout";
@@ -51,6 +52,11 @@ import Awards from "./pages/member/Awards";
 import AdminAwards from "./pages/admin/Awards";
 import AwardCeremonyPreparation from "./pages/admin/AwardCeremonyPreparation";
 import AwardCeremonyMode from "./pages/admin/AwardCeremonyMode";
+
+// Dev pages (EM-010): local dev, and the online dev when VITE_SHOW_DEV_PAGES=true (Preview
+// only, never Production). Lazy and behind a constant, so a production build leaves them out.
+const SHOW_DEV_PAGES = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEV_PAGES === "true";
+const ComposantsDemo = SHOW_DEV_PAGES ? lazy(() => import("./pages/dev/ComposantsDemo")) : null;
 
 function App() {
   return (
@@ -235,6 +241,17 @@ function App() {
         />
 
         {/* 404 Route */}
+        {ComposantsDemo && (
+          <Route
+            path="/dev/composants"
+            element={
+              <Suspense fallback={null}>
+                <ComposantsDemo />
+              </Suspense>
+            }
+          />
+        )}
+
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Router>
