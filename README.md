@@ -470,6 +470,7 @@ Modèle de branches : `main` (protégée, production) / `develop` (intégration 
 
 - `main` exige une **pull request** pour merger (pas de push direct, y compris admins) et les checks CI `frontend` + `backend` au vert
 - Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend ; compilation, migrations sur base vide et `pytest` côté backend ; recherche de secrets (gitleaks) et contrôle des messages de commit (pas de `Co-Authored-By`)
+- **Règle : seuls les auteurs humains apparaissent dans l'historique.** Jamais de ligne `Co-Authored-By` ni de signature d'outil ou d'IA dans un message de commit, même quand un assistant a aidé ([`CONTRIBUTING.md`](CONTRIBUTING.md), section « Commits »). La CI (job `commit-messages`) refuse déjà une PR ou un push qui en contient. Le 29/12/2026, l'historique a été réécrit pour retirer les deux lignes `Co-authored-by: Claude` qui y restaient : un clone fait avant cette date se supprime et se reclone, ou se remet à niveau par `git fetch` puis `git reset --hard origin/develop`, sans repousser ses anciennes branches
 - Un merge dans `main` déclenche le déploiement automatique des deux projets Vercel v1 ; un push sur `develop` déploie la dev sur le projet `espace-membre` (voir [Environnements](#environnements))
 
 ---
