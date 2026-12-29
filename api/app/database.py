@@ -33,7 +33,9 @@ APPLICATION_NAME = "espace-membre-api"
 
 
 def engine_options(database_url: str) -> dict:
-    options = {"connect_args": {"application_name": APPLICATION_NAME}}
+    # hide_parameters (EM-007): a SQL error does not copy the parameters of the statement
+    # ("[parameters: {'email_1': ...}]") into its message, hence not into the logs either.
+    options = {"connect_args": {"application_name": APPLICATION_NAME}, "hide_parameters": True}
     if make_url(database_url).port == TRANSACTION_POOLER_PORT:
         options["poolclass"] = NullPool
     else:

@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from app.core.config import settings
-from app.core.log_privacy import MaskingFormatter
+from app.core.log_privacy import MaskingFormatter, install_log_masking
 from app.dependencies import block_guests
 
 # Every handler masks e-mails and tokens (EM-007, app/core/log_privacy.py).
@@ -38,6 +38,9 @@ if not os.environ.get("VERCEL"):
         datefmt='%Y-%m-%d %H:%M:%S'
     ))
     root_logger.addHandler(file_handler)
+
+# Handlers the app did not create (uvicorn, the Vercel runtime, lastResort) mask too.
+install_log_masking()
 
 logger = logging.getLogger(__name__)
 
@@ -239,3 +242,7 @@ async def root():
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
+
+
+# Again, once every module is imported: a logger that got its own handler on import masks too.
+install_log_masking()
