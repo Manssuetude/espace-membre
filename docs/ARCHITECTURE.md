@@ -105,16 +105,18 @@ mise en production est répétée sur une copie jetable de la prod (décision EB
 |---|---|---|
 | Branche Git | `develop` | `main` |
 | Frontend EM | `dev.membre.manssuetude.com` | `membres.manssuetude.com` (l'ancien `membre.manssuetude.com` y redirige) |
-| API EM | `api-dev.manssuetude.com` | `apis.manssuetude.com` |
-| Frontend EB | à définir (EB-002) | `bureau.manssuetude.com` |
-| API EB | à définir (EB-002) | à définir (EB-002) |
+| API EM | `dev.membre.manssuetude.com/api` (même projet que le front, EM-066) | `apis.manssuetude.com` |
+| Frontend EB | `dev.bureau.manssuetude.com` | `bureau.manssuetude.com` |
+| API EB | `dev.bureau.manssuetude.com/api` | `bureau.manssuetude.com/api` (prévu, même projet que le front EB) |
 | Base Supabase | projet `manssuetude-dev` | projet `espace-membre` |
 | Mails (Resend) | domaine `dev.manssuetude.com` | domaine de production |
 | Fichiers (R2) | bucket de dev | bucket de production |
 | Comptes | comptes de test, noms des personnes du projet seulement | membres réels |
 
 - Chaque fusion dans `develop` déploie la dev, et chaque fusion dans `main`
-  déploie la prod. Le frontend et l'API EM sont deux projets Vercel séparés.
+  déploie la prod. En dev, le frontend et l'API EM sont un seul projet Vercel
+  en mode Services, `espace-membre` (EM-066, [décision 0001](decisions/0001-un-projet-vercel-services.md)) ;
+  la prod v1 garde ses deux projets jusqu'à la mise en production.
 - La v2 est livrée en une fois : Wilfried fusionne `develop` dans `main` le
   jour de la mise en production.
 - En local, l'API tourne sur `http://localhost:8000` et le front sur

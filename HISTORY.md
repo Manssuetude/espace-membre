@@ -1,5 +1,23 @@
 # Historique
 
+## 2026-12-29 · EM-066 · Un projet Vercel en Services
+
+Branche `feature/EM-066-vercel-services`, PR vers `develop`. Même topologie que l'EB.
+
+- `vercel.json` à la racine : services `web` (Vite) et `api` (FastAPI, `app.main:app`, 60 s),
+  `/api/(.*)` vers l'API, repli SPA par une règle de la racine (adresse sans extension vers
+  `index.html` de `web`), région `dub1`, cron `GET /api/v1/awards/cron/tick`. Pas
+  d'`ignoreCommand` (cassait l'installation de l'API dans l'EB) : Ignored Build Step dans le
+  tableau de bord. Pas de réécriture dans `services.web` (renvoyait les images vers `index.html`).
+- API : `/api/health` et `/api/v1/health` (lecture de `public.users`, 503 sans détail), docs sous
+  `/api/docs` hors production, `NullPool` et `application_name` sur le transaction pooler (6543),
+  Python 3.12 (`api/.python-version`).
+- Front : appels en relatif par défaut ; `VITE_BACKEND_URL` facultative, pour le local.
+- `api/vercel.json` et `web/vercel.json` gardés : `main` et les deux projets v1 n'en changent pas.
+- Docs : décision `docs/decisions/0001-un-projet-vercel-services.md` ; README, « Environnements »
+  (variables en Preview pour `develop`, création du projet, Ignored Build Step, vérifications,
+  domaine pour Bertha) ; tests `api/tests/test_vercel_services.py`.
+
 ## 2026-12-28 · EM-065 · Rôle de connexion em_api
 
 Branche `feature/EM-065-role-em-api`, PR vers `develop`.
