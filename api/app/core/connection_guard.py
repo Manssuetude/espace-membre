@@ -3,8 +3,9 @@
 DATABASE_URL is optional. When it is set (new Vercel project, EM-066), it replaces
 the URL built from DB_* / LOCAL_DB_*. With ENVIRONMENT=development, the API refuses
 to start if that URL:
-- connects as postgres (or postgres.<ref>): the API uses em_api, postgres is kept
-  for migrations;
+- connects with any role other than em_api (or em_api.<ref>): postgres is kept for
+  migrations, eb_api is the role of the Espace Bureau (EM-065: on Vercel the API once
+  started with eb_api and failed on "permission denied for table otps");
 - targets the production Supabase project.
 
 In production, postgres is still accepted while the v1 runs with it. The local
@@ -40,8 +41,8 @@ def check_database_url(environment: str, database_url: str) -> None:
         raise DatabaseUrlRefused(
             "Démarrage refusé : ENVIRONMENT=development et DATABASE_URL vise le projet Supabase de production."
         )
-    if database_user(database_url) == "postgres":
+    if database_user(database_url) != API_ROLE:
         raise DatabaseUrlRefused(
-            f"Démarrage refusé : l'API se connecte avec {API_ROLE}, jamais avec l'utilisateur postgres "
-            "(réservé aux migrations)."
+            f"Démarrage refusé : l'API se connecte avec {API_ROLE}, jamais avec un autre rôle "
+            "(postgres est réservé aux migrations, eb_api est le rôle de l'Espace Bureau)."
         )
