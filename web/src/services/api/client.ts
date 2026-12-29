@@ -5,8 +5,11 @@ import { toast } from "sonner";
 const isProduction = typeof window !== "undefined" && window.location.protocol === "https:";
 
 // Create axios instance
+// On Vercel (EM-066), the front and the API share the same address: calls stay relative
+// (/api/...). VITE_BACKEND_URL only serves locally, when npm run dev (port 5173) calls
+// uvicorn (port 8000).
 const apiClient: AxiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_BACKEND_URL || "http://localhost:8000",
+  baseURL: import.meta.env.VITE_BACKEND_URL || "",
   timeout: 30000,
   headers: {
     "Content-Type": "application/json",
