@@ -147,7 +147,7 @@ Les fichiers locaux non suivis (`.env`, `node_modules`…) ont suivi leur dossie
 
 ## Variables d'environnement
 
-Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel de dev : [Environnements](#variables-denvironnement-du-projet-espace-membre-v2-preview-branche-develop).
+Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel de dev : [Environnements](#variables-denvironnement-du-projet-espace-membre-preview-branche-develop).
 
 - **Backend** — DB (locale ou Supabase), `SECRET_KEY`, Resend (`RESEND_API_KEY`/`FROM_EMAIL`/`FROM_NAME`), CORS, R2 (`R2_*`), `FRONTEND_BASE_URL`, Google Places
 - **Frontend** — `VITE_BACKEND_URL`, `VITE_REACT_GOOGLE_PLACES_API_KEY`
@@ -163,8 +163,8 @@ Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel
 | | Dev | Prod (v1, jusqu'à la mise en production) |
 |---|---|---|
 | Branche | `develop` | `main` |
-| Projet Vercel | `espace-membre-v2`, un seul projet en mode Services (EM-066, [décision 0001](docs/decisions/0001-un-projet-vercel-services.md)) | deux projets : `espace-membre` (front, `web/`) et `espace-membre-back` (API, `api/`) |
-| Adresse | `https://dev.membre.manssuetude.com`, API sous `/api` | `https://membres.manssuetude.com` et `https://apis.manssuetude.com` |
+| Projet Vercel | `espace-membre`, un seul projet en mode Services (EM-066, [décision 0001](docs/decisions/0001-un-projet-vercel-services.md)) | deux projets : `espace-membre-front` (front, `web/`) et `espace-membre-back` (API, `api/`) |
+| Adresse | `https://dev.membre.manssuetude.com` (adresse Vercel : `https://espace-membre-dev.vercel.app`), API sous `/api` | `https://membres.manssuetude.com` et `https://apis.manssuetude.com` |
 | Base | `manssuetude-dev`, rôle `em_api` par le transaction pooler (6543) | `espace-membre`, rôle `postgres` (v1) |
 
 Le [`vercel.json`](vercel.json) de la racine décrit le projet Services : service `web` (Vite) et
@@ -178,7 +178,7 @@ a fait sauter l'installation des dépendances de l'API (« No module named 'fast
 Build Step se règle dans le tableau de bord (étape 5 ci-dessous). Un test le vérifie
 (`api/tests/test_vercel_services.py`).
 
-### Variables d'environnement du projet `espace-membre-v2` (Preview, branche `develop`)
+### Variables d'environnement du projet `espace-membre` (Preview, branche `develop`)
 
 Toutes les variables que l'API (`api/app/core/config.py`) et le front (`import.meta.env`) lisent.
 Pour chacune : environnement **Preview** seulement, champ branche = `develop`. Les valeurs
@@ -190,7 +190,7 @@ saisies que **le jour de la mise en production** : rien avant.
 | Variable | Valeur en Preview (`develop`) | Sensitive |
 |---|---|---|
 | `ENVIRONMENT` | `development` | non |
-| `DATABASE_URL` | `postgresql://em_api.jntenxczjjdrvcbwpylh:<mot de passe>@aws-0-eu-central-1.pooler.supabase.com:6543/postgres` (Bitwarden, « EM dev · em_api ») | **oui** |
+| `DATABASE_URL` | `postgresql://em_api.jntenxczjjdrvcbwpylh:<mot de passe>@aws-0-eu-central-1.pooler.supabase.com:6543/postgres` (Bitwarden, « EM dev · em_api »). L'URL d'**`em_api`**, jamais celle d'`eb_api` (le rôle de l'Espace Bureau) ni de `postgres` : l'API refuserait de démarrer | **oui** |
 | `SECRET_KEY` | générée (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`), **propre à la dev** | **oui** |
 | `CRON_SECRET` | générée de la même façon | **oui** |
 | `RESEND_API_KEY` | clé du compte Resend de dev | **oui** |
@@ -199,9 +199,9 @@ saisies que **le jour de la mise en production** : rien avant.
 | `FRONTEND_BASE_URL` | `https://dev.membre.manssuetude.com` | non |
 | `R2_ACCESS_KEY_ID` | clé du bucket de dev | **oui** |
 | `R2_SECRET_ACCESS_KEY` | secret du bucket de dev | **oui** |
-| `R2_ENDPOINT_URL` | `https://<compte>.r2.cloudflarestorage.com` du compte R2 de Manssuétude | non |
-| `R2_BUCKET_NAME` | `manssu-preprod` (bucket de dev) | non |
-| `R2_PUBLIC_BASE_URL` | adresse publique du bucket de dev | non |
+| `R2_ENDPOINT_URL` | `https://<compte>.eu.r2.cloudflarestorage.com` : le bucket de dev est en juridiction **EU**, d'où le `.eu` (sans lui, R2 ne trouve pas le bucket) | non |
+| `R2_BUCKET_NAME` | `espace-membre-dev` (bucket de dev) | non |
+| `R2_PUBLIC_BASE_URL` | peut rester **vide** : les fichiers sont servis par des liens signés | non |
 | `CORS_ALLOW_LOCAL_NETWORK` | `false` (front et API sur la même adresse : CORS inutile) | non |
 
 `SECRET_KEY` est obligatoire sur Vercel : sans elle, chaque instance de l'API en tire une au
@@ -233,14 +233,15 @@ Elle est **différente pour chaque environnement** (poste local, dev, prod).
 `GooglePlacesAutocomplete.tsx` : ne pas les saisir. Ne jamais mettre de secret dans une
 variable `VITE_*`.
 
-### Créer le projet `espace-membre-v2` (une fois, par Wilfried)
+### Créer le projet `espace-membre` (une fois, par Wilfried)
 
 Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de passe d'`em_api` posé
 (section « Rôle de connexion de l'API : `em_api` »). Ne pas toucher aux deux projets v1.
 
 1. **Vercel**, équipe Manssuétude : Add New > Project > importer `Manssuetude/espace-membre`.
-   Nom : `espace-membre-v2`. Le nom `espace-membre` est déjà pris par le projet du front v1 :
-   ne pas le renommer ni le réutiliser.
+   Nom : `espace-membre` (adresse Vercel `https://espace-membre-dev.vercel.app`). Les deux
+   projets v1 s'appellent `espace-membre-front` (front) et `espace-membre-back` (API) : ne pas
+   les toucher.
 2. **Root Directory** : la racine du dépôt (`./`), pas `web` ni `api`. **Framework Preset** :
    **Services**, à choisir dans la liste si Vercel ne le détecte pas. Aucune commande de build à
    saisir : chaque service a les siennes.
@@ -261,6 +262,12 @@ Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de 
 6. Settings > **Deployment Protection** > Vercel Authentication : **désactivé**. Sinon l'adresse de
    dev demande une connexion Vercel, et `/api/v1/health` ne répond pas.
 7. Deployments > dernier déploiement de `develop` > **Redeploy** (ou pousser sur `develop`).
+
+   **Pour mettre à jour la dev** (après un changement de variable, par exemple) : redéployer le
+   **déploiement le plus récent de `develop`**, celui du dernier commit, en haut de la liste
+   Deployments filtrée sur `develop`. Jamais un déploiement « Redeploy of … » plus ancien, ni le
+   bouton d'une notification (e-mail, Slack, GitHub) : ils reconstruisent un ancien commit, et
+   la dev revient en arrière sans que rien ne le signale.
 8. **Vérifier**, d'abord sur l'adresse `*.vercel.app` du déploiement, puis sur
    `dev.membre.manssuetude.com` une fois le domaine branché :
 
@@ -279,10 +286,10 @@ Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de 
      est enregistrée, un code vous a été envoyé. »
 
 **Pour Bertha (domaine et DNS)** : `dev.membre.manssuetude.com` doit pointer vers le nouveau
-projet `espace-membre-v2`, **à la place de l'ancien projet de dev**.
+projet `espace-membre`, **à la place de l'ancien projet de dev**.
 
 1. Vercel, ancien projet de dev : Settings > Domains > retirer `dev.membre.manssuetude.com`.
-2. Projet `espace-membre-v2` : Settings > Domains > Add > `dev.membre.manssuetude.com`,
+2. Projet `espace-membre` : Settings > Domains > Add > `dev.membre.manssuetude.com`,
    environnement **Preview**, branche `develop`. Noter l'enregistrement DNS affiché.
 3. Chez l'hébergeur DNS de `manssuetude.com` : `CNAME` `dev.membre` vers la valeur affichée par
    Vercel (la recopier exactement). Attendre « Valid Configuration » : le certificat HTTPS se crée
@@ -295,8 +302,10 @@ projet `espace-membre-v2`, **à la place de l'ancien projet de dev**.
 - `ModuleNotFoundError` (par exemple `No module named 'fastapi'`) : dépendances non installées.
   Vérifier qu'aucun `ignoreCommand` n'est revenu dans `vercel.json`, et que `api/requirements.txt`
   est lu (l'EM n'a pas de `pyproject.toml`).
-- `Démarrage refusé` (`DatabaseUrlRefused`) : `DATABASE_URL` vise la prod ou utilise `postgres`
-  au lieu d'`em_api`.
+- `Démarrage refusé` (`DatabaseUrlRefused`) : `DATABASE_URL` vise la prod, ou se connecte avec
+  un autre rôle qu'`em_api` (`postgres`, ou `eb_api`, le rôle de l'Espace Bureau).
+- `permission denied for table …` : l'API tourne avec un rôle qui n'a pas les droits de l'EM.
+  Vérifier que `DATABASE_URL` est bien celle d'`em_api`.
 - `health: database unreachable (OperationalError)` : mot de passe, hôte ou port faux. Vérifier
   le port 6543 et l'utilisateur `em_api.jntenxczjjdrvcbwpylh`.
 - Code 401 ou page de connexion Vercel : la protection des déploiements est encore active
@@ -400,7 +409,7 @@ L'API ne se connecte plus avec `postgres` mais avec **`em_api`**, créé par la 
 
 Les **migrations restent lancées avec `postgres`** : `alembic/env.py` refuse `upgrade`, `downgrade` et `stamp` connectés en `em_api`.
 
-L'API refuse de démarrer si `DATABASE_URL` est définie avec `ENVIRONMENT=development` et qu'elle se connecte avec `postgres`, ou qu'elle vise le projet de production. En `production`, `postgres` reste accepté tant que la v1 tourne. La base locale (`LOCAL_DB_*`, sans `DATABASE_URL`) n'est pas concernée. Code : [`app/core/connection_guard.py`](api/app/core/connection_guard.py).
+L'API refuse de démarrer si `DATABASE_URL` est définie avec `ENVIRONMENT=development` et qu'elle se connecte avec un autre rôle qu'`em_api` (ou `em_api.<ref>`), par exemple `postgres` ou `eb_api`, ou qu'elle vise le projet de production. En `production`, `postgres` reste accepté tant que la v1 tourne. La base locale (`LOCAL_DB_*`, sans `DATABASE_URL`) n'est pas concernée. Code : [`app/core/connection_guard.py`](api/app/core/connection_guard.py).
 
 **Mettre en place `em_api` sur la base de dev (une fois, par Wilfried, après la fusion d'EM-065) :**
 
@@ -461,7 +470,7 @@ Modèle de branches : `main` (protégée, production) / `develop` (intégration 
 
 - `main` exige une **pull request** pour merger (pas de push direct, y compris admins) et les checks CI `frontend` + `backend` au vert
 - Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend ; compilation, migrations sur base vide et `pytest` côté backend ; recherche de secrets (gitleaks) et contrôle des messages de commit (pas de `Co-Authored-By`)
-- Un merge dans `main` déclenche le déploiement automatique des deux projets Vercel v1 ; un push sur `develop` déploie la dev sur le projet `espace-membre-v2` (voir [Environnements](#environnements))
+- Un merge dans `main` déclenche le déploiement automatique des deux projets Vercel v1 ; un push sur `develop` déploie la dev sur le projet `espace-membre` (voir [Environnements](#environnements))
 
 ---
 
