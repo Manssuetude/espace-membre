@@ -14,7 +14,7 @@ projet en mode **Services** (décision 0013), qui marche en dev depuis le 28/12.
 
 ## Décision
 
-Un nouveau projet Vercel, `espace-membre`, en mode Services, décrit par le
+Un nouveau projet Vercel, `espace-membre-v2`, en mode Services, décrit par le
 [`vercel.json`](../../vercel.json) de la racine. C'est la même forme que l'EB :
 
 - service `web` (dossier `web/`, Vite), qui reçoit tout ce qui ne commence pas par `/api` ;
@@ -49,7 +49,7 @@ l'EB :
 
 ## La v1 ne change pas
 
-Les deux anciens projets (front et `espace-membre-back`) continuent de servir la v1 depuis
+Les deux anciens projets (`espace-membre` pour le front et `espace-membre-back` pour l'API) continuent de servir la v1 depuis
 `main`. Rien de leurs réglages ne change. `api/vercel.json` et `web/vercel.json` restent dans le
 dépôt : ces projets les lisent depuis leur Root Directory, et le projet Services les ignore.
 L'ancien projet de dev ne construit plus `develop` depuis le renommage des dossiers (PR #40) ;

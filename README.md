@@ -147,7 +147,7 @@ Les fichiers locaux non suivis (`.env`, `node_modules`…) ont suivi leur dossie
 
 ## Variables d'environnement
 
-Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel de dev : [Environnements](#variables-denvironnement-du-projet-espace-membre-preview-branche-develop).
+Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel de dev : [Environnements](#variables-denvironnement-du-projet-espace-membre-v2-preview-branche-develop).
 
 - **Backend** — DB (locale ou Supabase), `SECRET_KEY`, Resend (`RESEND_API_KEY`/`FROM_EMAIL`/`FROM_NAME`), CORS, R2 (`R2_*`), `FRONTEND_BASE_URL`, Google Places
 - **Frontend** — `VITE_BACKEND_URL`, `VITE_REACT_GOOGLE_PLACES_API_KEY`
@@ -163,7 +163,7 @@ Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel
 | | Dev | Prod (v1, jusqu'à la mise en production) |
 |---|---|---|
 | Branche | `develop` | `main` |
-| Projet Vercel | `espace-membre`, un seul projet en mode Services (EM-066, [décision 0001](docs/decisions/0001-un-projet-vercel-services.md)) | deux projets : front (`web/`) et `espace-membre-back` (`api/`) |
+| Projet Vercel | `espace-membre-v2`, un seul projet en mode Services (EM-066, [décision 0001](docs/decisions/0001-un-projet-vercel-services.md)) | deux projets : `espace-membre` (front, `web/`) et `espace-membre-back` (API, `api/`) |
 | Adresse | `https://dev.membre.manssuetude.com`, API sous `/api` | `https://membres.manssuetude.com` et `https://apis.manssuetude.com` |
 | Base | `manssuetude-dev`, rôle `em_api` par le transaction pooler (6543) | `espace-membre`, rôle `postgres` (v1) |
 
@@ -178,7 +178,7 @@ a fait sauter l'installation des dépendances de l'API (« No module named 'fast
 Build Step se règle dans le tableau de bord (étape 5 ci-dessous). Un test le vérifie
 (`api/tests/test_vercel_services.py`).
 
-### Variables d'environnement du projet `espace-membre` (Preview, branche `develop`)
+### Variables d'environnement du projet `espace-membre-v2` (Preview, branche `develop`)
 
 Toutes les variables que l'API (`api/app/core/config.py`) et le front (`import.meta.env`) lisent.
 Pour chacune : environnement **Preview** seulement, champ branche = `develop`. Les valeurs
@@ -230,13 +230,14 @@ Elle est **différente pour chaque environnement** (poste local, dev, prod).
 `GooglePlacesAutocomplete.tsx` : ne pas les saisir. Ne jamais mettre de secret dans une
 variable `VITE_*`.
 
-### Créer le projet `espace-membre` (une fois, par Wilfried)
+### Créer le projet `espace-membre-v2` (une fois, par Wilfried)
 
 Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de passe d'`em_api` posé
 (section « Rôle de connexion de l'API : `em_api` »). Ne pas toucher aux deux projets v1.
 
 1. **Vercel**, équipe Manssuétude : Add New > Project > importer `Manssuetude/espace-membre`.
-   Nom : `espace-membre`.
+   Nom : `espace-membre-v2`. Le nom `espace-membre` est déjà pris par le projet du front v1 :
+   ne pas le renommer ni le réutiliser.
 2. **Root Directory** : la racine du dépôt (`./`), pas `web` ni `api`. **Framework Preset** :
    **Services**, à choisir dans la liste si Vercel ne le détecte pas. Aucune commande de build à
    saisir : chaque service a les siennes.
@@ -275,10 +276,10 @@ Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de 
      est enregistrée, un code vous a été envoyé. »
 
 **Pour Bertha (domaine et DNS)** : `dev.membre.manssuetude.com` doit pointer vers le nouveau
-projet `espace-membre`, **à la place de l'ancien projet de dev**.
+projet `espace-membre-v2`, **à la place de l'ancien projet de dev**.
 
 1. Vercel, ancien projet de dev : Settings > Domains > retirer `dev.membre.manssuetude.com`.
-2. Projet `espace-membre` : Settings > Domains > Add > `dev.membre.manssuetude.com`,
+2. Projet `espace-membre-v2` : Settings > Domains > Add > `dev.membre.manssuetude.com`,
    environnement **Preview**, branche `develop`. Noter l'enregistrement DNS affiché.
 3. Chez l'hébergeur DNS de `manssuetude.com` : `CNAME` `dev.membre` vers la valeur affichée par
    Vercel (la recopier exactement). Attendre « Valid Configuration » : le certificat HTTPS se crée
@@ -457,7 +458,7 @@ Modèle de branches : `main` (protégée, production) / `develop` (intégration 
 
 - `main` exige une **pull request** pour merger (pas de push direct, y compris admins) et les checks CI `frontend` + `backend` au vert
 - Chaque push (branche ou PR) déclenche la CI : lint + format + build côté frontend ; compilation, migrations sur base vide et `pytest` côté backend ; recherche de secrets (gitleaks) et contrôle des messages de commit (pas de `Co-Authored-By`)
-- Un merge dans `main` déclenche le déploiement automatique des deux projets Vercel v1 ; un push sur `develop` déploie la dev sur le projet `espace-membre` (voir [Environnements](#environnements))
+- Un merge dans `main` déclenche le déploiement automatique des deux projets Vercel v1 ; un push sur `develop` déploie la dev sur le projet `espace-membre-v2` (voir [Environnements](#environnements))
 
 ---
 
