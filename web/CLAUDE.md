@@ -14,6 +14,7 @@ npm run dev          # Dev → http://localhost:5173
 npm run build        # tsc && vite build (le typecheck bloque le build)
 npm run preview      # Prévisualiser le build
 npm run lint         # ESLint --max-warnings 0
+npm test             # Vitest + Testing Library (EM-010)
 ```
 
 ## Architecture (chaîne de données, dépendances descendantes)
@@ -30,6 +31,7 @@ Page (src/pages/{auth,member,admin}/)
 - **`src/services/hooks/`** — hooks `use*` encapsulant `useQuery`/`useMutation`. Config globale du client dans `main.tsx` (`staleTime` 5 min, `retry` 1, `refetchOnWindowFocus` false).
 - **`src/pages/`** — pages par rôle : `auth/` (Login, VerifyOTP, InvitationPage, CompleteProfile), `member/`, `admin/`.
 - **`src/components/`** — composants réutilisables ; `layouts/` (`MemberLayout`, `AdminLayout`), `ProtectedRoute` (auth requise), `BlockGuestRoute` (bloque les invités), `admin/`, `member/`.
+- **`src/components/common/`** — composants communs (EM-010) : boutons, badges, bannières, modale, champs, états, onglets, `DataView` (tableau sur ordinateur, cartes sur téléphone). Aucun import de l'app, copiés dans l'EB : lire leur [`README.md`](src/components/common/README.md). Les nouveaux écrans les utilisent. Démonstration : `/dev/composants`.
 - **`src/contexts/`** — `AuthContext` (session, login OTP, flux invités, `useAuth`), `PageTitleContext`, `UpcomingSessionsContext`. Providers montés dans `main.tsx`.
 - **`src/types/`** — types TS par domaine. **`src/utils/`** — helpers purs (dates, ressources, library, users).
 
@@ -48,6 +50,7 @@ Le routage complet est déclaré dans `src/App.tsx`.
 
 - `VITE_BACKEND_URL` — URL de l'API (dev `http://127.0.0.1:8000`, prod `https://apis.manssuetude.com`).
 - `VITE_REACT_GOOGLE_PLACES_API_KEY` — Google Places (autocomplétion d'adresses, `GooglePlacesAutocomplete`).
+- `VITE_SHOW_DEV_PAGES` — `true` affiche les pages de dev (`/dev/composants`) dans un build : Preview seulement, jamais en Production.
 
 Les variables exposées au client **doivent** être préfixées `VITE_`.
 
