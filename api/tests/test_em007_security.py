@@ -11,7 +11,11 @@ import pytest
 
 import app.api.v1.auth as auth_routes
 import app.main as app_main
-from app.core.log_privacy import MaskingFormatter, mask_email, mask_sensitive
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
+
+import app.database as app_database
+from app.core.log_privacy import MaskingFilter, MaskingFormatter, install_log_masking, mask_email, mask_sensitive
 from app.models.otp import OTP
 from app.models.resource import Resource
 from app.services import otp_service
@@ -21,7 +25,7 @@ from app.services.auth_service import (
     send_otp_email_task,
 )
 from app.services.session_service import GUEST_ACCESS_ENDED_MESSAGE
-from tests.conftest import auth_headers, make_user
+from tests.conftest import TEST_DATABASE_URL, auth_headers, make_user
 
 
 # ---------------------------------------------------------------- resources
@@ -269,3 +273,77 @@ def test_logs_of_a_full_login_hold_no_token_nor_personal_data(client, db, sent_c
     for secret in ("toto.durand@example.com", code, token, "Durand", "session=abc", '"otp"'):
         assert secret not in logs, secret
     assert "t***@example.com" in logs
+
+
+def test_masking_covers_codes_and_secret_values():
+    masked = mask_sensitive("[parameters: {'email_1': 'toto@example.com', 'otp': 'AB12CD', 'code_1': '123456'}]")
+    assert "toto@" not in masked and "AB12CD" not in masked and "123456" not in masked
+    assert mask_sensitive("code 654321 sent") == "code ****** sent"
+    # timestamps, durations and request ids stay readable
+    assert mask_sensitive("12:00:01 [a1b2c3d4e5f6] -> 200 (12 ms)") == "12:00:01 [a1b2c3d4e5f6] -> 200 (12 ms)"
+
+
+def test_the_app_engine_hides_sql_parameters():
+    assert app_database.engine.hide_parameters is True
+    assert app_database.engine_options("postgresql://em_api:pw@localhost:6543/x")["hide_parameters"] is True
+    assert app_database.engine_options("postgresql://em_api:pw@localhost:5432/x")["hide_parameters"] is True
+
+
+SQL_ERRORS = [
+    # the parameters of the statement are copied into the error ("[parameters: {...}]")
+    "SELECT id FROM users WHERE email = :email AND no_such_column = 1",
+    # Postgres copies the value itself into its message (invalid input syntax ... "<address>")
+    "SELECT CAST(:email AS integer)",
+]
+
+
+def sql_error(engine, statement, email):
+    with engine.connect() as connection:
+        try:
+            connection.execute(text(statement), {"email": email})
+        except SQLAlchemyError as error:
+            return error
+    raise AssertionError("the statement should fail")
+
+
+@pytest.mark.parametrize("statement", SQL_ERRORS)
+def test_a_sql_error_leaves_no_full_address_in_the_logs(statement):
+    email = "toto.durand@example.com"
+    app_engine = create_engine(TEST_DATABASE_URL, **app_database.engine_options(TEST_DATABASE_URL))
+    plain_engine = create_engine(TEST_DATABASE_URL)  # no hide_parameters: masking is the only barrier
+    try:
+        hidden = sql_error(app_engine, statement, email)
+        raw = sql_error(plain_engine, statement, email)
+    finally:
+        app_engine.dispose()
+        plain_engine.dispose()
+    # hide_parameters drops the "[parameters: ...]" part. psycopg2 binds the parameters on
+    # the client, so Postgres may still quote the address in its own message ("LINE 1: ...
+    # email = '<address>'"): the masking of the logs is what removes that one.
+    assert "[parameters:" not in str(hidden) and "hide_parameters" in str(hidden)
+    assert "[parameters:" in str(raw) and email in str(raw)  # the test really puts the address in an exception
+
+    app_stream, plain_stream = io.StringIO(), io.StringIO()
+    app_handler = logging.StreamHandler(app_stream)  # formatted like the handlers of app/main.py
+    app_handler.setFormatter(MaskingFormatter("%(levelname)s %(message)s"))
+    plain_handler = logging.StreamHandler(plain_stream)  # like uvicorn or the Vercel runtime
+    plain_handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    logger = logging.getLogger("test.sql")
+    logger.addHandler(app_handler)
+    logger.addHandler(plain_handler)
+    install_log_masking()
+    try:
+        assert any(isinstance(f, MaskingFilter) for f in plain_handler.filters)
+        for error in (hidden, raw):
+            try:
+                raise error
+            except SQLAlchemyError:
+                logger.exception("request failed for %s", email)
+    finally:
+        logger.removeHandler(app_handler)
+        logger.removeHandler(plain_handler)
+
+    for logs in (app_stream.getvalue(), plain_stream.getvalue()):
+        assert "Traceback" in logs and "sqlalchemy.exc" in logs
+        assert email not in logs and "toto.durand@" not in logs
+        assert "t***@example.com" in logs

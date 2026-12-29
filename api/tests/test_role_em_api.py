@@ -88,6 +88,23 @@ def test_development_refuses_postgres(user):
         check_database_url("development", f"postgresql://{user}:pw@pooler.example.com:6543/postgres")
 
 
+@pytest.mark.parametrize("user", ["eb_api", f"eb_api.{DEV_REF}", "anon", "em_api_old", "authenticator"])
+def test_development_refuses_any_role_but_em_api(user):
+    with pytest.raises(DatabaseUrlRefused, match="em_api"):
+        check_database_url("development", f"postgresql://{user}:pw@pooler.example.com:6543/postgres")
+
+
+def test_refusal_of_eb_api_never_contains_the_url():
+    with pytest.raises(DatabaseUrlRefused) as error:
+        check_database_url("development", f"postgresql://eb_api.{DEV_REF}:SECRETPW@pooler.example.com:6543/postgres")
+    assert "SECRETPW" not in str(error.value) and "pooler.example.com" not in str(error.value)
+
+
+@pytest.mark.parametrize("user", ["em_api", f"em_api.{DEV_REF}", "EM_API"])
+def test_development_accepts_em_api(user):
+    check_database_url("development", f"postgresql://{user}:pw@pooler.example.com:6543/postgres")
+
+
 def test_development_refuses_the_production_project():
     with pytest.raises(DatabaseUrlRefused, match="production"):
         check_database_url("development", f"postgresql://em_api.{PROD_REF}:pw@pooler.example.com:6543/postgres")
