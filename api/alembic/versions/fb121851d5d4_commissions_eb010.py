@@ -24,13 +24,15 @@ public.commission_permissions:
   name "vie asso…" in can_manage_awards).
 - unique partial index: one active (not revoked) capability per commission.
 
-Data: manage_awards is given to each active commission whose name starts with
-"vie asso" (case ignored), the rule of the old code, so its members keep the
-Awards. granted_by: the oldest active super_admin, otherwise the oldest active admin.
+Data: manage_awards is given to the active commission whose name contains
+"vie asso", case and accents ignored ("Commission Vie Asso" in dev and prod), so its
+members get the Awards. More than one match: the migration fails instead of choosing.
+granted_by: the oldest active super_admin, otherwise the oldest active admin.
 
 No change of RLS nor of rights: em_api has table-level rights (27ec4af28567), the new
 columns come with them.
 """
+import unicodedata
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -49,8 +51,15 @@ NEW_CAPABILITIES = ("manage_session_plan", "manage_awards")
 # Same order and text as app/models/commission.py.
 CAPABILITIES = OLD_CAPABILITIES + NEW_CAPABILITIES
 
-# The rule of the code before EB-010 (AWARD_MANAGER_COMMISSION_PREFIX).
-AWARDS_COMMISSION_PREFIX = "vie asso"
+# Searched in the name of the active commissions, case and accents ignored.
+AWARDS_COMMISSION_NAME = "vie asso"
+
+
+def _folded(name: str) -> str:
+    """Lower case, accents removed, spaces collapsed: « Commission Vié  Àsso » -> « commission vie asso »."""
+    decomposed = unicodedata.normalize("NFKD", name or "")
+    bare = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return " ".join(bare.lower().split())
 
 
 def _in_list(values) -> str:
@@ -98,15 +107,20 @@ def upgrade() -> None:
 
     # ---- Data: manage_awards for the current « Vie asso » commission ------------
     bind = op.get_bind()
-    commissions = bind.execute(
-        sa.text(
-            "SELECT id FROM public.commissions "
-            "WHERE status = 'active' AND lower(name) LIKE :prefix ORDER BY created_at, id"
-        ),
-        {"prefix": f"{AWARDS_COMMISSION_PREFIX}%"},
-    ).scalars().all()
-    if not commissions:
+    active = bind.execute(
+        sa.text("SELECT id, name FROM public.commissions WHERE status = 'active' ORDER BY name")
+    ).all()
+    matches = [row for row in active if AWARDS_COMMISSION_NAME in _folded(row.name)]
+    if not matches:
         return
+    if len(matches) > 1:
+        names = ", ".join(f"« {row.name.strip()} »" for row in matches)
+        raise RuntimeError(
+            f"EB-010 : plusieurs commissions actives contiennent « vie asso » ({names}). "
+            "La migration ne choisit pas laquelle reçoit manage_awards : renommer ou archiver "
+            "les autres, puis relancer la migration."
+        )
+    commission_id = matches[0].id
 
     granted_by = bind.execute(
         sa.text(
@@ -122,14 +136,13 @@ def upgrade() -> None:
             "mais aucun super_admin ni admin actif ne peut figurer dans granted_by. "
             "Activer un administrateur, puis relancer la migration."
         )
-    for commission_id in commissions:
-        bind.execute(
-            sa.text(
-                "INSERT INTO public.commission_permissions (commission_id, capability, granted_by) "
-                "VALUES (:commission_id, 'manage_awards', :granted_by)"
-            ),
-            {"commission_id": commission_id, "granted_by": granted_by},
-        )
+    bind.execute(
+        sa.text(
+            "INSERT INTO public.commission_permissions (commission_id, capability, granted_by) "
+            "VALUES (:commission_id, 'manage_awards', :granted_by)"
+        ),
+        {"commission_id": commission_id, "granted_by": granted_by},
+    )
 
 
 def downgrade() -> None:
