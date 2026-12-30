@@ -3,9 +3,10 @@ import { useRateSession } from "../../services/hooks/useSessions";
 
 interface SessionRatingFormProps {
   sessionId: string;
+  deadline?: string | null; // EM-020: last moment to give one's opinion
 }
 
-const SessionRatingForm = ({ sessionId }: SessionRatingFormProps) => {
+const SessionRatingForm = ({ sessionId, deadline }: SessionRatingFormProps) => {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const rateSessionMutation = useRateSession();
@@ -39,7 +40,8 @@ const SessionRatingForm = ({ sessionId }: SessionRatingFormProps) => {
         Noter la session
       </h3>
       <p className="text-sm text-gray-600 mb-4">
-        Partagez votre expérience pour aider à améliorer les futures sessions
+        Partagez votre expérience pour aider à améliorer les futures sessions. Votre avis est facultatif et anonyme
+        {deadline ? `, à donner avant le ${new Date(deadline).toLocaleDateString("fr-FR")}` : ""}.
       </p>
 
       <div className="mb-4">
