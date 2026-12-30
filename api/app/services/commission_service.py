@@ -9,8 +9,6 @@ from app.services.email_service import ResendEmailService
 from app.models.commission import Commission, CommissionMember, CommissionApplication
 from app.models.user import User
 from app.schemas.commission import (
-    CreateCommissionRequest,
-    UpdateCommissionRequest,
     CommissionSummaryResponse,
     CommissionDetailResponse,
     CommissionMemberResponse,
@@ -33,7 +31,8 @@ class CommissionService:
         list_cache.invalidate_pattern("commissions_list")
         list_cache.invalidate_pattern("commission_detail")
     
-    # ============ Commission CRUD (Super Admin) ============
+    # ============ Commissions (read) ============
+    # Written by the Espace Bureau since EM-026 step 1 (creation, team, leader, archiving).
     
     def get_commissions(
         self,
@@ -98,139 +97,10 @@ class CommissionService:
             include_applications=include_applications
         )
     
-    def create_commission(self, data: CreateCommissionRequest) -> CommissionDetailResponse:
-        """Create a new commission (super admin only)"""
-        commission = Commission(
-            name=data.name,
-            description=data.description,
-            max_members=data.maxMembers,
-            status="active"
-        )
-        self.db.add(commission)
-        self.db.commit()
-        self.db.refresh(commission)
-        self._invalidate_cache()
-        return self._commission_to_detail(commission)
-    
-    def update_commission(
-        self,
-        commission_id: str,
-        data: UpdateCommissionRequest,
-        current_user_id: str
-    ) -> Tuple[Optional[CommissionDetailResponse], Optional[str]]:
-        """
-        Update commission details (super admin or leader).
-        Returns (result, error_message).
-        """
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return None, "Commission not found"
-        
-        # Check authorization: current user must be super_admin or leader
-        current_user = self.db.query(User).filter(User.id == current_user_id).first()
-        is_super_admin = current_user and current_user.role == "super_admin"
-        is_leader = str(commission.leader_id) == current_user_id if commission.leader_id else False
-        
-        if not is_super_admin and not is_leader:
-            return None, "Not authorized to update this commission"
-        
-        # Only super_admin can change status
-        if data.status is not None and not is_super_admin:
-            return None, "Only super admins can change commission status"
-        
-        if data.name is not None:
-            # Check uniqueness
-            existing = self.db.query(Commission).filter(
-                Commission.name == data.name,
-                Commission.id != commission_id
-            ).first()
-            if existing:
-                return None, "A commission with this name already exists"
-            commission.name = data.name
-        
-        if data.description is not None:
-            commission.description = data.description
-        
-        if data.maxMembers is not None:
-            commission.max_members = data.maxMembers
-        
-        if data.status is not None:
-            commission.status = data.status
-        
-        commission.updated_at = datetime.utcnow()
-        self.db.commit()
-        self.db.refresh(commission)
-        self._invalidate_cache()
-        
-        return self._commission_to_detail(commission, current_user_id=current_user_id), None
-    
-    def delete_commission(self, commission_id: str) -> bool:
-        """Delete a commission (super admin only)"""
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return False
-        
-        self.db.delete(commission)
-        self.db.commit()
-        self._invalidate_cache()
-        return True
-    
-    # ============ Leader Management (Super Admin) ============
-    
-    def assign_leader(
-        self,
-        commission_id: str,
-        user_id: str
-    ) -> Tuple[Optional[CommissionDetailResponse], Optional[str]]:
-        """Assign a leader to a commission (super admin only)"""
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return None, "Commission not found"
-        
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if not user:
-            return None, "User not found"
-        
-        if user.status != "active":
-            return None, "Cannot assign an inactive user as leader"
-        
-        if user.role == "guest":
-            return None, "Guests cannot be commission leaders"
-        
-        commission.leader_id = UUID(user_id)
-        commission.updated_at = datetime.utcnow()
-        
-        # If leader is not already a member, add them
-        existing_member = self._active_membership(commission_id, user_id)
-        
-        if not existing_member:
-            member = CommissionMember(
-                commission_id=UUID(commission_id),
-                user_id=UUID(user_id)
-            )
-            self.db.add(member)
-        
-        self.db.commit()
-        self.db.refresh(commission)
-        self._invalidate_cache()
-        
-        return self._commission_to_detail(commission), None
-    
-    def remove_leader(self, commission_id: str) -> Tuple[Optional[CommissionDetailResponse], Optional[str]]:
-        """Remove the leader from a commission (super admin only)"""
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return None, "Commission not found"
-        
-        commission.leader_id = None
-        commission.updated_at = datetime.utcnow()
-        self.db.commit()
-        self.db.refresh(commission)
-        self._invalidate_cache()
-        
-        return self._commission_to_detail(commission), None
-    
-    # ============ Application Management ============
+    # ============ Applications ============
+    # Applying and withdrawing stay in the EM. get_applications, approve_application and
+    # reject_application are transitional (EM-026 step 1): they go with EB-023, when the
+    # Espace Bureau decides the applications.
     
     def apply_to_commission(
         self,
@@ -437,85 +307,6 @@ class CommissionService:
         ).filter(CommissionApplication.id == application_id).first()
         
         return self._application_to_response(application), None
-    
-    # ============ Member Management ============
-    
-    def add_member(
-        self,
-        commission_id: str,
-        user_id: str
-    ) -> Tuple[Optional[CommissionMemberResponse], Optional[str]]:
-        """Add a member directly to a commission (super admin or leader)"""
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return None, "Commission not found"
-        
-        if commission.status != "active":
-            return None, "Cannot add members to an archived commission"
-        
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if not user:
-            return None, "User not found"
-        
-        if user.status != "active":
-            return None, "Cannot add an inactive user"
-        
-        if user.role == "guest":
-            return None, "Guests cannot be commission members"
-        
-        # Check if already a member
-        existing_member = self._active_membership(commission_id, user_id)
-        if existing_member:
-            return None, "User is already a member of this commission"
-        
-        # Check max members
-        if commission.max_members:
-            current_count = self._active_member_count(commission_id)
-            if current_count >= commission.max_members:
-                return None, "Commission has reached maximum member capacity"
-        
-        # Add member
-        member = CommissionMember(
-            commission_id=UUID(commission_id),
-            user_id=UUID(user_id)
-        )
-        self.db.add(member)
-        self.db.commit()
-        self.db.refresh(member)
-        self._invalidate_cache()
-        
-        # Reload with user
-        member = self.db.query(CommissionMember).options(
-            joinedload(CommissionMember.user)
-        ).filter(CommissionMember.id == member.id).first()
-        
-        return self._member_to_response(member), None
-    
-    def remove_member(
-        self,
-        commission_id: str,
-        user_id: str,
-        remover_id: str
-    ) -> Tuple[bool, Optional[str]]:
-        """Remove a member from a commission (super admin or leader)"""
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return False, "Commission not found"
-        
-        # Cannot remove the leader via this endpoint
-        if commission.leader_id and str(commission.leader_id) == user_id:
-            return False, "Cannot remove the commission leader. Use the remove leader endpoint instead."
-        
-        # Only the current row: a former membership (left_at set) is history, never removed here.
-        member = self._active_membership(commission_id, user_id)
-        
-        if not member:
-            return False, "User is not a member of this commission"
-        
-        self.db.delete(member)
-        self.db.commit()
-        self._invalidate_cache()
-        return True, None
     
     # ============ User-facing endpoints ============
     

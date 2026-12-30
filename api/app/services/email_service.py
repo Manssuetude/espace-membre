@@ -1566,7 +1566,7 @@ class ResendEmailService:
                 "Commission": commission_name
             },
             action_text="Voir la candidature",
-            action_url=f"{frontend_url}/admin/commissions"
+            action_url=f"{frontend_url}/association/commissions/{commission_id}"
         )
         return self._send_email(
             to_email=to_email,

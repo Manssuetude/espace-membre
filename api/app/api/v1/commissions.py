@@ -3,13 +3,9 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.database import get_db
-from app.dependencies import get_current_user, get_current_super_admin
+from app.dependencies import get_current_user
 from app.schemas.common import APIResponse
 from app.schemas.commission import (
-    CreateCommissionRequest,
-    UpdateCommissionRequest,
-    AssignLeaderRequest,
-    AddMemberRequest,
     CreateApplicationRequest,
     RejectApplicationRequest,
 )
@@ -38,24 +34,6 @@ async def list_commissions(
         status=status_filter, page=page, limit=limit, current_user_id=str(current_user.id)
     )
     return APIResponse(success=True, data=result.model_dump())
-
-
-@router.post("", response_model=APIResponse)
-async def create_commission(
-    data: CreateCommissionRequest,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_super_admin),
-):
-    """
-    Create a new commission (super admin only).
-    """
-    service = CommissionService(db)
-    commission = service.create_commission(data)
-    return APIResponse(
-        success=True,
-        data=commission.model_dump(by_alias=True),
-        message="Commission créée avec succès",
-    )
 
 
 # ============ /me Routes (must come before /{commission_id} routes) ============
@@ -116,96 +94,11 @@ async def get_commission(
     return APIResponse(success=True, data=result.model_dump(by_alias=True))
 
 
-@router.patch("/{commission_id}", response_model=APIResponse)
-async def update_commission(
-    commission_id: str,
-    data: UpdateCommissionRequest,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-):
-    """
-    Update commission details (super admin or commission leader).
-    """
-    service = CommissionService(db)
-    result, error = service.update_commission(commission_id, data, str(current_user.id))
-    if error:
-        if error == "Commission not found":
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
-        if error == "Not authorized to update this commission":
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=error)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
-    return APIResponse(
-        success=True,
-        data=result.model_dump(by_alias=True),
-        message="Commission mise à jour avec succès",
-    )
-
-
-@router.delete("/{commission_id}", response_model=APIResponse)
-async def delete_commission(
-    commission_id: str,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_super_admin),
-):
-    """
-    Delete a commission (super admin only).
-    """
-    service = CommissionService(db)
-    success = service.delete_commission(commission_id)
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Commission not found"
-        )
-    return APIResponse(success=True, message="Commission supprimée avec succès")
-
-
-# ============ Leader Management ============
-
-
-@router.put("/{commission_id}/leader", response_model=APIResponse)
-async def assign_leader(
-    commission_id: str,
-    data: AssignLeaderRequest,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_super_admin),
-):
-    """
-    Assign a leader to a commission (super admin only).
-    """
-    service = CommissionService(db)
-    result, error = service.assign_leader(commission_id, data.userId)
-    if error:
-        if error == "Commission not found" or error == "User not found":
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
-    return APIResponse(
-        success=True,
-        data=result.model_dump(by_alias=True),
-        message="Leader assigné avec succès",
-    )
-
-
-@router.delete("/{commission_id}/leader", response_model=APIResponse)
-async def remove_leader(
-    commission_id: str,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_super_admin),
-):
-    """
-    Remove the leader from a commission (super admin only).
-    """
-    service = CommissionService(db)
-    result, error = service.remove_leader(commission_id)
-    if error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
-    return APIResponse(
-        success=True,
-        data=result.model_dump(by_alias=True),
-        message="Leader retiré avec succès",
-    )
-
-
-# ============ Application Management ============
+# ============ Application decisions (transitional) ============
+# EM-026 step 1: the admin of the commissions left the EM for the Espace Bureau, except
+# these three routes (list, approve, reject), kept with the same guards because the EB
+# cannot decide an application yet. They go, with the « Candidatures » tab of the v1
+# admin screen, with EB-023 (applications to the commissions, lot 1 on the EB side).
 
 
 @router.get("/{commission_id}/applications", response_model=APIResponse)
@@ -347,65 +240,3 @@ async def withdraw_application(
     if error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
     return APIResponse(success=True, message="Candidature retirée avec succès")
-
-
-# ============ Member Management ============
-
-
-@router.post("/{commission_id}/members", response_model=APIResponse)
-async def add_member(
-    commission_id: str,
-    data: AddMemberRequest,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-):
-    """
-    Add a member directly to a commission (super admin or commission leader).
-    Bypasses the application workflow.
-    """
-    service = CommissionService(db)
-    
-    # Check authorization
-    if not service.is_leader_or_super_admin(commission_id, str(current_user.id)):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to add members to this commission"
-        )
-    
-    result, error = service.add_member(commission_id, data.userId)
-    if error:
-        if "not found" in error.lower():
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
-    return APIResponse(
-        success=True,
-        data=result.model_dump(by_alias=True),
-        message="Membre ajouté avec succès",
-    )
-
-
-@router.delete("/{commission_id}/members/{user_id}", response_model=APIResponse)
-async def remove_member(
-    commission_id: str,
-    user_id: str,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-):
-    """
-    Remove a member from a commission (super admin or commission leader).
-    """
-    service = CommissionService(db)
-    
-    # Check authorization
-    if not service.is_leader_or_super_admin(commission_id, str(current_user.id)):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to remove members from this commission"
-        )
-    
-    success, error = service.remove_member(commission_id, user_id, str(current_user.id))
-    if error:
-        if "not found" in error.lower():
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
-    return APIResponse(success=True, message="Membre retiré avec succès")
