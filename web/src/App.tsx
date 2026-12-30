@@ -216,8 +216,9 @@ function App() {
           <Route path="commissions/:id" element={<AdminCommissionDetail />} />
         </Route>
 
-        {/* Awards organization routes: admins AND non-admin members of the "Vie asso" commission
-            can reach these (and only these) admin-space pages - see ProtectedRoute's allowAwardManager. */}
+        {/* Awards organization routes: admins AND non-admin members of a commission holding the
+            manage_awards capability (GET /awards/am-i-award-manager) can reach these (and only
+            these) admin-space pages - see ProtectedRoute's allowAwardManager. */}
         <Route
           path="/admin"
           element={

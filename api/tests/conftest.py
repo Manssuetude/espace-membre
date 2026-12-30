@@ -34,7 +34,7 @@ from app.database import Base, get_db  # noqa: E402
 from app.main import app as fastapi_app  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
 from app.models.user import User  # noqa: E402
-from app.models.commission import Commission, CommissionMember  # noqa: E402
+from app.models.commission import Commission, CommissionMember, CommissionPermission  # noqa: E402
 
 
 def _grant_em_api_rights():
@@ -207,12 +207,25 @@ def make_user(db, role="member", status="active", email=None):
     return user
 
 
-def make_award_manager_commission_member(db):
-    """A plain member whose active "Vie asso" commission membership grants Awards-manager rights."""
+def grant_capability(commission_id, capability, granted_by, revoked_at=None):
+    """Give a capability to a commission the way the EB does (EB-010): written by the
+    schema owner, since em_api only reads commission_permissions."""
+    with test_engine.begin() as connection:
+        connection.execute(
+            CommissionPermission.__table__.insert().values(
+                commission_id=commission_id, capability=capability,
+                granted_by=granted_by, revoked_at=revoked_at,
+            )
+        )
+
+
+def make_award_manager_commission_member(db, name="Événements"):
+    """A plain member of an active commission that holds the manage_awards capability
+    (EB-010): Awards-manager rights, whatever the commission's name."""
     user = make_user(db, role="member")
     commission = Commission(
         id=uuid.uuid4(),
-        name="Vie asso",
+        name=name,
         status="active",
         created_at=datetime.utcnow(),
         updated_at=datetime.utcnow(),
@@ -221,6 +234,8 @@ def make_award_manager_commission_member(db):
     db.commit()
     db.add(CommissionMember(id=uuid.uuid4(), commission_id=commission.id, user_id=user.id))
     db.commit()
+    # granted_by: any user (FK); the member itself, so no extra admin appears in the test.
+    grant_capability(commission.id, "manage_awards", granted_by=user.id)
     db.refresh(user)
     return user
 

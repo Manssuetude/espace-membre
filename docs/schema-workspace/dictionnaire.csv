@@ -19,6 +19,13 @@ public,otps,"Existante, modifiée",locked_until,timestamptz,Non,,,,Blocage aprè
 public,otps,"Existante, modifiée",code,varchar,Non,,Supprimée à la MEP,,Ancien code en clair (v1),Non,EM
 public,commissions,"Existante, modifiée",kind,text,Oui,'commission',"CHECK kind IN ('commission','bureau') ; une seule ligne bureau",,Le Bureau existe comme une commission pour recevoir les dépenses générales,Non,EB
 public,commissions,"Existante, modifiée",leader_id,uuid,Non,,"Gardée pour la v1, recopiée dans commission_members.role à la MEP",public.users.id,Ancien responsable unique,Non,EB
+public,commissions,"Existante, modifiée",applications_open,boolean,Oui,true,,,"Candidatures ouvertes (EB-010). Pas encore lue par l'EM (EM-015)",Non,EB
+public,commissions,"Existante, modifiée",whatsapp_url,text,Non,,,,"Lien du groupe WhatsApp (EB-010). Jamais montré aux non-membres ; pas encore renvoyé par l'API de l'EM (EM-015)",Non,EB
+public,commissions,"Existante, modifiée",drive_url,text,Non,,,,Lien du dossier Drive de la commission (EB-010),Non,EB
+public,commissions,"Existante, modifiée",google_group_email,text,Non,,,,Adresse du groupe Google de la commission (EB-010),Non,EB
+public,commissions,"Existante, modifiée",archived_at,timestamptz,Non,,"CHECK archived_by et archive_reason vides si archived_at est vide ; pas liée à status (l'admin v1 archive sans raison)",,Archivage de la commission (EB-010),Non,EB
+public,commissions,"Existante, modifiée",archived_by,uuid,Non,,"FK, ON DELETE SET NULL",public.users.id,Qui a archivé la commission,Non,EB
+public,commissions,"Existante, modifiée",archive_reason,text,Non,,CHECK jamais vide ni blanc (btrim),,Raison de l'archivage,Non,EB
 public,commission_members,"Existante, modifiée",role,text,Oui,'member',"CHECK role IN ('leader','vice','member') ; un seul leader et un seul vice actifs par commission (index unique partiel where left_at is null)",,"Responsable, vice-responsable ou membre",Non,EB
 public,commission_members,"Existante, modifiée",left_at,timestamptz,Non,,"UNIQUE (commission_id, user_id) where left_at is null",,Départ ou changement de rôle : la ligne est fermée et une nouvelle est ouverte,Non,EB
 public,session_registrations,"Existante, modifiée",source,text,Oui,'app',"CHECK source IN ('app','on_site')",,Inscrit dans l'app ou ajouté sur place par le Bureau,Non,"EM (inscription), EB (inscrit sur place)"
@@ -39,7 +46,7 @@ public,member_consents,Nouvelle,text_version,text,Non,,,,Version du texte accept
 public,member_consents,Nouvelle,created_at,timestamptz,Oui,now(),,,Date du choix,Non,EM
 public,commission_permissions,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
 public,commission_permissions,Nouvelle,commission_id,uuid,Oui,,FK,public.commissions.id,Commission,Non,EB
-public,commission_permissions,Nouvelle,capability,text,Oui,,"CHECK IN ('publish_session_resources','publish_minutes')",,Ex. Ressources : déposer les ressources des séances ; Restitution : déposer les comptes rendus,Non,EB
+public,commission_permissions,Nouvelle,capability,text,Oui,,"CHECK IN ('publish_session_resources','publish_minutes','manage_session_plan','manage_awards') ; UNIQUE (commission_id, capability) where revoked_at is null",,"publish_session_resources : déposer les ressources des séances ; publish_minutes : déposer les comptes rendus ; manage_session_plan : Activités, plan de séance et groupes de travail ; manage_awards : gestion des Awards, pour les membres actuels et le responsable d'une commission active (EB-010, remplace la commission repérée par son nom « Vie asso »)",Non,EB
 public,commission_permissions,Nouvelle,granted_by,uuid,Oui,,FK,public.users.id,Qui l'a donnée,Non,EB
 public,commission_permissions,Nouvelle,revoked_at,timestamptz,Non,,,,Retrait de la capacité,Non,EB
 public,commission_permissions,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB

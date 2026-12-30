@@ -2,6 +2,8 @@
 
 > **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écarts v2 : le responsable n'est plus `commissions.leader_id` mais `commission_members.role = leader` ; les candidatures sont envoyées depuis l'EM et décidées dans l'EB.
 
+> **Membres actuels (EB-010).** L'EB ferme une ligne de `commission_members` (`left_at`) au lieu de la supprimer. Dans l'EM, seules les lignes où `left_at` est vide sont des membres : listes, détail, nombre de membres, `isMember`, « mes commissions », contrôle « déjà membre » et `maxMembers`. Une personne partie peut recandidater ou être rajoutée, sur une nouvelle ligne ; l'ancienne reste comme historique. Le retrait d'un membre ne vise que sa ligne active. Les colonnes ajoutées par EB-010 (`applications_open`, liens, archivage) ne sont pas encore renvoyées (EM-015).
+
 Base URL: `/api/v1/commissions`
 
 All endpoints require authentication via Bearer token in the `Authorization` header.

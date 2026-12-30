@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from app.models.award import AwardCategory, AwardNomination, AwardCandidate, AwardVote, AwardWinner, AwardSettings
 from app.models.user_award import UserAwardWin
 from app.models.user import User
-from app.models.commission import Commission, CommissionMember
+from app.models.commission import Commission, CommissionMember, CommissionPermission
 from app.models.session import Session as SessionModel
 from app.schemas.award import (
     NominateRequest,
@@ -31,26 +31,37 @@ from app.services.bulk_email_service import BulkEmailService
 from app.services.user_award_service import UserAwardService
 
 
-# Les membres de cette commission (et son responsable) gèrent les Awards avec les
-# admins : catégories, clôture des nominations, liste finale. Repérée par son nom,
-# sans tenir compte de la casse : « Vie asso », « Vie associative »…
-AWARD_MANAGER_COMMISSION_PREFIX = "vie asso"
+# Capacité qui donne la gestion des Awards à une commission (EB-010), donnée par le
+# Bureau dans l'EB : ses membres actuels et son responsable gèrent les Awards avec les
+# admins (catégories, clôture des nominations, liste finale). Jamais le nom de la commission.
+AWARDS_CAPABILITY = "manage_awards"
 
 # How long before the vote closes the "last chance to vote" reminder may go out (see send_vote_reminder_if_due).
 REMINDER_HOURS_BEFORE_VOTE_END = 30
 
 
 def can_manage_awards(db: Session, user: User) -> bool:
-    """admin, super_admin, or member/leader of the active « Vie asso » commission."""
+    """admin, super_admin, or a current member (left_at empty) or the leader of an active
+    commission that holds the manage_awards capability, not revoked (EB-010)."""
     if user.role in ["admin", "super_admin"]:
         return True
+    current_member = (
+        db.query(CommissionMember.id)
+        .filter(
+            CommissionMember.commission_id == Commission.id,
+            CommissionMember.user_id == user.id,
+            CommissionMember.left_at.is_(None),
+        )
+        .exists()
+    )
     return (
         db.query(Commission.id)
-        .outerjoin(CommissionMember, CommissionMember.commission_id == Commission.id)
+        .join(CommissionPermission, CommissionPermission.commission_id == Commission.id)
         .filter(
             Commission.status == "active",
-            func.lower(Commission.name).like(f"{AWARD_MANAGER_COMMISSION_PREFIX}%"),
-            or_(CommissionMember.user_id == user.id, Commission.leader_id == user.id),
+            CommissionPermission.capability == AWARDS_CAPABILITY,
+            CommissionPermission.revoked_at.is_(None),
+            or_(Commission.leader_id == user.id, current_member),
         )
         .first()
         is not None

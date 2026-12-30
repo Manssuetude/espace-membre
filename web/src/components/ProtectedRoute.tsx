@@ -5,7 +5,7 @@ import { useIsAwardManager } from "../services/hooks/useAwards";
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiredRole?: "member" | "admin";
-  /** Also admits a non-admin Awards manager (Vie asso) on an admin-gated route. */
+  /** Also admits a non-admin Awards manager (commission with manage_awards) on an admin-gated route. */
   allowAwardManager?: boolean;
 }
 

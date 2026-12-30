@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Text, DateTime, ForeignKey, Index, CheckConstraint, text
+from sqlalchemy import Boolean, Column, String, Integer, Text, DateTime, ForeignKey, Index, CheckConstraint, and_, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -20,12 +20,36 @@ class Commission(Base):
     leader_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     status = Column(String(20), nullable=False, default="active")  # active, archived
     kind = Column(Text, nullable=False, server_default=text("'commission'"))  # commission, bureau (v2)
+    # EB-010, written by the EB. Not returned by the API of the EM yet (EM-015): the
+    # WhatsApp link must not reach non-members.
+    applications_open = Column(Boolean, nullable=False, server_default=text("true"))
+    whatsapp_url = Column(Text, nullable=True)
+    drive_url = Column(Text, nullable=True)
+    google_group_email = Column(Text, nullable=True)
+    archived_at = Column(DateTime(timezone=True), nullable=True)
+    archived_by = Column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_commissions_archived_by"),
+        nullable=True,
+    )
+    archive_reason = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     
     # Relationships
     leader = relationship("User", foreign_keys=[leader_id], backref="led_commissions")
+    # Every row, history included. Owns the rows (cascade): never filter it.
     members = relationship("CommissionMember", back_populates="commission", cascade="all, delete-orphan")
+    # Current members only (left_at empty, EB-010). Read-only: no cascade, so a former
+    # member's row is never deleted because it is filtered out here.
+    active_members = relationship(
+        "CommissionMember",
+        primaryjoin=lambda: and_(
+            CommissionMember.commission_id == Commission.id,
+            CommissionMember.left_at.is_(None),
+        ),
+        viewonly=True,
+    )
     applications = relationship("CommissionApplication", back_populates="commission", cascade="all, delete-orphan")
 
     __table_args__ = (
@@ -33,6 +57,14 @@ class Commission(Base):
         Index('idx_commissions_status', 'status'),
         CheckConstraint("kind IN ('commission','bureau')", name="ck_commissions_kind"),
         Index('uq_commissions_single_bureau', 'kind', unique=True, postgresql_where=text("kind = 'bureau'")),
+        CheckConstraint(
+            "archived_at IS NOT NULL OR (archived_by IS NULL AND archive_reason IS NULL)",
+            name="ck_commissions_archive_fields",
+        ),
+        CheckConstraint(
+            "archive_reason IS NULL OR btrim(archive_reason) <> ''",
+            name="ck_commissions_archive_reason_not_blank",
+        ),
     )
 
 
@@ -106,14 +138,21 @@ class CommissionPermission(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     commission_id = Column(UUID(as_uuid=True), ForeignKey("commissions.id"), nullable=False, index=True)
-    capability = Column(Text, nullable=False)  # publish_session_resources, publish_minutes
+    # publish_session_resources, publish_minutes, manage_session_plan (Activités: session
+    # plan and work groups), manage_awards (management of the Awards, EB-010)
+    capability = Column(Text, nullable=False)
     granted_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
     __table_args__ = (
         CheckConstraint(
-            "capability IN ('publish_session_resources','publish_minutes')",
+            "capability IN ('publish_session_resources','publish_minutes','manage_session_plan','manage_awards')",
             name="ck_commission_permissions_capability",
+        ),
+        # One active (not revoked) capability per commission (EB-010).
+        Index(
+            'uq_commission_permissions_active', 'commission_id', 'capability',
+            unique=True, postgresql_where=text("revoked_at IS NULL"),
         ),
     )

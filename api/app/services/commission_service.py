@@ -50,7 +50,7 @@ class CommissionService:
         
         query = self.db.query(Commission).options(
             joinedload(Commission.leader),
-            joinedload(Commission.members),
+            joinedload(Commission.active_members),
             joinedload(Commission.applications)
         )
         
@@ -84,7 +84,7 @@ class CommissionService:
         """Get commission by ID with full details"""
         commission = self.db.query(Commission).options(
             joinedload(Commission.leader),
-            joinedload(Commission.members).joinedload(CommissionMember.user),
+            joinedload(Commission.active_members).joinedload(CommissionMember.user),
             joinedload(Commission.applications).joinedload(CommissionApplication.user),
             joinedload(Commission.applications).joinedload(CommissionApplication.reviewed_by)
         ).filter(Commission.id == commission_id).first()
@@ -201,10 +201,7 @@ class CommissionService:
         commission.updated_at = datetime.utcnow()
         
         # If leader is not already a member, add them
-        existing_member = self.db.query(CommissionMember).filter(
-            CommissionMember.commission_id == commission_id,
-            CommissionMember.user_id == user_id
-        ).first()
+        existing_member = self._active_membership(commission_id, user_id)
         
         if not existing_member:
             member = CommissionMember(
@@ -250,10 +247,7 @@ class CommissionService:
             return None, "This commission is not accepting applications"
         
         # Check if user is already a member
-        existing_member = self.db.query(CommissionMember).filter(
-            CommissionMember.commission_id == commission_id,
-            CommissionMember.user_id == user_id
-        ).first()
+        existing_member = self._active_membership(commission_id, user_id)
         if existing_member:
             return None, "You are already a member of this commission"
         
@@ -370,9 +364,7 @@ class CommissionService:
         
         # Check max members
         if commission.max_members:
-            current_count = self.db.query(CommissionMember).filter(
-                CommissionMember.commission_id == commission_id
-            ).count()
+            current_count = self._active_member_count(commission_id)
             if current_count >= commission.max_members:
                 return None, "Commission has reached maximum member capacity"
         
@@ -472,18 +464,13 @@ class CommissionService:
             return None, "Guests cannot be commission members"
         
         # Check if already a member
-        existing_member = self.db.query(CommissionMember).filter(
-            CommissionMember.commission_id == commission_id,
-            CommissionMember.user_id == user_id
-        ).first()
+        existing_member = self._active_membership(commission_id, user_id)
         if existing_member:
             return None, "User is already a member of this commission"
         
         # Check max members
         if commission.max_members:
-            current_count = self.db.query(CommissionMember).filter(
-                CommissionMember.commission_id == commission_id
-            ).count()
+            current_count = self._active_member_count(commission_id)
             if current_count >= commission.max_members:
                 return None, "Commission has reached maximum member capacity"
         
@@ -519,10 +506,8 @@ class CommissionService:
         if commission.leader_id and str(commission.leader_id) == user_id:
             return False, "Cannot remove the commission leader. Use the remove leader endpoint instead."
         
-        member = self.db.query(CommissionMember).filter(
-            CommissionMember.commission_id == commission_id,
-            CommissionMember.user_id == user_id
-        ).first()
+        # Only the current row: a former membership (left_at set) is history, never removed here.
+        member = self._active_membership(commission_id, user_id)
         
         if not member:
             return False, "User is not a member of this commission"
@@ -537,8 +522,8 @@ class CommissionService:
     def get_my_commissions(self, user_id: str) -> List[MyCommissionResponse]:
         """Get commissions the user is a member of"""
         memberships = self.db.query(CommissionMember).options(
-            joinedload(CommissionMember.commission).joinedload(Commission.members)
-        ).filter(CommissionMember.user_id == user_id).all()
+            joinedload(CommissionMember.commission).joinedload(Commission.active_members)
+        ).filter(CommissionMember.user_id == user_id, CommissionMember.left_at.is_(None)).all()
         
         result = []
         for membership in memberships:
@@ -549,7 +534,7 @@ class CommissionService:
                 description=commission.description,
                 status=commission.status,
                 isLeader=str(commission.leader_id) == user_id if commission.leader_id else False,
-                memberCount=len(commission.members),
+                memberCount=len(commission.active_members),
                 joinedAt=membership.joined_at.isoformat() if membership.joined_at else datetime.utcnow().isoformat()
             ))
         
@@ -577,6 +562,23 @@ class CommissionService:
             for a in applications
         ]
     
+    # ============ Current members (EB-010) ============
+    # The EB closes a membership (left_at) instead of deleting it: only rows with an
+    # empty left_at are members. Former rows stay as history.
+
+    def _active_membership(self, commission_id: str, user_id: str) -> Optional[CommissionMember]:
+        return self.db.query(CommissionMember).filter(
+            CommissionMember.commission_id == commission_id,
+            CommissionMember.user_id == user_id,
+            CommissionMember.left_at.is_(None),
+        ).first()
+
+    def _active_member_count(self, commission_id: str) -> int:
+        return self.db.query(CommissionMember).filter(
+            CommissionMember.commission_id == commission_id,
+            CommissionMember.left_at.is_(None),
+        ).count()
+
     # ============ Authorization Helpers ============
     
     def is_leader_or_super_admin(self, commission_id: str, user_id: str) -> bool:
@@ -633,7 +635,7 @@ class CommissionService:
             description=commission.description,
             status=commission.status,
             maxMembers=commission.max_members,
-            memberCount=len(commission.members) if commission.members else 0,
+            memberCount=len(commission.active_members),
             pendingApplicationsCount=pending_count,
             leader=self._user_to_summary(commission.leader) if commission.leader else None,
             createdAt=commission.created_at.isoformat() if commission.created_at else datetime.utcnow().isoformat(),
@@ -656,7 +658,7 @@ class CommissionService:
         
         if current_user_id:
             is_leader = str(commission.leader_id) == current_user_id if commission.leader_id else False
-            is_member = any(str(m.user_id) == current_user_id for m in commission.members) if commission.members else False
+            is_member = any(str(m.user_id) == current_user_id for m in commission.active_members)
             
             if commission.applications:
                 for app in commission.applications:
@@ -665,7 +667,7 @@ class CommissionService:
                         break
         
         # Build members list
-        members = [self._member_to_response(m) for m in commission.members] if commission.members else []
+        members = [self._member_to_response(m) for m in commission.active_members]
         
         # Only include applications for authorized users
         applications = None
