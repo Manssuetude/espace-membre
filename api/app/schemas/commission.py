@@ -13,11 +13,11 @@ CommissionStatus = Literal["active", "archived"]
 # ============ User Summary for Commission Responses ============
 
 class CommissionUserSummary(BaseModel):
-    """Brief user info for commission responses"""
+    """Brief user info for commission responses: name and photo only, both always
+    visible (EM-009). Never the login e-mail: members read these responses."""
     id: str
     firstName: str = Field(..., alias="first_name")
     lastName: str = Field(..., alias="last_name")
-    email: str
     avatarUrl: Optional[str] = Field(None, alias="avatar_url")
     
     class Config:

@@ -598,7 +598,6 @@ class CommissionService:
             id=str(user.id),
             firstName=user.first_name,
             lastName=user.last_name,
-            email=user.email,
             avatarUrl=user.avatar_url
         )
     

@@ -325,10 +325,12 @@ async def create_work_groups(
 @router.get("/{session_id}/groups", response_model=APIResponse)
 async def get_session_groups(
     session_id: str,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
 ):
     """
-    Get work groups for a session.
+    Get work groups for a session. Authenticated only (EM-009): the groups list
+    members by name and photo, which only members may see.
     """
     service = SessionService(db)
     groups = service.get_session_groups(session_id)
