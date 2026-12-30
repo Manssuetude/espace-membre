@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_, text
+from sqlalchemy import or_, and_, func, text
 from typing import Optional, List, Dict
 from datetime import datetime, date, time, timezone, timedelta
 from zoneinfo import ZoneInfo
@@ -20,6 +20,7 @@ from app.schemas.session import (
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.em_parameters import get_parameter
+from app.core.audit_context import set_audit_reason
 from app.services.bulk_email_service import BulkEmailService
 
 
@@ -53,6 +54,35 @@ def registration_is_open(session, now: Optional[datetime] = None) -> bool:
     if starts_at is None:
         return True  # not scheduled yet
     return (now or datetime.now(SESSION_TIMEZONE)) < starts_at
+
+
+# A member has one week after the end of a session to give their opinion (EM-020).
+RATING_WINDOW = timedelta(days=7)
+
+
+def session_ends_at(session) -> Optional[datetime]:
+    """End of a session in Paris time; without an end time, the end of its day."""
+    if session.date is None:
+        return None
+    return datetime.combine(session.date, session.end_time or time(23, 59), tzinfo=SESSION_TIMEZONE)
+
+
+def rating_deadline(session) -> Optional[datetime]:
+    ends_at = session_ends_at(session)
+    return ends_at + RATING_WINDOW if ends_at else None
+
+
+def rating_is_open(session, now: Optional[datetime] = None) -> bool:
+    """An opinion can be given once the session is over (completed or past its end),
+    for one week after its end. Never for a cancelled session."""
+    if session.status == "cancelled":
+        return False
+    now = now or datetime.now(SESSION_TIMEZONE)
+    ends_at = session_ends_at(session)
+    if ends_at is None:
+        return False
+    over = session.status == "completed" or now >= ends_at
+    return over and now <= ends_at + RATING_WINDOW
 GUEST_ACCESS_GRACE = timedelta(hours=2)
 GUEST_ACCESS_ENDED_MESSAGE = (
     "Votre accès invité a pris fin après votre dernière séance. "
@@ -605,56 +635,41 @@ class SessionService:
         self._invalidate_cache()
         return True
     
-    def rate_session(self, session_id: str, user_id: str, rating: int, comment: Optional[str] = None) -> bool:
-        """Rate a session (user must be registered, marked as attended, and session must be completed/cancelled)"""
-        # Find registration
-        registration = self.db.query(SessionRegistration).filter(
-            and_(
-                SessionRegistration.session_id == session_id,
-                SessionRegistration.user_id == user_id
-            )
-        ).first()
-        
-        if not registration:
-            return False  # Not registered
-        
-        # User must have been marked as attended by an admin
-        if not registration.attended:
-            return False
-        
-        # Check if session is completed or cancelled
+    def rate_session(self, session_id: str, user_id: str, rating: int, comment: Optional[str] = None) -> None:
+        """Give one's opinion on a session (EM-020): optional, anonymous, once.
+
+        Refused (RegistrationRefused) unless the member attended the session, the session
+        is over and its end was less than a week ago, and the member has not given an
+        opinion yet. Only the member's registration row is written; public.sessions (EB)
+        is not (the average is computed when read). The author is never returned.
+        """
         session = self.db.query(Session).filter(Session.id == session_id).first()
         if not session:
-            return False
-        
-        if session.status not in ["completed", "cancelled"]:
-            return False  # Can only rate completed or cancelled sessions
-        
-        # Update registration with rating
+            raise RegistrationRefused("Séance introuvable", 404)
+        registration = self.db.query(SessionRegistration).filter(
+            SessionRegistration.session_id == session.id,
+            SessionRegistration.user_id == user_id,
+        ).first()
+        if not registration or not registration.attended:
+            raise RegistrationRefused("Seuls les participants présents peuvent donner leur avis sur la séance.", 403)
+        if not rating_is_open(session):
+            raise RegistrationRefused("Le délai pour donner votre avis sur cette séance est passé.")
+        if registration.rating is not None:
+            raise RegistrationRefused("Vous avez déjà donné votre avis sur cette séance.", 409)
+
+        set_audit_reason(self.db, "Avis sur une séance")
         registration.rating = rating
-        registration.comment = comment
-        registration.rated_at = datetime.now(timezone.utc)  # Set timestamp when rating is submitted
-        
-        # Calculate and update session's average_grade
-        all_ratings = self.db.query(SessionRegistration.rating).filter(
-            and_(
-                SessionRegistration.session_id == session_id,
-                SessionRegistration.rating.isnot(None)
-            )
-        ).all()
-        
-        if all_ratings:
-            ratings_list = [r[0] for r in all_ratings if r[0] is not None]
-            if ratings_list:
-                session.average_grade = sum(ratings_list) / len(ratings_list)
-        
+        registration.comment = (comment or "").strip() or None
+        registration.rated_at = datetime.now(timezone.utc)
         self.db.commit()
-        
-        # Invalidate caches
         self._invalidate_cache()
-        
-        return True
-    
+
+    def _average_grade(self, session_id) -> Optional[float]:
+        value = self.db.query(func.avg(SessionRegistration.rating)).filter(
+            SessionRegistration.session_id == session_id, SessionRegistration.rating.isnot(None)
+        ).scalar()
+        return round(float(value), 2) if value is not None else None
+
     def create_work_groups(
         self,
         session_id: str,
@@ -791,7 +806,7 @@ class SessionService:
             registered=registered,
             status=session.status,
             attendanceRate=float(session.attendance_rate) if session.attendance_rate else None,
-            averageGrade=float(session.average_grade) if session.average_grade else None,
+            averageGrade=self._average_grade(session.id),
             duration=session.duration,
             isRegistered=is_registered,
             placesRemaining=max(session.max_participants - registered, 0),
@@ -863,23 +878,23 @@ class SessionService:
             # Build ratings list for admins
             ratings = []
             if include_ratings:
-                for registration in registrations:
-                    if registration.rating is not None:
-                        user = self.db.query(User).filter(User.id == registration.user_id).first()
-                        if user:
-                            ratings.append({
-                                "userId": str(user.id),
-                                "userName": f"{user.first_name} {user.last_name}",
-                                "rating": registration.rating,
-                                "comment": registration.comment,
-                                "attended": registration.attended,
-                                "ratedAt": registration.registered_at.isoformat() if registration.registered_at else None
-                            })
+                # Opinions are anonymous (EM-020): rating and comment only, never the
+                # author, in a shuffled order so the list cannot be matched to the attendants.
+                rated = [r for r in registrations if r.rating is not None]
+                random.shuffle(rated)
+                for registration in rated:
+                    ratings.append({
+                        "rating": registration.rating,
+                        "comment": registration.comment,
+                    })
             
             # Add user's own rating and admin ratings to result
             result_dict = result.model_dump()
             if user_rating:
                 result_dict["userRating"] = user_rating
+            deadline = rating_deadline(session)
+            result_dict["ratingOpen"] = rating_is_open(session)
+            result_dict["ratingDeadline"] = deadline.isoformat() if deadline else None
             if include_ratings:
                 result_dict["ratings"] = ratings
                 result_dict["totalRatings"] = len(ratings)
@@ -892,7 +907,7 @@ class SessionService:
                 result_dict["attended"] = None
             
             # Recreate result with all fields
-            if user_rating or include_ratings or user_registration:
+            if True:  # always the detail schema here (ratingOpen, ratingDeadline)
                 result = SessionDetailResponse(**result_dict)
         
         return result
