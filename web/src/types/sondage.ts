@@ -28,6 +28,9 @@ export interface Poll {
   startDate: string;
   endDate: string | null;
   daysLeft: number | null;
+  // EM-019: last day to answer and the state for the member.
+  deadline?: string | null;
+  myState?: "answer" | "answered" | "closed" | null;
   questions: PollQuestion[];
   voters?: PollVoter[];
   // Legacy fields for backward compatibility (deprecated, use questions array instead)
