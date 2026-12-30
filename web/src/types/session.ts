@@ -42,6 +42,11 @@ export interface Session {
   maxParticipants: number;
   registered: number;
   isRegistered?: boolean;
+  // EM-016: seats left, registrations open until the start, message set in the EB when full.
+  placesRemaining?: number;
+  registrationOpen?: boolean;
+  isFull?: boolean;
+  fullMessage?: string | null;
   status: "upcoming" | "ongoing" | "completed" | "cancelled";
   objectives: string[];
   attendanceRate: number | null;

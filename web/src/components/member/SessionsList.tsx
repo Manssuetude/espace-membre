@@ -28,7 +28,13 @@ const SessionsList = ({ sessions }: SessionsListProps) => {
           session.startTime && session.endTime
             ? `${formatTimeWithoutSeconds(session.startTime)} - ${formatTimeWithoutSeconds(session.endTime)}`
             : "non défini";
-        const participants = `${session.registered}/${session.maxParticipants}`;
+        const participants =
+          `${session.registered}/${session.maxParticipants}` +
+          (session.isFull
+            ? " · complet"
+            : session.placesRemaining !== undefined
+              ? ` · ${session.placesRemaining} place${session.placesRemaining > 1 ? "s" : ""} restante${session.placesRemaining > 1 ? "s" : ""}`
+              : "");
 
         return (
           <div

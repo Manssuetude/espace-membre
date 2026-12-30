@@ -68,7 +68,14 @@ const SessionDetail = () => {
   return (
     <div>
       <SessionHeader />
-      <ParticipationCard isMobile={true} isRegistered={session.isRegistered} isPastSession={isPastSession} />
+      <ParticipationCard
+        isMobile={true}
+        isRegistered={session.isRegistered}
+        isPastSession={isPastSession}
+        registrationOpen={session.registrationOpen ?? true}
+        isFull={session.isFull ?? false}
+        fullMessage={session.fullMessage}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6 order-2 lg:order-1">
           <SessionOverview
@@ -79,6 +86,7 @@ const SessionDetail = () => {
             endTime={session.endTime ?? undefined}
             registered={session.registered}
             maxParticipants={session.maxParticipants}
+            placesRemaining={session.placesRemaining}
             isRegistered={session.isRegistered}
             status={session.status}
           />
@@ -89,7 +97,14 @@ const SessionDetail = () => {
         </div>
 
         <div className="space-y-6 order-1 lg:order-2">
-          <ParticipationCard isMobile={false} isRegistered={session.isRegistered} isPastSession={isPastSession} />
+          <ParticipationCard
+            isMobile={false}
+            isRegistered={session.isRegistered}
+            isPastSession={isPastSession}
+            registrationOpen={session.registrationOpen ?? true}
+            isFull={session.isFull ?? false}
+            fullMessage={session.fullMessage}
+          />
           {!isPastSession && (
             <QuickActionsSidebar
               title={session.title}
