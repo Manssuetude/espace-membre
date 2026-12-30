@@ -57,6 +57,15 @@ class Settings(BaseSettings):
     SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080  # 7 days (7 * 24 * 60 = 10080 minutes)
+
+    # Member sessions (EM-008): a JWT is valid only while its session (public.member_sessions,
+    # claim "sid") is open. A session ends at the JWT expiry, on logout, on suspension, or
+    # after SESSION_IDLE_TIMEOUT_MINUTES without activity (24 h, as bureau.login_sessions).
+    SESSION_IDLE_TIMEOUT_MINUTES: int = 1440
+    # last_seen_at is written at most once per interval, not on every request.
+    SESSION_TOUCH_INTERVAL_MINUTES: int = 5
+    # Sessions ended for longer than this are deleted by the daily cron.
+    SESSION_RETENTION_DAYS: int = 30
     
     # OTP
     OTP_EXPIRY_MINUTES: int = 10

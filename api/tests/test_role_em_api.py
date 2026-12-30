@@ -19,13 +19,15 @@ from app.database import Base
 API_DIR = Path(__file__).resolve().parents[1]
 CSV_PATH = API_DIR.parent / "docs" / "schema-workspace" / "qui_ecrit_quoi.csv"
 MIGRATION_PATH = API_DIR / "alembic" / "versions" / "27ec4af28567_role_em_api.py"
+# Migrations after 27ec4af28567 that create a table of public and grant em_api its rights.
+LATER_MIGRATION_PATHS = [API_DIR / "alembic" / "versions" / "534af3be8470_member_sessions.py"]
 
 DEV_REF = "jntenxczjjdrvcbwpylh"
 PROD_REF = "rbfjefhqlmujqxcogufu"
 
 
-def load_migration():
-    spec = importlib.util.spec_from_file_location("role_em_api", MIGRATION_PATH)
+def load_migration(path=MIGRATION_PATH):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -43,12 +45,16 @@ def csv_public():
 
 
 migration = load_migration()
+LATER = [load_migration(path) for path in LATER_MIGRATION_PATHS]
+# Every right em_api gets on public: 27ec4af28567, then the tables created since.
+EM_WRITE = set(migration.V2_WRITE).union(*(m.EM_WRITE for m in LATER))
+EM_DELETE = set(migration.V2_DELETE).union(*(m.EM_DELETE for m in LATER))
 CSV = csv_public()
 
 
 def test_v2_write_is_what_the_em_writes_in_the_table():
     expected = {name for name, (written, _) in CSV.items() if written} - {"alembic_version"}
-    assert set(migration.V2_WRITE) == expected
+    assert EM_WRITE == expected
 
 
 def test_v2_read_is_what_the_em_only_reads():
@@ -58,7 +64,7 @@ def test_v2_read_is_what_the_em_only_reads():
 
 def test_every_table_of_the_models_is_covered_except_guest_decisions():
     tables = {table.name for table in Base.metadata.sorted_tables}
-    covered = set(migration.V2_WRITE) | set(migration.V2_READ)
+    covered = EM_WRITE | set(migration.V2_READ)
     assert tables - covered == {"guest_decisions"}
     assert set(migration.V2_READ) - tables == {
         "alembic_version", "active_members", "member_current_consents", "directory_members", "guest_invitation_counts",
@@ -71,6 +77,14 @@ def test_v1_admin_blocks_only_widen_tables_the_role_already_sees():
     assert set(migration.V1_ADMIN_DELETE) <= set(migration.V2_WRITE) | set(migration.V1_ADMIN_WRITE)
     assert set(migration.V2_DELETE) <= set(migration.V2_WRITE)
     assert "otps" in migration.V2_DELETE
+
+
+def test_member_sessions_rights_em008():
+    """EM-008: the EM writes member_sessions; DELETE only for the cron purge."""
+    sessions = LATER[0]
+    assert sessions.EM_WRITE == ("member_sessions",) and sessions.EM_DELETE == ("member_sessions",)
+    assert sessions.down_revision == migration.revision
+    assert EM_DELETE <= EM_WRITE | set(migration.V1_ADMIN_WRITE) | set(migration.V1_ADMIN_DELETE)
 
 
 def test_no_list_names_a_view_or_the_eb_schemas():

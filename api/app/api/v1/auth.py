@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_member_session, get_current_user
 from app.schemas.auth import (
     SendOTPRequest,
     SendOTPResponse,
@@ -17,7 +17,9 @@ from app.schemas.auth import (
 from app.schemas.common import APIResponse
 from app.core.exceptions import ForbiddenException
 from app.services.auth_service import AccountUnavailableError, AuthService, send_otp_email_task
+from app.models.member_session import MemberSession
 from app.models.user import User
+from app.services.member_session_service import MemberSessionService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -75,11 +77,14 @@ async def verify_otp(
 
 @router.post("/logout", response_model=APIResponse)
 async def logout(
-    current_user: User = Depends(get_current_user)
+    member_session: MemberSession = Depends(get_current_member_session),
+    db: Session = Depends(get_db)
 ):
     """
-    Logout user (currently just returns success, can be extended for token blacklisting).
+    Log out this device: revokes the session of the token used (EM-008). The same
+    token is refused from now on; the member's other devices stay logged in.
     """
+    MemberSessionService(db).revoke(member_session)
     return APIResponse(
         success=True,
         data={"message": "Déconnexion réussie"},

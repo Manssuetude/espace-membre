@@ -15,6 +15,7 @@ from app.core.security import create_access_token
 from app.schemas.auth import SendOTPResponse, VerifyOTPResponse, UserInfo
 from app.services.email_service import ResendEmailService
 from app.services.invite_service import InviteService
+from app.services.member_session_service import MemberSessionService
 from app.services.otp_service import OTPService
 from app.services.session_service import SessionService, GUEST_ACCESS_ENDED_MESSAGE
 
@@ -59,6 +60,17 @@ class AuthService:
     def _generic_response(self) -> SendOTPResponse:
         return SendOTPResponse(message=GENERIC_OTP_SENT_MESSAGE, expiresIn=settings.OTP_EXPIRY_MINUTES * 60)
 
+    def _open_session_token(self, user: User) -> str:
+        """Opens a session for this device and returns a JWT that carries its id (claim
+        "sid", EM-008). The JWT is refused as soon as the session ends."""
+        session = MemberSessionService(self.db).open(user.id)
+        return create_access_token({
+            "sub": str(user.id),
+            "email": user.email,
+            "role": user.role,
+            "sid": str(session.id),
+        })
+
     def send_otp(self, email: str) -> tuple[SendOTPResponse, Optional[OTPDelivery]]:
         """Issue a login code. The response is the same for every address; the code is
         only e-mailed to an existing account (suspended accounts and guests whose access
@@ -89,11 +101,7 @@ class AuthService:
         user.last_login = datetime.utcnow()
         self.db.commit()
 
-        access_token = create_access_token({
-            "sub": str(user.id),
-            "email": user.email,
-            "role": user.role
-        })
+        access_token = self._open_session_token(user)
         user_info = UserInfo(
             id=str(user.id),
             email=user.email,
@@ -201,13 +209,8 @@ class AuthService:
         # Mark invite as used
         invite_service.mark_invite_used(code, str(user.id))
         
-        # Generate JWT token
-        token_data = {
-            "sub": str(user.id),
-            "email": user.email,
-            "role": user.role
-        }
-        access_token = create_access_token(token_data)
+        # Generate JWT token, bound to a new session (EM-008)
+        access_token = self._open_session_token(user)
         
         # Create user info
         user_info = UserInfo(

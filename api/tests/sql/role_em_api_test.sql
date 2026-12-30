@@ -22,7 +22,7 @@ do $$
 declare
   r record;
   n int;
-  -- Droits attendus, repris de la migration 27ec4af28567 (et du tableau qui_ecrit_quoi.csv).
+  -- Droits attendus, repris des migrations 27ec4af28567 et 534af3be8470 (et du tableau qui_ecrit_quoi.csv).
   expected_write text[] := array[
     -- v2
     'activity_templates','session_objectives','work_groups','work_group_members',
@@ -34,6 +34,8 @@ declare
     'event_registrations','announcement_reads','notifications','notification_preferences',
     'push_subscriptions','email_daily_counters','calendar_feeds',
     'taskforces','taskforce_members','taskforce_tasks',
+    -- EM-008 (migration 534af3be8470)
+    'member_sessions',
     -- admin v1, jusqu'à EM-026
     'sessions','session_invites','locations','commissions','commission_members',
     'polls','poll_questions','poll_options',
@@ -43,6 +45,8 @@ declare
   expected_delete text[] := array[
     -- v2
     'otps','session_registrations','poll_votes','award_nominations','books','book_wishlist_items',
+    -- EM-008 : purge des sessions terminées (cron)
+    'member_sessions',
     -- admin v1, jusqu'à EM-026
     'themes','sessions','session_objectives','work_groups','work_group_members',
     'polls','poll_questions','poll_options',
