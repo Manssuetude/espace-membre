@@ -19,7 +19,7 @@ from app.schemas.session import (
 )
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
-from app.services.email_service import ResendEmailService
+from app.services.bulk_email_service import BulkEmailService
 
 
 # Guests keep access until shortly after the end of their last session.
@@ -434,29 +434,26 @@ class SessionService:
                 "attendeesWithoutRating": 0,
             }
 
-        email_service = ResendEmailService()
-        emails_sent = 0
-        emails_failed = 0
-
         session_date_str = session.date.strftime("%d/%m/%Y") if session.date else ""
 
+        users = []
         for reg in regs:
             user = self.db.query(User).filter(User.id == reg.user_id).first()
-            if not user or user.status != "active":
-                continue
+            if user and user.status == "active":
+                users.append(user)
 
-            full_name = f"{user.first_name} {user.last_name}".strip() or user.email
-            success = email_service.send_session_rating_reminder_email(
+        sent = BulkEmailService().send_to_each(
+            "session_rating_reminder",
+            users,
+            lambda mail, user: mail.send_session_rating_reminder_email(
                 to_email=user.email,
-                to_name=full_name,
+                to_name=f"{user.first_name} {user.last_name}".strip() or user.email,
                 session_title=session.title,
                 session_date=session_date_str,
                 session_id=str(session.id),
-            )
-            if success:
-                emails_sent += 1
-            else:
-                emails_failed += 1
+            ),
+        )
+        emails_sent, emails_failed = sent.sent, sent.failed
 
         session.rating_reminder_sent = True
         self.db.commit()

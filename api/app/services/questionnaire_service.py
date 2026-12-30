@@ -12,7 +12,7 @@ from app.models.questionnaire import (
     QuestionnaireAnswer,
 )
 from app.models.user import User
-from app.services.email_service import ResendEmailService
+from app.services.bulk_email_service import BulkEmailService
 from app.schemas.questionnaire import (
     CreateQuestionnaireRequest,
     UpdateQuestionnaireRequest,
@@ -364,8 +364,6 @@ class QuestionnaireService:
         if previous_status != "published" and questionnaire.status == "published":
             from app.models.user import User
 
-            email_service = ResendEmailService()
-
             end_date_str = None
             if questionnaire.end_date:
                 end_date_str = questionnaire.end_date.strftime("%d/%m/%Y")
@@ -374,14 +372,16 @@ class QuestionnaireService:
                 User.status == "active",
                 User.role != "guest"
             ).all()
-            for user in active_users:
-                full_name = f"{user.first_name} {user.last_name}".strip() or user.email
-                email_service.send_questionnaire_published_email(
+            BulkEmailService().send_to_each(
+                "questionnaire_published",
+                active_users,
+                lambda mail, user: mail.send_questionnaire_published_email(
                     to_email=user.email,
-                    to_name=full_name,
+                    to_name=f"{user.first_name} {user.last_name}".strip() or user.email,
                     questionnaire_title=questionnaire.title,
                     end_date=end_date_str,
-                )
+                ),
+            )
 
         return self.get_questionnaire_by_id(str(questionnaire.id))
 

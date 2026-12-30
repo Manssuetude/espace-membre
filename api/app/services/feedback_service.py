@@ -7,7 +7,7 @@ from app.models.feedback import Feedback
 from app.schemas.feedback import CreateFeedbackRequest, UpdateFeedbackRequest, FeedbackResponse
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
-from app.services.email_service import ResendEmailService
+from app.services.bulk_email_service import BulkEmailService
 
 
 class FeedbackService:
@@ -113,23 +113,23 @@ class FeedbackService:
         # Notify all active admins about the new feedback
         from app.models.user import User
 
-        email_service = ResendEmailService()
-
         active_admins = self.db.query(User).filter(
             User.status == "active",
             User.role.in_(["admin", "super_admin"])
         ).all()
 
-        for admin in active_admins:
-            full_name = f"{admin.first_name} {admin.last_name}".strip() or admin.email
-            email_service.send_feedback_created_email(
+        BulkEmailService().send_to_each(
+            "feedback_created",
+            active_admins,
+            lambda mail, admin: mail.send_feedback_created_email(
                 to_email=admin.email,
-                to_name=full_name,
+                to_name=f"{admin.first_name} {admin.last_name}".strip() or admin.email,
                 subject_line=feedback.subject,
                 category=feedback.category,
                 feedback_type=feedback.type,
                 rating=feedback.rating,
-            )
+            ),
+        )
 
         return self._feedback_to_dict(feedback)
     

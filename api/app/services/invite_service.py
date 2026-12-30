@@ -9,6 +9,7 @@ from app.models.invitation_request import InvitationRequest
 from app.models.session import Session
 from app.models.user import User
 from app.core.config import settings
+from app.services.bulk_email_service import BulkEmailService
 from app.services.email_service import ResendEmailService
 from app.schemas.invite import InviteResponse, ValidateInviteResponse, InvitationRequestResponse
 
@@ -424,10 +425,11 @@ class InviteService:
         session = self.db.query(Session).filter(Session.id == request.session_id).first()
         session_title = session.title if session else "Session inconnue"
         
-        # Send email to each admin
-        for admin in admins:
-            subject = f"Nouvelle demande d'invitation - {settings.RESEND_FROM_NAME}"
-            html_content = self.email_service._render_notification_template(
+        # Send email to each admin, in one batch (EM-012)
+        subject = f"Nouvelle demande d'invitation - {settings.RESEND_FROM_NAME}"
+
+        def compose(mail, admin):
+            html_content = mail._render_notification_template(
                 name=f"{admin.first_name} {admin.last_name}",
                 title="Nouvelle demande d'invitation",
                 message=f"{requester_name} a demandé d'inviter quelqu'un à une session :",
@@ -441,13 +443,15 @@ class InviteService:
                 action_url=f"{settings.FRONTEND_BASE_URL}/admin/membres",
                 custom_content="<p style='color: #6b7280; font-size: 14px; margin-top: 20px;'>Vous pouvez approuver ou rejeter cette demande depuis le panneau d'administration.</p>"
             )
-            self.email_service._send_email(
+            mail._send_email(
                 to_email=admin.email,
                 to_name=f"{admin.first_name} {admin.last_name}",
                 subject=subject,
                 html_content=html_content,
                 tags=["invitation_request", "admin_notification"]
             )
+
+        BulkEmailService().send_to_each("invitation_request_admins", admins, compose)
     
     def _send_request_created_confirmation(self, request: InvitationRequest):
         """Send confirmation email to the requester when their invitation request is created"""

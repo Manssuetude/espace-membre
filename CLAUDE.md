@@ -99,7 +99,7 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 - **Rôles** — aujourd'hui (v1), `role` sur `User` : `super_admin` > `admin` > membre, et `guest` pour les invités. Cible v2 : `role` vaut `guest` ou `member`, et les droits d'administration viennent des rôles de l'Espace Bureau (`bureau.role_assignments`, `commission_permissions`). Statut : `active` ou `suspended`, seul `active` est authentifié. **Ne pas réintroduire d'accès admin par défaut, ni de nouvelle vérification `admin` / `super_admin`.**
 - **Exceptions** — utiliser les exceptions custom de `app/core/exceptions.py` (`UnauthorizedException`, `ForbiddenException`, …).
 - **Migrations** — toute évolution de schéma passe par une révision Alembic (`app/models/` → `alembic revision --autogenerate`). Ne jamais modifier la DB à la main.
-- **E-mail** — OTP/invitations via Resend, voir `app/services/email_service.py`.
+- **E-mail** — OTP/invitations via Resend, voir `app/services/email_service.py`. Les envois groupés passent par `app/services/bulk_email_service.py` (lots Resend de 100, EM-012), jamais par une boucle d'envois un par un.
 - **Fichiers** — uploads sur Cloudflare R2 via `app/services/r2_storage_service.py` (`USE_R2=True`).
 
 ### Frontend

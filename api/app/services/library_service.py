@@ -3,6 +3,7 @@ from sqlalchemy import or_, and_, func
 from typing import Optional
 from datetime import datetime, timezone, timedelta
 import logging
+from app.services.bulk_email_service import BulkEmailService
 from app.services.email_service import EmailService
 
 from app.models.library import (
@@ -207,6 +208,27 @@ class LibraryService:
         except Exception as e:
             logger.error(f"Failed to send library email via {email_method} to {user_id}: {str(e)}")
 
+    def _send_library_emails(self, email_method: str, messages: list) -> None:
+        """Send one library e-mail per (user_id, kwargs) in messages, in batches (EM-012)."""
+        if not messages:
+            return
+        user_ids = {user_id for user_id, _ in messages}
+        users = {
+            str(user.id): user
+            for user in self.db.query(User).filter(User.id.in_(user_ids)).all()
+            if user.email
+        }
+        recipients = [(users[str(uid)], kwargs) for uid, kwargs in messages if str(uid) in users]
+        BulkEmailService().send_to_each(
+            email_method.removeprefix("send_").removesuffix("_email"),
+            recipients,
+            lambda mail, item: getattr(mail, email_method)(
+                to_email=item[0].email,
+                to_name=f"{item[0].first_name} {item[0].last_name}",
+                **item[1],
+            ),
+        )
+
     def _notify_queue_offer(self, request: BookRequest):
         book = self.db.query(Book).filter(Book.id == request.book_id).first()
         payload = {
@@ -335,6 +357,7 @@ class LibraryService:
         )
 
         notified_users = set()
+        emails = []
         for item in matching_items:
             if str(item.user_id) in notified_users:
                 continue
@@ -351,12 +374,8 @@ class LibraryService:
                 type_="wishlist_match",
                 payload=payload,
             )
-            self._send_library_email(
-                user_id=str(item.user_id),
-                email_method="send_library_wishlist_match_email",
-                book_title=book.title,
-                book_author=book.author,
-            )
+            emails.append((str(item.user_id), {"book_title": book.title, "book_author": book.author}))
+        self._send_library_emails("send_library_wishlist_match_email", emails)
 
     def _book_has_open_loan(self, book_id: str) -> bool:
         open_statuses = ["pending_handover", "active", "pending_return"]
@@ -1203,6 +1222,7 @@ class LibraryService:
         )
 
         created = 0
+        emails = []
         for loan in loans:
             borrower = self.db.query(User).filter(User.id == loan.borrower_id).first()
             book = self.db.query(Book).filter(Book.id == loan.book_id).first()
@@ -1217,14 +1237,16 @@ class LibraryService:
                 type_="loan_due_reminder",
                 payload=payload,
             )
-            self._send_library_email(
-                user_id=str(loan.borrower_id),
-                email_method="send_library_loan_due_reminder_email",
-                book_title=book.title if book else "Livre",
-                due_at=loan.due_at.isoformat() if loan.due_at else None,
-            )
+            emails.append((
+                str(loan.borrower_id),
+                {
+                    "book_title": book.title if book else "Livre",
+                    "due_at": loan.due_at.isoformat() if loan.due_at else None,
+                },
+            ))
             created += 1
         self.db.commit()
+        self._send_library_emails("send_library_loan_due_reminder_email", emails)
         self._invalidate_cache()
         return {"remindersCreated": created}
 
