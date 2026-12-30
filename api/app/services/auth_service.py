@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.core.log_privacy import mask_email
 from app.core.security import create_access_token
 from app.schemas.auth import SendOTPResponse, VerifyOTPResponse, UserInfo
+from app.core.audit_context import set_audit_actor, set_audit_reason
 from app.services.email_service import ResendEmailService
 from app.services.invite_service import InviteService
 from app.services.member_session_service import MemberSessionService
@@ -98,6 +99,9 @@ class AuthService:
         if user.role == "guest" and not SessionService(self.db).guest_has_access(str(user.id)):
             raise AccountUnavailableError(GUEST_ACCESS_ENDED_MESSAGE)
 
+        # EM-084: the login is signed with the member who logs in.
+        set_audit_actor(self.db, user.id)
+        set_audit_reason(self.db, "Connexion par code")
         user.last_login = datetime.utcnow()
         self.db.commit()
 
@@ -157,6 +161,9 @@ class AuthService:
         if not self.otp_service.verify(email, otp_code):
             return None
 
+        # EM-084: written by the guest who registers (author known once the account exists).
+        set_audit_reason(self.db, "Inscription d'un invité par invitation")
+
         # Check if user already exists (as guest)
         user = self.db.query(User).filter(User.email == email).first()
         
@@ -165,6 +172,7 @@ class AuthService:
             if user.role != "guest":
                 return None  # User exists but is not a guest
             
+            set_audit_actor(self.db, user.id)
             # Update guest info
             user.first_name = first_name
             user.last_name = last_name
@@ -182,6 +190,7 @@ class AuthService:
             self.db.add(user)
             self.db.commit()
             self.db.refresh(user)
+            set_audit_actor(self.db, user.id)
         
         # Auto-register for session
         from app.models.session import Session

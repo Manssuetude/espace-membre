@@ -6,6 +6,7 @@ from sqlalchemy.pool import NullPool
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
+import app.core.audit_context  # noqa: F401  (EM-084: author, app and reason of every transaction)
 
 logger = logging.getLogger(__name__)
 
