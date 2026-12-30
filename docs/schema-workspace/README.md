@@ -8,7 +8,9 @@ données](https://docs.google.com/spreadsheets/d/1f7ubd47KQ49MOZROORFwoJyubTPKnY
 les valeurs possibles des listes.
 
 Mise à jour du 30/12/2026 : le schéma public, figé au lot 0, gagne la
-table member_sessions (EM-008, vraie déconnexion). Voir § 3.
+table member_sessions (EM-008, vraie déconnexion). Voir § 3. Dans le
+schéma bureau, roles gagne archived_at, archived_by et archive_reason
+(EB-009, archivage d'un rôle).
 
 ## 1. Principe
 
@@ -482,6 +484,10 @@ aucune suppression.
 - **public_title** : Fonction affichée sur la page Bureau de l'EM
 - **google_group_email** : Groupe Google suivi par le rôle (ex.
   tresorerie@)
+- **archived_at** : Archivage : le rôle ne s'attribue plus (vide =
+  utilisable) ; jamais pour le rôle admin
+- **archived_by** : Qui a archivé le rôle
+- **archive_reason** : Raison de l'archivage
 
 **role_rights** : Droits d'un rôle par partie de module. Écrite par :
 EB. Lue par : EB.

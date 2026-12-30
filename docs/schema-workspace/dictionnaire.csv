@@ -273,6 +273,9 @@ bureau,roles,Nouvelle,google_group_email,text,Non,,,,Groupe Google suivi par le 
 bureau,roles,Nouvelle,code,text,Oui,,UNIQUE,,"Code stable (ex. tresorier), utilisé par le code",Non,EB
 bureau,roles,Nouvelle,is_admin,boolean,Oui,false,,,Rôle admin : voit et modifie tout,Non,EB
 bureau,roles,Nouvelle,scope,text,Oui,'global',"CHECK IN ('global','commission')",,"Portée : global, ou limité à la commission de l'attribution",Non,EB
+bureau,roles,Nouvelle,archived_at,timestamptz,Non,,"CHECK archived_at, archived_by, archive_reason ensemble ; jamais pour un rôle is_admin",,Archivage : le rôle ne s'attribue plus (vide = utilisable),Non,EB
+bureau,roles,Nouvelle,archived_by,uuid,Non,,FK,public.users.id,Qui a archivé le rôle,Non,EB
+bureau,roles,Nouvelle,archive_reason,text,Non,,,,Raison de l'archivage,Non,EB
 bureau,roles,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,roles,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
 bureau,roles,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
