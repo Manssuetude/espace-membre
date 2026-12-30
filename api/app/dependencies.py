@@ -3,6 +3,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from typing import Optional, Any
 from app.database import get_db
+from app.core.audit_context import set_audit_actor
 from app.core.security import verify_token
 from app.core.exceptions import UnauthorizedException, ForbiddenException
 from app.services.session_service import SessionService, GUEST_ACCESS_ENDED_MESSAGE
@@ -54,6 +55,8 @@ def _authenticate(token: str, db: Session):
     if user.role == "guest" and not SessionService(db).guest_has_access(str(user.id)):
         raise UnauthorizedException(GUEST_ACCESS_ENDED_MESSAGE)
 
+    # EM-084: the writes of this request are signed with the connected user.
+    set_audit_actor(db, user.id)
     return user, member_session
 
 
