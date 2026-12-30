@@ -9,7 +9,8 @@ from app.models.session import SessionRegistration, Session
 from app.models.feedback import Feedback
 from app.models.theme import Theme
 from app.models.poll import Poll, PollVote, PollOption
-from app.schemas.user import UserCreate, UserUpdate, UserResponse
+from app.schemas.user import MyProfileUpdate, UserCreate, UserUpdate, UserResponse
+from app.core.audit_context import set_audit_reason
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService, EmailService
@@ -277,6 +278,36 @@ class UserService:
         
         return self._user_to_dict(user)
     
+    # Column of public.users for each field of MyProfileUpdate.
+    OWN_PROFILE_COLUMNS = {
+        "firstName": "first_name",
+        "lastName": "last_name",
+        "phone": "phone",
+        "address": "address",
+        "postalCode": "postal_code",
+        "city": "city",
+        "bio": "bio",
+        "avatar": "avatar_url",
+    }
+
+    def update_own_profile(self, user: User, data: MyProfileUpdate) -> UserResponse:
+        """A member changes their own profile (EM-013).
+
+        Only the keys sent are written; an emptied field becomes NULL. Role, status, mail
+        and the v2 fields written by other screens are never touched here. The journal of
+        the EB gets the member as author (set by the authentication) and this reason.
+        """
+        set_audit_reason(self.db, "Modification du profil par le membre")
+        for field in data.model_fields_set:
+            column = self.OWN_PROFILE_COLUMNS.get(field)
+            if column:
+                setattr(user, column, getattr(data, field))
+        user.updated_at = datetime.now(timezone.utc)
+        self.db.commit()
+        self.db.refresh(user)
+        self._invalidate_cache()
+        return self.get_user_by_id(str(user.id), include_history=False, user=user)
+
     def update_user(self, user_id: str, data: UserUpdate, current_user_role: Optional[str] = None) -> Optional[UserResponse]:
         """
         Update user.

@@ -4,7 +4,7 @@ from typing import Optional
 
 from app.database import get_db
 from app.dependencies import get_current_user, get_current_admin, block_guests
-from app.schemas.user import UserCreate, UserUpdate, UserResponse
+from app.schemas.user import MyProfileUpdate, UserCreate, UserUpdate, UserResponse
 from app.schemas.common import APIResponse, PaginatedResponse
 from app.services.user_service import UserService
 from app.models.user import User
@@ -34,41 +34,16 @@ async def get_my_profile(
 
 @router.patch("/me", response_model=APIResponse)
 async def update_my_profile(
-    data: UserUpdate,
+    data: MyProfileUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """
-    Update current user's own profile.
+    Update current user's own profile (EM-013).
     Users can only update: firstName, lastName, phone, address, postalCode, city, bio, avatar.
-    Cannot update: email, role, status (these require admin access).
+    Other keys (email, role, status...) are ignored; only the keys sent are changed.
     """
-    # Filter out fields that users cannot update themselves
-    update_data = UserUpdate(
-        firstName=data.firstName,
-        lastName=data.lastName,
-        phone=data.phone,
-        address=data.address,
-        postalCode=data.postalCode,
-        city=data.city,
-        bio=data.bio,
-        avatar=data.avatar,
-        # Explicitly set these to None so they can't be changed
-        email=None,
-        role=None,
-        status=None
-    )
-    
-    service = UserService(db)
-    # Don't pass role for self-updates (users can't change their own role/status anyway)
-    user = service.update_user(str(current_user.id), update_data, current_user_role=None)
-    
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
-    
+    user = UserService(db).update_own_profile(current_user, data)
     return APIResponse(
         success=True,
         data=user.model_dump(),
