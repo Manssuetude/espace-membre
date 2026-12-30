@@ -25,11 +25,13 @@ permet aux badges de survivre d'une édition à l'autre.
 ### Roles
 
 - **Admin / Super Admin** (`role` sur `User`) : accès complet au pilotage.
-- **Commission "Vie asso"** : tout membre ou responsable d'une commission `active`
-  dont le nom commence par "vie asso" (insensible à la casse) a les mêmes droits
-  de pilotage qu'un admin sur les Awards, **sans** devenir admin ailleurs dans
-  l'Espace Membre. Vérifié par `can_manage_awards()` (`app/services/award_service.py`)
-  et exposé au frontend via `GET /am-i-award-manager`.
+- **Commission avec la capacité `manage_awards`** (EB-010) : les membres actuels
+  (`left_at` vide) et le responsable (`leader_id`) d'une commission `active` qui a la
+  capacité `manage_awards` non révoquée (`public.commission_permissions`, donnée par le
+  Bureau dans l'EB) ont les mêmes droits de pilotage qu'un admin sur les Awards, **sans**
+  devenir admin ailleurs dans l'Espace Membre. Le nom de la commission ne compte pas :
+  la renommer ne change rien. Vérifié par `can_manage_awards()`
+  (`app/services/award_service.py`) et exposé au frontend via `GET /am-i-award-manager`.
 - **Super Admin uniquement** : `POST /reset-all`.
 - **Tout membre authentifié** (y compris invité) : lecture des catégories, proposition
   de candidats, vote.
@@ -125,7 +127,7 @@ createdb manssu_test        # une fois
 pytest tests/test_awards.py -v
 ```
 
-Couvre : droits (Vie asso = organisateur, membre lambda = 403), retrait des
+Couvre : droits (commission avec `manage_awards` = organisateur, membre lambda = 403 ; détail dans `tests/test_eb010_commissions.py`), retrait des
 champs en teasing, validation du calendrier, top 3 + égalité au seuil des
 nominations, absence de fuite des votes avant publication, préparation de la
 cérémonie (résolution auto si pas d'égalité, blocage si égalité non tranchée),

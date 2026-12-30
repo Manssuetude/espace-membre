@@ -23,12 +23,13 @@ router = APIRouter()
 
 
 def get_award_manager(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    """Admins, super admins and members of the « Vie asso » commission: create/edit/delete categories,
+    """Admins, super admins, and the current members and leader of an active commission holding the
+    manage_awards capability (EB-010, can_manage_awards): create/edit/delete categories,
     run the curation steps (close/reopen nominations, shortlist), schedule the calendar/emails, run the
     ceremony (preparation, projection, publication). Only the reset stays super-admin-only."""
     if can_manage_awards(db, current_user):
         return current_user
-    raise ForbiddenException("Accès réservé aux administrateurs et à la commission Vie asso")
+    raise ForbiddenException("Accès réservé aux administrateurs et aux commissions chargées des Awards")
 
 
 @router.get("/categories", response_model=APIResponse)
@@ -65,7 +66,7 @@ async def create_category(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Create a new award category (admins + commission Vie asso)."""
+    """Create a new award category (admins + award-manager commissions)."""
     service = AwardService(db)
     category = service.create_category(data)
     return APIResponse(success=True, data=category.model_dump(), message="Catégorie créée avec succès")
@@ -78,7 +79,7 @@ async def update_category(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Update a category's name/description/icon/target type/reveal date (admins + commission Vie asso)."""
+    """Update a category's name/description/icon/target type/reveal date (admins + award-manager commissions)."""
     service = AwardService(db)
     category = service.update_category(category_id, data)
     return APIResponse(success=True, data=category.model_dump(), message="Catégorie mise à jour")
@@ -90,7 +91,7 @@ async def delete_category(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Delete an award category entirely, cascading its nominations/candidates/votes/winners (admins + commission Vie asso)."""
+    """Delete an award category entirely, cascading its nominations/candidates/votes/winners (admins + award-manager commissions)."""
     service = AwardService(db)
     service.delete_category(category_id)
     return APIResponse(success=True, message="Catégorie supprimée")
@@ -101,7 +102,7 @@ async def get_participation(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Distinct members who nominated / voted, per category and overall (admins + commission Vie asso)."""
+    """Distinct members who nominated / voted, per category and overall (admins + award-manager commissions)."""
     service = AwardService(db)
     return APIResponse(success=True, data=service.get_participation())
 
@@ -111,7 +112,7 @@ async def distribute_reveals(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Evenly spread each category's reveal date between the teasing start and the nomination start (admins + commission Vie asso)."""
+    """Evenly spread each category's reveal date between the teasing start and the nomination start (admins + award-manager commissions)."""
     service = AwardService(db)
     result = service.distribute_reveals()
     return APIResponse(success=True, data=result, message=f"{result['updatedCount']} catégorie(s) planifiée(s)")
@@ -149,7 +150,7 @@ async def get_nomination_stats(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Aggregated nominees for a category with proposal counts, suggested top 3, and tie-at-cutoff flag (admins + commission Vie asso)."""
+    """Aggregated nominees for a category with proposal counts, suggested top 3, and tie-at-cutoff flag (admins + award-manager commissions)."""
     service = AwardService(db)
     stats = service.get_nomination_stats(category_id)
     return APIResponse(success=True, data=[s.model_dump() for s in stats])
@@ -160,7 +161,7 @@ async def close_all_nominations(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Close the nomination phase for every category still open, in one go (admins + commission Vie asso)."""
+    """Close the nomination phase for every category still open, in one go (admins + award-manager commissions)."""
     service = AwardService(db)
     result = service.close_all_nominations()
     return APIResponse(success=True, data=result, message=f"{result['closedCount']} catégorie(s) clôturée(s)")
@@ -172,7 +173,7 @@ async def close_nominations(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Close the nomination phase for a category (admins + commission Vie asso)."""
+    """Close the nomination phase for a category (admins + award-manager commissions)."""
     service = AwardService(db)
     category = service.close_nominations(category_id)
     return APIResponse(success=True, data=category.model_dump(), message="Nominations clôturées")
@@ -183,7 +184,7 @@ async def reopen_all_nominations(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Reopen the nomination phase for every closed category that has no shortlist yet (admins + commission Vie asso)."""
+    """Reopen the nomination phase for every closed category that has no shortlist yet (admins + award-manager commissions)."""
     service = AwardService(db)
     result = service.reopen_all_nominations()
     return APIResponse(success=True, data=result, message=f"{result['reopenedCount']} catégorie(s) rouverte(s)")
@@ -195,7 +196,7 @@ async def reopen_nominations(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Reopen the nomination phase for a category, only allowed before a shortlist exists (admins + commission Vie asso)."""
+    """Reopen the nomination phase for a category, only allowed before a shortlist exists (admins + award-manager commissions)."""
     service = AwardService(db)
     category = service.reopen_nominations(category_id)
     return APIResponse(success=True, data=category.model_dump(), message="Nominations rouvertes")
@@ -208,7 +209,7 @@ async def build_shortlist(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Finalize the shortlist of candidates for a category from the nomination stats (admins + commission Vie asso)."""
+    """Finalize the shortlist of candidates for a category from the nomination stats (admins + award-manager commissions)."""
     service = AwardService(db)
     category = service.build_shortlist(category_id, data)
     return APIResponse(success=True, data=category.model_dump(), message="Liste finale validée")
@@ -236,7 +237,7 @@ async def get_ceremony_preparation(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Candidates + votes + tie detection + running order for every category awaiting the ceremony (admins + commission Vie asso)."""
+    """Candidates + votes + tie detection + running order for every category awaiting the ceremony (admins + award-manager commissions)."""
     service = AwardService(db)
     items = service.get_ceremony_preparation()
     return APIResponse(success=True, data=[i.model_dump() for i in items])
@@ -248,7 +249,7 @@ async def save_ceremony_preparation(
     db: Session = Depends(get_db),
     current_user=Depends(get_award_manager),
 ):
-    """Save the running order and tie-break resolutions. Never publishes anything (admins + commission Vie asso)."""
+    """Save the running order and tie-break resolutions. Never publishes anything (admins + award-manager commissions)."""
     service = AwardService(db)
     result = service.save_ceremony_preparation(data)
     return APIResponse(success=True, data=result, message="Préparation enregistrée")
@@ -272,7 +273,7 @@ async def publish_all_results(
     current_user=Depends(get_award_manager),
 ):
     """Publish results for every category awaiting the ceremony, award the permanent badges, and send the
-    announcement email according to email_mode (admins + commission Vie asso). 400 if a tie is unresolved."""
+    announcement email according to email_mode (admins + award-manager commissions). 400 if a tie is unresolved."""
     service = AwardService(db)
     result = service.publish_all_results()
     return APIResponse(success=True, data=result, message=f"{result['publishedCount']} catégorie(s) publiée(s)")
@@ -328,7 +329,7 @@ async def update_settings(
     current_user=Depends(get_award_manager),
 ):
     """Update the calendar (edition year, teasing/nomination/vote windows, ceremony session) and/or the email
-    mode (admins + commission Vie asso). 400 if the calendar ordering is invalid."""
+    mode (admins + award-manager commissions). 400 if the calendar ordering is invalid."""
     service = AwardService(db)
     result = service.update_settings(data)
     return APIResponse(success=True, data=result.model_dump(), message="Calendrier mis à jour")
