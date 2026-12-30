@@ -52,10 +52,23 @@ def test_no_ignore_command_in_vercel_json(vercel_config):
     assert "ignoreCommand" not in VERCEL_JSON.read_text(encoding="utf-8")
 
 
-def test_web_service_has_no_rewrite_of_its_own(vercel_config):
-    """A rewrite /(.*) in services.web sent real files (images) to index.html under
-    vercel dev, and the EB saw it ignored once deployed. The root rules do the SPA fallback."""
-    assert "rewrites" not in vercel_config["services"]["web"]
+def web_rewrite(config: dict, path: str):
+    """Destination of the first rewrite of the web service whose source matches path, or
+    None: the path is then served as the file it names, or as a 404."""
+    for rule in config["services"]["web"].get("rewrites", []):
+        if re.fullmatch(rule["source"], path):
+            return rule["destination"]
+    return None
+
+
+def test_root_rules_only_pick_the_service(vercel_config):
+    """In Services mode, a root destination {"service": "web", "path": "/index.html"} did not
+    serve index.html: every deep address gave Vercel's 404. The SPA fallback belongs to the
+    web service, and the root rules only choose the service, /api/ first."""
+    assert vercel_config["rewrites"] == [
+        {"source": "/api/(.*)", "destination": {"service": "api"}},
+        {"source": "/(.*)", "destination": {"service": "web"}},
+    ]
 
 
 @pytest.mark.parametrize(
@@ -66,14 +79,22 @@ def test_api_paths_go_to_the_api_service(vercel_config, path):
     assert route_target(vercel_config, path) == {"service": "api"}
 
 
-@pytest.mark.parametrize("path", ["/", "/auth/login", "/sessions/42", "/une/adresse/inconnue"])
+@pytest.mark.parametrize(
+    "path",
+    ["/", "/auth/login", "/auth/verify-otp", "/invitation/AbC123", "/sessions/42", "/une/adresse/inconnue"],
+)
 def test_app_paths_fall_back_to_index_html(vercel_config, path):
-    assert route_target(vercel_config, path) == {"service": "web", "path": "/index.html"}
-
-
-@pytest.mark.parametrize("path", ["/logo.png", "/assets/index-abc123.js", "/favicon.ico"])
-def test_files_are_served_as_they_are(vercel_config, path):
     assert route_target(vercel_config, path) == {"service": "web"}
+    assert web_rewrite(vercel_config, path) == "/index.html"
+
+
+@pytest.mark.parametrize(
+    "path", ["/logo.png", "/assets/index-abc123.js", "/assets/inexistant.js", "/favicon.ico"]
+)
+def test_files_are_not_rewritten(vercel_config, path):
+    """A missing file must give a real 404, not index.html served as a script or an image."""
+    assert route_target(vercel_config, path) == {"service": "web"}
+    assert web_rewrite(vercel_config, path) is None
 
 
 def test_cron_targets_a_get_route_of_the_api(vercel_config):
