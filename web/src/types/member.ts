@@ -44,6 +44,9 @@ export interface Member {
   postalCode?: string;
   country?: string;
   bio?: string;
+  // Shown in the directory only if the member made them visible (EM-014), else null.
+  personalEmail?: string | null;
+  jobTitle?: string | null;
   status: "active" | "inactive" | "suspended";
   memberSince: string;
   sessionsCount?: number;

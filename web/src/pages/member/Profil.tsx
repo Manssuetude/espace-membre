@@ -8,6 +8,7 @@ import ProfileHeaderCard from "../../components/ProfileHeaderCard";
 import PersonalInfoForm from "../../components/member/PersonalInfoForm";
 import ProfileStatsSidebar from "../../components/member/ProfileStatsSidebar";
 import AccountActionsSidebar from "../../components/member/AccountActionsSidebar";
+import DirectoryVisibilityCard from "../../components/member/DirectoryVisibilityCard";
 
 const Profil = () => {
   const navigate = useNavigate();
@@ -122,6 +123,7 @@ const Profil = () => {
                 </div>
               </div>
             )}
+            {profile?.role !== "guest" && <DirectoryVisibilityCard visibility={profile?.directoryVisibility} />}
             <ProfileStatsSidebar />
             <AccountActionsSidebar onLogout={handleLogout} />
           </div>
