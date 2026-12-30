@@ -19,11 +19,40 @@ from app.schemas.session import (
 )
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
+from app.services.em_parameters import get_parameter
 from app.services.bulk_email_service import BulkEmailService
 
 
 # Guests keep access until shortly after the end of their last session.
 SESSION_TIMEZONE = ZoneInfo("Europe/Paris")
+
+REGISTRATION_CLOSED_MESSAGE = "Les inscriptions sont fermées : la séance a commencé."
+
+
+class RegistrationRefused(Exception):
+    """A member's registration or unregistration is refused (EM-016), with the message shown."""
+
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def session_starts_at(session) -> Optional[datetime]:
+    """Start of a session in Paris time; without a start time, the start of its day."""
+    if session.date is None:
+        return None
+    return datetime.combine(session.date, session.start_time or time(0, 0), tzinfo=SESSION_TIMEZONE)
+
+
+def registration_is_open(session, now: Optional[datetime] = None) -> bool:
+    """Registrations close when the session starts (EM-016), and for a cancelled or ended one."""
+    if session.status in ("cancelled", "completed"):
+        return False
+    starts_at = session_starts_at(session)
+    if starts_at is None:
+        return True  # not scheduled yet
+    return (now or datetime.now(SESSION_TIMEZONE)) < starts_at
 GUEST_ACCESS_GRACE = timedelta(hours=2)
 GUEST_ACCESS_ENDED_MESSAGE = (
     "Votre accès invité a pris fin après votre dernière séance. "
@@ -465,74 +494,58 @@ class SessionService:
             "attendeesWithoutRating": len(regs),
         }
     
-    def register_for_session(self, session_id: str, user_id: str) -> bool:
-        """Register user for a session"""
-        # Check if already registered
+    def _registration_count(self, session_id) -> int:
+        return self.db.query(SessionRegistration).filter(SessionRegistration.session_id == session_id).count()
+
+    def register_for_session(self, session_id: str, user_id: str) -> None:
+        """A member registers in one click (EM-016).
+
+        Refused (RegistrationRefused) when the session does not exist, has started, is full
+        (message set in the EB, seances.message_seance_complete) or the member is already
+        registered. No waiting list. The session row is locked so that two last-minute
+        registrations cannot both take the last seat.
+        """
+        session = self.db.query(Session).filter(Session.id == session_id).with_for_update().first()
+        if not session:
+            raise RegistrationRefused("Séance introuvable", 404)
+        if not registration_is_open(session):
+            raise RegistrationRefused(REGISTRATION_CLOSED_MESSAGE)
+
         existing = self.db.query(SessionRegistration).filter(
-            and_(
-                SessionRegistration.session_id == session_id,
-                SessionRegistration.user_id == user_id
-            )
+            SessionRegistration.session_id == session.id,
+            SessionRegistration.user_id == user_id,
         ).first()
-        
         if existing:
-            return False  # Already registered
-        
-        # Check if session is full
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
-            return False
-        
-        if session.registered >= session.max_participants:
-            return False  # Session is full
-        
-        # Register
-        registration = SessionRegistration(
-            session_id=session_id,
-            user_id=user_id
-        )
-        self.db.add(registration)
-        
-        # Update registered count
-        session.registered += 1
+            raise RegistrationRefused("Vous êtes déjà inscrit à cette séance")
+
+        count = self._registration_count(session.id)
+        if count >= session.max_participants:
+            raise RegistrationRefused(get_parameter(self.db, "seances", "message_seance_complete"), 409)
+
+        self.db.add(SessionRegistration(session_id=session.id, user_id=user_id, source="app"))
+        session.registered = count + 1
         self.db.commit()
-        
-        # Invalidate caches
         self._invalidate_cache()
-        
-        return True
-    
-    def unregister_from_session(self, session_id: str, user_id: str) -> bool:
-        """Unregister user from a session"""
-        # Find registration
+
+    def unregister_from_session(self, session_id: str, user_id: str) -> None:
+        """A member unregisters in one click, until the session starts (EM-016)."""
+        session = self.db.query(Session).filter(Session.id == session_id).with_for_update().first()
+        if not session:
+            raise RegistrationRefused("Séance introuvable", 404)
         registration = self.db.query(SessionRegistration).filter(
-            and_(
-                SessionRegistration.session_id == session_id,
-                SessionRegistration.user_id == user_id
-            )
+            SessionRegistration.session_id == session.id,
+            SessionRegistration.user_id == user_id,
         ).first()
-        
         if not registration:
-            return False  # Not registered
-        
-        # Get session to update count
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
-            return False
-        
-        # Delete registration
+            raise RegistrationRefused("Vous n'êtes pas inscrit à cette séance")
+        if not registration_is_open(session):
+            raise RegistrationRefused("La séance a commencé : la désinscription n'est plus possible.")
+
         self.db.delete(registration)
-        
-        # Update registered count
-        if session.registered > 0:
-            session.registered -= 1
-        
+        self.db.flush()
+        session.registered = self._registration_count(session.id)
         self.db.commit()
-        
-        # Invalidate caches
         self._invalidate_cache()
-        
-        return True
 
     def set_attendance(self, session_id: str, user_id: str, attended: bool) -> bool:
         """Admin: mark or unmark a user's attendance for a session.
@@ -775,10 +788,16 @@ class SessionService:
             averageGrade=float(session.average_grade) if session.average_grade else None,
             duration=session.duration,
             isRegistered=is_registered,
+            placesRemaining=max(session.max_participants - (session.registered or 0), 0),
+            registrationOpen=registration_is_open(session),
+            isFull=(session.registered or 0) >= session.max_participants,
             createdAt=session.created_at.isoformat() if session.created_at else None,
             updatedAt=session.updated_at.isoformat() if session.updated_at else None
         )
         
+        if result.isFull:
+            result.fullMessage = get_parameter(self.db, "seances", "message_seance_complete")
+
         if include_details:
             # Add work groups, polls, resources, attendants
             result = SessionDetailResponse(**result.model_dump())
