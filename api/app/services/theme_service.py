@@ -18,7 +18,7 @@ from app.schemas.theme import (
     ThemeWindowResponse
 )
 from app.schemas.common import PaginatedResponse
-from app.services.email_service import ResendEmailService
+from app.services.bulk_email_service import BulkEmailService
 from app.schemas.user import UserSummary
 from app.core.cache import list_cache, dashboard_cache
 
@@ -148,21 +148,21 @@ class ThemeService:
         if should_send_emails:
             from app.models.user import User
             
-            email_service = ResendEmailService()
             active_users = self.db.query(User).filter(
                 User.status == "active",
                 User.role != "guest"
             ).all()
             
             end_date_str = end_date.strftime("%d/%m/%Y")
-            logger.info(f"Sending theme window opened emails to {len(active_users)} active users")
-            for user in active_users:
-                email_service.send_theme_window_opened_email(
+            BulkEmailService().send_to_each(
+                "theme_window_opened",
+                active_users,
+                lambda mail, user: mail.send_theme_window_opened_email(
                     to_email=user.email,
                     to_name=f"{user.first_name} {user.last_name}",
                     end_date=end_date_str
-                )
-            logger.info(f"Finished sending theme window opened emails")
+                ),
+            )
         else:
             logger.info(f"Skipped sending theme window opened emails to prevent duplicates")
         
@@ -235,17 +235,19 @@ class ThemeService:
         
         # Send email notifications to all active members
         from app.models.user import User
-        email_service = ResendEmailService()
         active_users = self.db.query(User).filter(
             User.status == "active",
             User.role != "guest"
         ).all()
         
-        for user in active_users:
-            email_service.send_theme_window_closed_email(
+        BulkEmailService().send_to_each(
+            "theme_window_closed",
+            active_users,
+            lambda mail, user: mail.send_theme_window_closed_email(
                 to_email=user.email,
                 to_name=f"{user.first_name} {user.last_name}"
-            )
+            ),
+        )
         
         return True
     
@@ -634,7 +636,6 @@ class ThemeService:
         
         # Send email notifications to all active members
         from app.models.user import User
-        email_service = ResendEmailService()
         active_users = self.db.query(User).filter(
             User.status == "active",
             User.role != "guest"
@@ -643,13 +644,16 @@ class ThemeService:
         # Get first question text for email
         first_question_text = question.question
         
-        for user in active_users:
-            email_service.send_theme_poll_created_email(
+        BulkEmailService().send_to_each(
+            "theme_poll_created",
+            active_users,
+            lambda mail, user: mail.send_theme_poll_created_email(
                 to_email=user.email,
                 to_name=f"{user.first_name} {user.last_name}",
                 poll_title=poll.title,
                 poll_question=first_question_text
-            )
+            ),
+        )
         
         # Get all options from the question
         options = self.db.query(PollOption).filter(

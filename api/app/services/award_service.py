@@ -27,7 +27,7 @@ from app.schemas.award import (
     TieBreakResolution,
 )
 from app.core.exceptions import NotFoundException, BadRequestException, ConflictException
-from app.services.email_service import ResendEmailService
+from app.services.bulk_email_service import BulkEmailService
 from app.services.user_award_service import UserAwardService
 
 
@@ -1085,9 +1085,7 @@ class AwardService:
         if not recipients:
             return {"sent": 0}
 
-        email_service = ResendEmailService()
-        sent = 0
-        for user in recipients:
+        def compose(email_service, user):
             kwargs = {
                 "to_email": user.email,
                 "to_name": f"{user.first_name} {user.last_name}",
@@ -1095,20 +1093,18 @@ class AwardService:
                 "test_note": test_note,
             }
             if kind == "teasing":
-                success = email_service.send_award_teasing_started_email(**kwargs)
+                email_service.send_award_teasing_started_email(**kwargs)
             elif kind == "nominations_open":
                 kwargs["nomination_end_date"] = settings.nomination_end_at.strftime("%d/%m/%Y à %Hh%M") if settings.nomination_end_at else None
-                success = email_service.send_award_nominations_open_email(**kwargs)
+                email_service.send_award_nominations_open_email(**kwargs)
             elif kind == "vote_open":
                 kwargs["vote_end_date"] = settings.vote_end_at.strftime("%d/%m/%Y à %Hh%M") if settings.vote_end_at else None
-                success = email_service.send_award_vote_open_email(**kwargs)
+                email_service.send_award_vote_open_email(**kwargs)
             elif kind == "results_published":
-                success = email_service.send_award_results_published_email(**kwargs)
-            else:
-                success = False
-            if success:
-                sent += 1
-        return {"sent": sent, "mode": settings.email_mode}
+                email_service.send_award_results_published_email(**kwargs)
+
+        result = BulkEmailService().send_to_each(f"award_{kind}", recipients, compose)
+        return {"sent": result.sent, "mode": settings.email_mode}
 
     # ------------------------------------------------------------------
     # Cron: teasing/nominations/vote "opened" emails (once) + J-1 vote reminder
@@ -1187,19 +1183,18 @@ class AwardService:
         intended = [u for u in active_users if vote_counts.get(u.id, 0) < total_categories]
         recipients, test_mode, test_note = self._resolve_email_recipients(settings, intended)
 
-        email_service = ResendEmailService()
         end_date_str = settings.vote_end_at.strftime("%d/%m/%Y à %Hh%M")
-        emails_sent = 0
-        for user in recipients:
-            success = email_service.send_award_vote_reminder_email(
+        emails_sent = BulkEmailService().send_to_each(
+            "award_vote_reminder",
+            recipients,
+            lambda email_service, user: email_service.send_award_vote_reminder_email(
                 to_email=user.email,
                 to_name=f"{user.first_name} {user.last_name}",
                 vote_end_date=end_date_str,
                 test_mode=test_mode,
                 test_note=test_note,
-            )
-            if success:
-                emails_sent += 1
+            ),
+        ).sent
 
         settings.reminder_sent_at = now
         self.db.commit()

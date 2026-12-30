@@ -787,6 +787,28 @@ class ResendEmailService:
         if not self.api_key:
             logger.warning("⚠️ RESEND_API_KEY not configured - emails will not be sent")
 
+    def _build_payload(
+        self,
+        to_email: str,
+        to_name: Optional[str],
+        subject: str,
+        html_content: str,
+        text_content: Optional[str] = None,
+        reply_to: Optional[str] = None,
+    ) -> dict:
+        """The Resend message for one recipient, shared by _send_email and the batch sends
+        (app/services/bulk_email_service.py)."""
+        payload = {
+            "from": f"{self.from_name} <{self.from_email}>",
+            "to": [f"{to_name} <{to_email}>" if to_name else to_email],
+            "subject": subject,
+            "html": html_content,
+            "text": text_content or strip_tags(html_content),
+        }
+        if reply_to:
+            payload["reply_to"] = [reply_to]
+        return payload
+
     def _send_email(
         self,
         to_email: str,
@@ -835,16 +857,7 @@ class ResendEmailService:
 
         logger.debug(f"   HTML content length: {len(html_content)} chars")
 
-        payload = {
-            "from": f"{self.from_name} <{self.from_email}>",
-            "to": [f"{to_name} <{to_email}>" if to_name else to_email],
-            "subject": subject,
-            "html": html_content,
-            "text": text_content,
-        }
-        if reply_to:
-            payload["reply_to"] = [reply_to]
-
+        payload = self._build_payload(to_email, to_name, subject, html_content, text_content, reply_to)
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",

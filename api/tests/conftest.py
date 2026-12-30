@@ -90,6 +90,83 @@ def _clean_tables():
     yield
 
 
+class FakeResend:
+    """Stands in for the Resend API in every test (EM-012): no real e-mail ever leaves a test,
+    even when the local .env holds a real RESEND_API_KEY.
+
+    Records each call. `latency` simulates the time of one HTTP call to Resend; addresses in
+    `refused` are reported as errors of a batch (permissive mode); `fail_batches` makes the
+    next batch calls answer 500.
+    """
+
+    def __init__(self):
+        self.calls = []
+        self.latency = 0.0
+        self.refused = set()
+        self.fail_batches = 0
+
+    @property
+    def batch_calls(self):
+        return [call for call in self.calls if call["url"].endswith("/emails/batch")]
+
+    @property
+    def recipients(self):
+        """Every address handed to Resend (single sends and batches), in order."""
+        out = []
+        for call in self.calls:
+            messages = call["json"] if isinstance(call["json"], list) else [call["json"]]
+            for message in messages:
+                out.append(message["to"][0].rsplit("<", 1)[-1].rstrip(">"))
+        return out
+
+    def post(self, url, json=None, headers=None, timeout=None, **kwargs):
+        if not url.startswith("https://api.resend.com/"):
+            raise AssertionError(f"unexpected outgoing HTTP call in a test: {url}")
+        import time as _time
+        from unittest.mock import Mock
+
+        if self.latency:
+            _time.sleep(self.latency)
+        self.calls.append({"url": url, "json": json, "headers": headers or {}})
+        response = Mock()
+        if url.endswith("/emails/batch") and self.fail_batches:
+            self.fail_batches -= 1
+            response.status_code = 500
+            response.json.return_value = {"message": "internal error"}
+            response.text = "internal error"
+            return response
+        response.status_code = 200
+        if url.endswith("/emails/batch"):
+            errors = [
+                {"index": i, "message": "invalid recipient"}
+                for i, message in enumerate(json)
+                if message["to"][0].rsplit("<", 1)[-1].rstrip(">") in self.refused
+            ]
+            response.json.return_value = {
+                "data": [{"id": str(uuid.uuid4())} for _ in range(len(json) - len(errors))],
+                "errors": errors,
+            }
+        else:
+            response.json.return_value = {"id": str(uuid.uuid4())}
+        response.text = ""
+        return response
+
+
+@pytest.fixture(autouse=True)
+def resend(monkeypatch):
+    """The fake Resend API (see FakeResend), in place for every test."""
+    import requests
+
+    from app.core.config import settings
+    from app.services import bulk_email_service
+
+    fake = FakeResend()
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "re_test_not_a_real_key")
+    monkeypatch.setattr(requests, "post", fake.post)
+    monkeypatch.setattr(bulk_email_service, "RETRY_DELAY_SECONDS", 0)
+    return fake
+
+
 @pytest.fixture
 def db():
     """A plain session behaving exactly like the app's own SessionLocal (commits for real,

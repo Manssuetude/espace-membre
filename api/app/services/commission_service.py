@@ -3,6 +3,7 @@ from sqlalchemy import or_
 from typing import Optional, List, Tuple
 from datetime import datetime
 from uuid import UUID
+from app.services.bulk_email_service import BulkEmailService
 from app.services.email_service import ResendEmailService
 
 from app.models.commission import Commission, CommissionMember, CommissionApplication
@@ -694,40 +695,31 @@ class CommissionService:
     def _notify_application_created(self, commission: Commission, applicant: User):
         """Send email notification when a new application is created"""
         
-        email_service = ResendEmailService()
         applicant_name = f"{applicant.first_name} {applicant.last_name}".strip() or applicant.email
         commission_id = str(commission.id)
         
-        # Notify commission leader (if exists)
-        if commission.leader:
-            leader = commission.leader
-            leader_name = f"{leader.first_name} {leader.last_name}".strip() or leader.email
-            email_service.send_commission_application_created_email(
-                to_email=leader.email,
-                to_name=leader_name,
-                applicant_name=applicant_name,
-                commission_name=commission.name,
-                commission_id=commission_id
-            )
-        
-        # Notify all super admins
+        # The commission leader (if any) and all super admins, each once, in one batch (EM-012)
+        recipients = [commission.leader] if commission.leader else []
         super_admins = self.db.query(User).filter(
             User.status == "active",
             User.role == "super_admin"
         ).all()
+        recipients += [
+            admin for admin in super_admins
+            if not (commission.leader_id and str(commission.leader_id) == str(admin.id))
+        ]
         
-        for admin in super_admins:
-            # Skip if admin is already the leader (already notified)
-            if commission.leader_id and str(commission.leader_id) == str(admin.id):
-                continue
-            admin_name = f"{admin.first_name} {admin.last_name}".strip() or admin.email
-            email_service.send_commission_application_created_email(
-                to_email=admin.email,
-                to_name=admin_name,
+        BulkEmailService().send_to_each(
+            "commission_application_created",
+            recipients,
+            lambda mail, user: mail.send_commission_application_created_email(
+                to_email=user.email,
+                to_name=f"{user.first_name} {user.last_name}".strip() or user.email,
                 applicant_name=applicant_name,
                 commission_name=commission.name,
                 commission_id=commission_id
-            )
+            ),
+        )
     
     def _notify_application_approved(self, applicant: User, commission: Commission):
         """Send email notification when an application is approved"""

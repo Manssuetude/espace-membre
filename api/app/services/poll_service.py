@@ -3,7 +3,7 @@ from sqlalchemy import and_, or_, func
 from sqlalchemy.exc import IntegrityError
 from typing import Optional, List
 from datetime import datetime, date, timezone
-from app.services.email_service import ResendEmailService
+from app.services.bulk_email_service import BulkEmailService
 
 from app.models.poll import Poll, PollQuestion, PollOption, PollVote
 from app.models.user import User
@@ -346,9 +346,8 @@ class PollService:
         # Invalidate caches
         self._invalidate_cache()
         
-        # Send email notifications to all active members
+        # Send email notifications to all active members, in batches (EM-012)
         from app.models.user import User
-        email_service = ResendEmailService()
         active_users = self.db.query(User).filter(
             User.status == "active",
             User.role != "guest"
@@ -361,14 +360,17 @@ class PollService:
         # Use first question for email notification
         first_question_text = data.questions[0].question if data.questions else "Nouveau sondage"
         
-        for user in active_users:
-            email_service.send_poll_created_email(
+        BulkEmailService().send_to_each(
+            "poll_created",
+            active_users,
+            lambda mail, user: mail.send_poll_created_email(
                 to_email=user.email,
                 to_name=f"{user.first_name} {user.last_name}",
                 poll_title=poll.title,
                 poll_question=first_question_text,
                 end_date=end_date_str
-            )
+            ),
+        )
         
         return self._poll_to_dict(poll, include_details=True)
     
@@ -786,35 +788,30 @@ class PollService:
                     )
                 ).all()
         
-        # Send reminder emails
-        email_service = ResendEmailService()
+        # Send reminder emails, in batches (EM-012)
         
         end_date_str = None
         if poll.end_date:
             end_date_str = poll.end_date.strftime("%d/%m/%Y")
         
-        emails_sent = 0
-        emails_failed = 0
-        
         # Use first question for email notification
         first_question_text = poll.questions[0].question if poll.questions else "Nouveau sondage"
         
-        for user in target_users:
-            success = email_service.send_poll_reminder_email(
+        sent = BulkEmailService().send_to_each(
+            "poll_reminder",
+            target_users,
+            lambda mail, user: mail.send_poll_reminder_email(
                 to_email=user.email,
                 to_name=f"{user.first_name} {user.last_name}",
                 poll_title=poll.title,
                 poll_question=first_question_text,
                 end_date=end_date_str
-            )
-            if success:
-                emails_sent += 1
-            else:
-                emails_failed += 1
+            ),
+        )
         
         return {
-            "emailsSent": emails_sent,
-            "emailsFailed": emails_failed,
+            "emailsSent": sent.sent,
+            "emailsFailed": sent.failed,
             "totalTargeted": len(target_users)
         }
     
