@@ -148,9 +148,12 @@ const Membres = () => {
                           <h3 className="font-semibold text-gray-900 text-lg mb-1 group-hover:text-primary transition-colors">
                             {member.name}
                           </h3>
-                          <p className="text-sm text-gray-500 mb-3 truncate" title={member.email}>
-                            {member.email}
-                          </p>
+                          {/* The login e-mail of another member is no longer sent (EM-009). */}
+                          {member.email && (
+                            <p className="text-sm text-gray-500 mb-3 truncate" title={member.email}>
+                              {member.email}
+                            </p>
+                          )}
                         </div>
 
                         {/* Role Badge */}
