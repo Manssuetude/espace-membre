@@ -56,6 +56,7 @@ Domaines : auth, users, sessions (+ session_invites), themes, resources (+ feedb
 - `ENVIRONMENT` — `development` (DB locale) | `production` (Supabase).
 - DB locale : `LOCAL_DB_HOST/USER/PASSWORD/PORT/NAME`. DB prod : `DB_USER`, `DB_PASSWORD`, `SUPABASE_HOST`, `DB_PORT`, `DB_NAME`.
 - `DATABASE_URL` (facultative, EM-065) : remplace les deux précédentes. L'API se connecte avec le rôle `em_api` (droits de `qui_ecrit_quoi.csv`), jamais avec `postgres` en `development` ; les migrations se lancent avec `postgres`. Une migration qui crée une table de `public` donne ses droits à `em_api` (README, « Migrations », règle 9).
+- `EMAIL_ALLOWED_DOMAINS` (hors production seulement, EM-012) : domaines autorisés à recevoir un mail ; les autres adresses sont ignorées (`app/core/email_allowlist.py`).
 - `SECRET_KEY` (auto-généré si absent — **à fixer en prod**), `ACCESS_TOKEN_EXPIRE_MINUTES`.
 - E-mail : `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_FROM_NAME`.
 - `CORS_ORIGINS` (CSV), `CORS_ALLOW_LOCAL_NETWORK`.

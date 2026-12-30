@@ -206,3 +206,93 @@ def test_no_test_sends_a_real_mail(resend):
 
     with pytest.raises(AssertionError):
         requests.post("https://example.com/", json={})
+
+
+# ----------------------------------------------------------------------
+# EMAIL_ALLOWED_DOMAINS: recipient filter outside production
+# ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def allow_only(monkeypatch):
+    from app.core.config import settings
+
+    def set_domains(value, environment="development"):
+        monkeypatch.setattr(settings, "EMAIL_ALLOWED_DOMAINS", value)
+        monkeypatch.setattr(settings, "ENVIRONMENT", environment)
+
+    return set_domains
+
+
+def test_grouped_mail_skips_addresses_outside_the_list(client, db, resend, allow_only, caplog):
+    allow_only("manssuetude.com, resend.dev")
+    admin = make_user(db, role="admin", email="dev@manssuetude.com")
+    tester = make_user(db, role="member", email="delivered@resend.dev")
+    others = [make_user(db, role="member") for _ in range(5)]  # @example.com
+
+    with caplog.at_level(logging.INFO):
+        response = client.post("/api/v1/polls", json=poll_payload(), headers=auth_headers(admin))
+
+    assert response.status_code == 200, response.text
+    assert sorted(resend.recipients) == sorted([admin.email, tester.email])
+    assert "5 skipped" in caplog.text
+    assert not any(o.email in caplog.text for o in others)  # skipped, masked
+
+
+def test_single_mail_outside_the_list_is_skipped_without_error(db, resend, allow_only, caplog):
+    from app.services.email_service import ResendEmailService
+
+    allow_only("manssuetude.com")
+    with caplog.at_level(logging.INFO):
+        ok = ResendEmailService().send_otp_email("toto.durand@example.com", "Toto Durand", "123456")
+
+    assert ok is True  # the caller goes on as if the mail had left
+    assert resend.calls == []
+    assert "Email skipped (EMAIL_ALLOWED_DOMAINS)" in caplog.text
+    assert "toto.durand@example.com" not in caplog.text
+
+
+def test_single_mail_inside_the_list_is_sent(db, resend, allow_only):
+    from app.services.email_service import ResendEmailService
+
+    allow_only("manssuetude.com,resend.dev")
+    assert ResendEmailService().send_otp_email("dev@Manssuetude.com", "Dev", "123456") is True
+    assert resend.recipients == ["dev@Manssuetude.com"]
+
+
+def test_a_subdomain_is_not_in_the_list(db, resend, allow_only):
+    from app.core.email_allowlist import is_allowed_recipient
+
+    allow_only("manssuetude.com")
+    assert is_allowed_recipient("dev@manssuetude.com")
+    assert not is_allowed_recipient("dev@mail.manssuetude.com")
+    assert not is_allowed_recipient("dev@manssuetude.com.example.org")
+
+
+@pytest.mark.parametrize("environment", ["production", "Production"])
+def test_production_ignores_the_variable(db, resend, allow_only, environment):
+    from app.core.email_allowlist import allowed_domains
+    from app.services.email_service import ResendEmailService
+
+    allow_only("manssuetude.com", environment=environment)
+    assert allowed_domains() is None
+    assert ResendEmailService().send_otp_email("toto.durand@example.com", "Toto", "123456") is True
+    users = [make_user(db, role="member") for _ in range(3)]
+    result = BulkEmailService().send_to_each(
+        "test",
+        users,
+        lambda mail, user: mail.send_poll_created_email(
+            to_email=user.email, to_name="T", poll_title="T", poll_question="Q"
+        ),
+    )
+    assert (result.sent, result.skipped) == (3, 0)
+    assert len(resend.recipients) == 4
+
+
+def test_unset_variable_sends_to_everyone(db, resend, allow_only):
+    from app.core.email_allowlist import allowed_domains
+
+    allow_only("")
+    assert allowed_domains() is None
+    allow_only(" , ")
+    assert allowed_domains() is None

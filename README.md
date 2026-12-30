@@ -218,6 +218,7 @@ saisies que **le jour de la mise en production** : rien avant.
 | `RESEND_API_KEY` | clé du compte Resend de dev | **oui** |
 | `RESEND_FROM_EMAIL` | adresse d'envoi vérifiée dans le compte Resend de dev | non |
 | `RESEND_FROM_NAME` | `Manssuétude` | non |
+| `EMAIL_ALLOWED_DOMAINS` | `manssuetude.com,resend.dev` : seuls ces domaines reçoivent les mails (groupés ou individuels, OTP compris). Une autre adresse est ignorée et journalisée masquée, sans erreur. Correspondance exacte du domaine (`mail.manssuetude.com` n'en fait pas partie). Jamais lue en production (`ENVIRONMENT=production`), même si elle y est définie ; vide = pas de filtre | non |
 | `FRONTEND_BASE_URL` | `https://dev.membre.manssuetude.com` | non |
 | `R2_ACCESS_KEY_ID` | clé du bucket de dev | **oui** |
 | `R2_SECRET_ACCESS_KEY` | secret du bucket de dev | **oui** |

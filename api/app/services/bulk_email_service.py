@@ -19,6 +19,9 @@ A failing mail does not block the others:
   out anyway;
 - a template that raises for one recipient only skips that recipient.
 
+Outside production, EMAIL_ALLOWED_DOMAINS skips the recipients of other domains
+(app/core/email_allowlist.py): they count as skipped, neither sent nor failed.
+
 Logs give the kind of e-mail, the counts and, for a failure, the masked address and the
 reason: never the full address nor the content.
 """
@@ -30,6 +33,7 @@ from typing import Callable, Iterable, List, Optional, TypeVar
 
 import requests
 
+from app.core.email_allowlist import is_allowed_recipient
 from app.core.log_privacy import mask_email
 from app.services.email_service import ResendEmailService
 
@@ -48,6 +52,7 @@ class BulkSendResult:
     total: int = 0
     sent: int = 0
     failed: int = 0
+    skipped: int = 0  # outside EMAIL_ALLOWED_DOMAINS (never in production)
     failed_indexes: List[int] = field(default_factory=list)
 
 
@@ -114,12 +119,19 @@ class BulkEmailService:
                 result.failed_indexes.append(result.total - 1)
                 continue
             for message in new:
+                address = _bare_address(message["to"][0])
+                if not is_allowed_recipient(address):
+                    result.skipped += 1
+                    logger.info("Grouped e-mail %s: skipped (EMAIL_ALLOWED_DOMAINS) for %s", kind, mask_email(address))
+                    continue
                 messages.append(message)
                 addresses.append(message["to"][0])
 
         if not messages:
             if result.total:
-                logger.info("Grouped e-mail %s: nothing sent, %d failed", kind, result.failed)
+                logger.info(
+                    "Grouped e-mail %s: nothing sent, %d failed, %d skipped", kind, result.failed, result.skipped
+                )
             return result
 
         if not self._composer.api_key:
@@ -134,7 +146,8 @@ class BulkEmailService:
             result.failed += len(refused)
 
         logger.info(
-            "Grouped e-mail %s: %d recipient(s), %d sent, %d failed", kind, result.total, result.sent, result.failed
+            "Grouped e-mail %s: %d recipient(s), %d sent, %d failed, %d skipped",
+            kind, result.total, result.sent, result.failed, result.skipped,
         )
         return result
 
