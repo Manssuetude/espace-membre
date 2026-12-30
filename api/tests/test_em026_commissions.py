@@ -4,7 +4,7 @@ What stays: the member pages (list, detail, apply, withdraw, « Mes commissions 
 until EB-023, the decision on applications (list, approve, reject).
 """
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -47,6 +47,11 @@ def add_row(db, commission, user, joined_at, left_at=None, role="member"):
     db.add(row)
     db.commit()
     return row
+
+
+def joined_at_of(client, user, commission):
+    mine = client.get("/api/v1/commissions/me", headers=auth_headers(user)).json()["data"]
+    return [c["joined_at"] for c in mine if c["id"] == str(commission.id)]
 
 
 # ----------------------------------------------------------------------
@@ -136,3 +141,47 @@ def test_new_application_mail_links_to_the_member_page(client, db, resend):
     assert bodies, "no « Nouvelle candidature » mail"
     assert all(f"/association/commissions/{commission.id}" in html for html in bodies)
     assert not any("/admin/commissions" in html for html in bodies)
+
+
+# ----------------------------------------------------------------------
+# « Membre depuis » in « Mes commissions »
+# ----------------------------------------------------------------------
+
+
+def test_member_since_survives_role_changes(client, db):
+    """Entry, then vice, then leader: the EB closes and opens a row each time."""
+    user = make_user(db, role="member")
+    commission = make_commission(db)
+    entry = datetime(2026, 3, 1, 9, 0)
+    to_vice = datetime(2026, 6, 15, 18, 30)
+    to_leader = datetime(2026, 11, 2, 10, 0)
+    add_row(db, commission, user, entry, left_at=to_vice)
+    add_row(db, commission, user, to_vice, left_at=to_leader, role="vice")
+    add_row(db, commission, user, to_leader, role="leader")
+
+    assert joined_at_of(client, user, commission) == [entry.isoformat()]
+
+
+def test_member_since_restarts_after_a_departure(client, db):
+    user = make_user(db, role="member")
+    commission = make_commission(db)
+    first_stay = datetime(2025, 1, 10, 9, 0)
+    left = datetime(2025, 9, 1, 12, 0)
+    back = datetime(2026, 2, 1, 12, 0)
+    add_row(db, commission, user, first_stay, left_at=left)
+    add_row(db, commission, user, back)
+
+    assert joined_at_of(client, user, commission) == [back.isoformat()]
+
+
+def test_member_since_ignores_an_older_period_before_a_gap(client, db):
+    """Old stay, departure, return, then a role change: the date is the return."""
+    user = make_user(db, role="member")
+    commission = make_commission(db)
+    back = datetime(2026, 2, 1, 12, 0)
+    promoted = back + timedelta(days=60)
+    add_row(db, commission, user, datetime(2024, 5, 1), left_at=datetime(2025, 1, 1))
+    add_row(db, commission, user, back, left_at=promoted)
+    add_row(db, commission, user, promoted, role="vice")
+
+    assert joined_at_of(client, user, commission) == [back.isoformat()]

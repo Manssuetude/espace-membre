@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 from typing import Optional, List, Tuple
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from app.services.bulk_email_service import BulkEmailService
 from app.services.email_service import ResendEmailService
@@ -326,7 +326,7 @@ class CommissionService:
                 status=commission.status,
                 isLeader=str(commission.leader_id) == user_id if commission.leader_id else False,
                 memberCount=len(commission.active_members),
-                joinedAt=membership.joined_at.isoformat() if membership.joined_at else datetime.utcnow().isoformat()
+                joinedAt=self._membership_start(membership).isoformat()
             ))
         
         return result
@@ -363,6 +363,33 @@ class CommissionService:
             CommissionMember.user_id == user_id,
             CommissionMember.left_at.is_(None),
         ).first()
+
+    # A role change in the EB (member -> vice -> leader) closes the row and opens a new one
+    # in the same transaction: left_at of the old row equals joined_at of the new one.
+    # Rows closer than this gap belong to the same membership period.
+    MEMBERSHIP_GAP = timedelta(minutes=1)
+
+    def _membership_start(self, membership: CommissionMember) -> datetime:
+        """Entry date of the current membership period (« membre depuis »).
+
+        Walks back the rows of this member in this commission while each one follows the
+        previous without interruption, and returns the oldest joined_at.
+        """
+        start = membership.joined_at or datetime.utcnow()
+        rows = self.db.query(CommissionMember).filter(
+            CommissionMember.commission_id == membership.commission_id,
+            CommissionMember.user_id == membership.user_id,
+            CommissionMember.left_at.isnot(None),
+        ).order_by(CommissionMember.left_at.desc()).all()
+        for row in rows:
+            left = row.left_at
+            if left.tzinfo is not None:
+                left = left.astimezone(timezone.utc).replace(tzinfo=None)
+            if left < start - self.MEMBERSHIP_GAP:
+                break
+            if row.joined_at and row.joined_at < start:
+                start = row.joined_at
+        return start
 
     def _active_member_count(self, commission_id: str) -> int:
         return self.db.query(CommissionMember).filter(
