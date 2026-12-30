@@ -17,6 +17,7 @@ from app.schemas.award import (
 )
 from app.schemas.common import APIResponse
 from app.services.award_service import AwardService, can_manage_awards
+from app.services.member_session_service import MemberSessionService
 
 router = APIRouter()
 
@@ -340,14 +341,18 @@ async def cron_tick(
     authorization: Optional[str] = Header(None),
 ):
     """Vercel Cron entrypoint: sends the teasing/nominations-open/vote-open emails (once each) and the J-1
-    vote-closing reminder, all gated by email_mode. Protected by CRON_SECRET, not user auth."""
+    vote-closing reminder, all gated by email_mode. Also deletes the member sessions ended for more
+    than SESSION_RETENTION_DAYS (EM-008). Protected by CRON_SECRET, not user auth."""
     expected = f"Bearer {settings.CRON_SECRET}" if settings.CRON_SECRET else None
     if not expected or authorization != expected:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
 
+    # The only cron of the EM (vercel.json) also cleans the member sessions (EM-008).
+    purged = MemberSessionService(db).purge_ended()
+
     service = AwardService(db)
     result = service.run_cron_tick()
-    return APIResponse(success=True, data=result)
+    return APIResponse(success=True, data={**result, "member_sessions_purged": purged})
 
 
 @router.api_route("/cron/reminder", methods=["GET", "POST"], response_model=APIResponse)

@@ -550,6 +550,9 @@ Response:
 
 Headers: `Authorization: Bearer <token>`
 
+Revokes the session of this token only (EM-008, `public.member_sessions`): the token
+gets 401 afterwards, the other devices stay logged in.
+
 Response:
 ```json
 {

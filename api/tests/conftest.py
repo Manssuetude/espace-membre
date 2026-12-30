@@ -38,13 +38,19 @@ from app.models.commission import Commission, CommissionMember  # noqa: E402
 
 
 def _grant_em_api_rights():
-    """Same rights as the migration 27ec4af28567, on the objects create_all made
+    """Same rights as the migrations 27ec4af28567 and 534af3be8470, on the objects create_all made
     (no views nor alembic_version here)."""
     spec = importlib.util.spec_from_file_location(
         "role_em_api", Path(__file__).resolve().parents[1] / "alembic" / "versions" / "27ec4af28567_role_em_api.py"
     )
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
+    # Tables created after 27ec4af28567 grant their own rights (README, « Migrations », rule 9).
+    spec = importlib.util.spec_from_file_location(
+        "member_sessions", Path(__file__).resolve().parents[1] / "alembic" / "versions" / "534af3be8470_member_sessions.py"
+    )
+    sessions_migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sessions_migration)
     present = set(Base.metadata.tables)
 
     def grant(privileges, names):
@@ -57,6 +63,8 @@ def _grant_em_api_rights():
         grant("SELECT, INSERT, UPDATE", migration.V2_WRITE)
         grant("SELECT", migration.V2_READ)
         grant("DELETE", migration.V2_DELETE)
+        grant("SELECT, INSERT, UPDATE", sessions_migration.EM_WRITE)
+        grant("DELETE", sessions_migration.EM_DELETE)
         grant("INSERT, UPDATE", migration.V1_ADMIN_WRITE)
         grant("DELETE", migration.V1_ADMIN_DELETE)
         connection.execute(text(f"GRANT USAGE, SELECT ON SEQUENCE {', '.join(migration.V1_ADMIN_SEQUENCES)} TO em_api"))
@@ -140,6 +148,18 @@ def make_award_manager_commission_member(db):
     return user
 
 
+def open_session_token(user) -> str:
+    """A JWT bound to a new open session of user, as verify-otp issues it (EM-008)."""
+    from app.services.member_session_service import MemberSessionService
+
+    session = TestSessionLocal()
+    try:
+        member_session = MemberSessionService(session).open(user.id)
+        sid = str(member_session.id)
+    finally:
+        session.close()
+    return create_access_token({"sub": str(user.id), "email": user.email, "sid": sid})
+
+
 def auth_headers(user) -> dict:
-    token = create_access_token({"sub": str(user.id), "email": user.email})
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {open_session_token(user)}"}

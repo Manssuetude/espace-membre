@@ -7,6 +7,9 @@ données](https://docs.google.com/spreadsheets/d/1f7ubd47KQ49MOZROORFwoJyubTPKnY
 (COM-005), qui contient aussi le tableau « qui écrit quoi » (COM-007) et
 les valeurs possibles des listes.
 
+Mise à jour du 30/12/2026 : le schéma public, figé au lot 0, gagne la
+table member_sessions (EM-008, vraie déconnexion). Voir § 3.
+
 ## 1. Principe
 
 - Une seule base Supabase pour l'Espace Membre (EM) et l'Espace Bureau
@@ -313,6 +316,22 @@ EM. Lue par : EM.
 - **include_commission** : Commission
 - **include_taskforce** : Taskforce
 - **revoked_at** : Lien régénéré : l'ancien ne marche plus
+
+**member_sessions** : Sessions de connexion de l'EM, une par appareil
+(EM-008, décision du 30/12/2026, sur le modèle de bureau.login_sessions).
+Écrite par : EM. Lue par : EM. Seul ajout au schéma public depuis le lot 0.
+Aucun jeton stocké : le JWT, signé, porte l'id de la session (claim sid).
+Le JWT est refusé dès que la session est terminée. Droits d'em_api :
+SELECT, INSERT, UPDATE, et DELETE pour la purge quotidienne des sessions
+terminées depuis plus de 30 jours.
+
+- **user_id** : Membre ou invité connecté (suppression en cascade avec la
+  fiche)
+- **expires_at** : Fin de la session, à l'expiration du JWT (7 jours)
+- **last_seen_at** : Dernière activité, écrite au plus toutes les 5 minutes ;
+  la session cesse après 24 h sans activité
+- **revoked_at** : Déconnexion de cet appareil, ou suspension du membre
+  (toutes ses sessions)
 
 **projects** : Projets de l'asso. Écrite par : EB. Lue par : EM, EB.
 

@@ -57,9 +57,11 @@ from app.models.project import (
     TaskforceTask,
 )
 from app.models.governance_document import GovernanceDocument
+from app.models.member_session import MemberSession
 
 __all__ = [
     "Base",
+    "MemberSession",
     "User",
     "OTP",
     "Theme",

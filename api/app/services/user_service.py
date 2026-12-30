@@ -13,6 +13,7 @@ from app.schemas.user import UserCreate, UserUpdate, UserResponse
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService, EmailService
+from app.services.member_session_service import MemberSessionService
 
 logger = logging.getLogger(__name__)
 
@@ -322,6 +323,9 @@ class UserService:
         if data.role is not None:
             user.role = data.role
         if data.status is not None:
+            if data.status == "suspended" and user.status != "suspended":
+                # Every open session ends with the suspension (EM-008).
+                MemberSessionService(self.db).revoke_all_for_user(user.id, commit=False)
             user.status = data.status
         
         user.updated_at = datetime.now(timezone.utc)
@@ -368,6 +372,8 @@ class UserService:
             raise ValueError("Seuls les super administrateurs peuvent suspendre d'autres administrateurs")
         
         user.status = "suspended"
+        # Every open session ends with the suspension (EM-008).
+        MemberSessionService(self.db).revoke_all_for_user(user.id, commit=False)
         user.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         self.db.refresh(user)

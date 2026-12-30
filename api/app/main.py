@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from app.core.config import settings
 from app.core.log_privacy import MaskingFormatter, install_log_masking
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.dependencies import block_guests
 
 # Every handler masks e-mails and tokens (EM-007, app/core/log_privacy.py).
@@ -202,6 +203,9 @@ else:
 
 # Logging middleware added last, so it is the outermost one and times every request
 app.add_middleware(LoggingMiddleware)
+
+# Security headers (EM-008) outside everything, so errors and preflights carry them too.
+app.add_middleware(SecurityHeadersMiddleware)
 
 # Include routers
 # Guests only reach auth, their own profile (/users/me), their invited sessions and invite validation.
