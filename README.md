@@ -169,9 +169,19 @@ Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel
 
 Le [`vercel.json`](vercel.json) de la racine décrit le projet Services : service `web` (Vite) et
 service `api` (FastAPI), région `dub1`, cron `GET /api/v1/awards/cron/tick`. Tout ce qui commence
-par `/api` va à l'API, le reste au front ; une adresse sans extension (`/sessions/42`) renvoie
-`index.html`. `api/vercel.json` et `web/vercel.json` ne servent qu'aux deux projets v1 : ne pas
-les supprimer avant la mise en production.
+par `/api` va à l'API, le reste au front. `api/vercel.json` et `web/vercel.json` ne servent
+qu'aux deux projets v1 : ne pas les supprimer avant la mise en production.
+
+**Repli SPA : la règle est dans le service `web`, pas à la racine.** Les règles `rewrites` de la
+racine ne font que choisir le service : `/api/(.*)` vers `api` en premier, puis `/(.*)` vers
+`web`. Le repli vers `index.html` est dans `services.web.rewrites` : toute adresse sans
+extension (`/auth/login`, `/sessions/42`, `/invitation/<code>`) sert `index.html`, et React Router
+affiche la page. Une adresse avec extension n'est jamais réécrite : un fichier présent est servi
+tel quel, un fichier absent (`/assets/inexistant.js`) renvoie un vrai 404, pas du HTML. Ne pas
+remettre le repli à la racine : en mode Services, une destination `{ "service": "web", "path":
+"/index.html" }` ne sert pas `index.html`, et toute adresse ouverte directement (rechargement,
+lien d'un mail, QR code) donnait la 404 de Vercel. `tests/test_vercel_services.py` vérifie ces
+règles ; la vérification sur un déploiement est à l'étape 8 ci-dessous.
 
 **En-têtes de sécurité (EM-008).** L'API les pose elle-même sur chaque réponse
 ([`api/app/core/security_headers.py`](api/app/core/security_headers.py)) ; le front les reçoit du
@@ -291,8 +301,16 @@ Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de 
    # attendu : la valeur contient ::dub1::
    ```
 
-   - Repli SPA : ouvrir `https://<adresse>/une/adresse/inconnue` : l'application s'affiche, pas
-     une 404 de Vercel.
+   - Repli SPA, adresses ouvertes directement, sans passer par la racine :
+
+     ```bash
+     for p in /auth/login /sessions/42 /invitation/AbC123 /une/adresse/inconnue; do
+       curl -s -o /dev/null -w "$p %{http_code} %{content_type}\n" https://<adresse>$p
+     done
+     # attendu : 200 text/html pour chacune (l'application s'affiche, pas la 404 de Vercel)
+     curl -s -o /dev/null -w "%{http_code} %{content_type}\n" https://<adresse>/assets/inexistant.js
+     # attendu : 404, et pas text/html
+     ```
    - Fichier réel : `curl -sI https://<adresse>/logo.png` renvoie `content-type: image/png`, pas
      du HTML.
    - Connexion : la page `/auth/login` s'affiche, et une demande de code répond « Si cette adresse
