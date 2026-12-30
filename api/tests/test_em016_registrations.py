@@ -214,3 +214,18 @@ def test_guest_cannot_register_themself(client, db):
     db.commit()
     other = make_session(db, now_paris() + timedelta(days=3))
     assert register(client, other, guest).status_code == 403
+
+
+def test_registration_never_writes_the_sessions_table(client, db):
+    """public.sessions belongs to the EB: the EM only writes session_registrations."""
+    member = make_user(db)
+    session = make_session(db, now_paris() + timedelta(days=2), seats=3)
+    query = text("SELECT registered, updated_at FROM public.sessions WHERE id = :id")
+    with test_engine.connect() as connection:
+        before = connection.execute(query, {"id": session.id}).one()
+
+    assert register(client, session, member).status_code == 200
+    assert detail(client, session, member)["registered"] == 1  # counted on the registrations
+    assert unregister(client, session, member).status_code == 200
+    with test_engine.connect() as connection:
+        assert connection.execute(query, {"id": session.id}).one() == before

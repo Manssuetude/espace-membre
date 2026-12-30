@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_
+from sqlalchemy import or_, and_, text
 from typing import Optional, List, Dict
 from datetime import datetime, date, time, timezone, timedelta
 from zoneinfo import ZoneInfo
@@ -495,22 +495,30 @@ class SessionService:
         }
     
     def _registration_count(self, session_id) -> int:
+        """Registered people, read on session_registrations (app and on_site). The EM never
+        writes public.sessions (EB), so the v1 counter sessions.registered is not used."""
         return self.db.query(SessionRegistration).filter(SessionRegistration.session_id == session_id).count()
+
+    def _lock_registrations(self, session_id) -> None:
+        """Serializes the registrations of one session until the end of the transaction,
+        without a right on public.sessions (SELECT FOR UPDATE would need UPDATE)."""
+        self.db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:sid, 0))"), {"sid": str(session_id)})
 
     def register_for_session(self, session_id: str, user_id: str) -> None:
         """A member registers in one click (EM-016).
 
         Refused (RegistrationRefused) when the session does not exist, has started, is full
         (message set in the EB, seances.message_seance_complete) or the member is already
-        registered. No waiting list. The session row is locked so that two last-minute
-        registrations cannot both take the last seat.
+        registered. No waiting list. The registrations of the session are locked so that two
+        last-minute registrations cannot both take the last seat.
         """
-        session = self.db.query(Session).filter(Session.id == session_id).with_for_update().first()
+        session = self.db.query(Session).filter(Session.id == session_id).first()
         if not session:
             raise RegistrationRefused("Séance introuvable", 404)
         if not registration_is_open(session):
             raise RegistrationRefused(REGISTRATION_CLOSED_MESSAGE)
 
+        self._lock_registrations(session.id)
         existing = self.db.query(SessionRegistration).filter(
             SessionRegistration.session_id == session.id,
             SessionRegistration.user_id == user_id,
@@ -523,13 +531,12 @@ class SessionService:
             raise RegistrationRefused(get_parameter(self.db, "seances", "message_seance_complete"), 409)
 
         self.db.add(SessionRegistration(session_id=session.id, user_id=user_id, source="app"))
-        session.registered = count + 1
         self.db.commit()
         self._invalidate_cache()
 
     def unregister_from_session(self, session_id: str, user_id: str) -> None:
         """A member unregisters in one click, until the session starts (EM-016)."""
-        session = self.db.query(Session).filter(Session.id == session_id).with_for_update().first()
+        session = self.db.query(Session).filter(Session.id == session_id).first()
         if not session:
             raise RegistrationRefused("Séance introuvable", 404)
         registration = self.db.query(SessionRegistration).filter(
@@ -542,8 +549,6 @@ class SessionService:
             raise RegistrationRefused("La séance a commencé : la désinscription n'est plus possible.")
 
         self.db.delete(registration)
-        self.db.flush()
-        session.registered = self._registration_count(session.id)
         self.db.commit()
         self._invalidate_cache()
 
@@ -768,6 +773,7 @@ class SessionService:
                 "googlePlaceId": session.location.google_place_id
             }
         
+        registered = self._registration_count(session.id)
         result = SessionResponse(
             id=str(session.id),
             title=session.title,
@@ -782,15 +788,15 @@ class SessionService:
             isOnline=session.is_online,
             maxParticipants=session.max_participants,
             objectives=[obj.objective for obj in sorted(session.objectives, key=lambda x: x.order_index)] if session.objectives else [],
-            registered=session.registered,
+            registered=registered,
             status=session.status,
             attendanceRate=float(session.attendance_rate) if session.attendance_rate else None,
             averageGrade=float(session.average_grade) if session.average_grade else None,
             duration=session.duration,
             isRegistered=is_registered,
-            placesRemaining=max(session.max_participants - (session.registered or 0), 0),
+            placesRemaining=max(session.max_participants - registered, 0),
             registrationOpen=registration_is_open(session),
-            isFull=(session.registered or 0) >= session.max_participants,
+            isFull=registered >= session.max_participants,
             createdAt=session.created_at.isoformat() if session.created_at else None,
             updatedAt=session.updated_at.isoformat() if session.updated_at else None
         )
