@@ -12,6 +12,14 @@ table member_sessions (EM-008, vraie déconnexion). Voir § 3. Dans le
 schéma bureau, roles gagne archived_at, archived_by et archive_reason
 (EB-009, archivage d'un rôle).
 
+Mise à jour du 31/12/2026 (EB-010, écran Commissions de l'EB) :
+commissions gagne applications_open, whatsapp_url, drive_url,
+google_group_email, archived_at, archived_by et archive_reason ;
+commission_permissions gagne les capacités manage_session_plan et
+manage_awards, et un index unique (une capacité active par commission).
+Le droit de gérer les Awards passe par manage_awards, plus par le nom de
+la commission.
+
 ## 1. Principe
 
 - Une seule base Supabase pour l'Espace Membre (EM) et l'Espace Bureau
@@ -110,6 +118,20 @@ EB.
   seule ligne bureau
 - **leader_id** (uuid) : Ancien responsable unique. Gardée pour la v1,
   recopiée dans commission_members.role à la MEP
+- **applications_open** (boolean) : Candidatures ouvertes. Défaut true.
+  Pas encore lue par l'EM (EM-015)
+- **whatsapp_url** (text) : Lien du groupe WhatsApp. Jamais montré aux
+  non-membres ; pas encore renvoyé par l'API de l'EM (EM-015)
+- **drive_url** (text) : Lien du dossier Drive de la commission
+- **google_group_email** (text) : Adresse du groupe Google de la
+  commission
+- **archived_at** (timestamptz) : Archivage de la commission. CHECK :
+  archived_by et archive_reason sont vides si archived_at est vide. Pas
+  liée à status : l'admin v1 de l'EM archive encore sans raison
+- **archived_by** (uuid) : Qui a archivé la commission. FK vers
+  public.users, ON DELETE SET NULL
+- **archive_reason** (text) : Raison de l'archivage. CHECK : jamais vide
+  ni blanche
 
 **commission_members** : Membres des commissions, avec historique.
 Écrite par : EB.
@@ -168,10 +190,21 @@ par : EM, EB.
 l'EM (rôles de groupe). Écrite par : EB. Lue par : EM, EB.
 
 - **commission_id** : Commission
-- **capability** : Ex. Ressources : déposer les ressources des séances ;
-  Restitution : déposer les comptes rendus
+- **capability** : CHECK IN ('publish_session_resources',
+  'publish_minutes', 'manage_session_plan', 'manage_awards') :
+  - publish_session_resources : déposer les ressources des séances ;
+  - publish_minutes : déposer les comptes rendus ;
+  - manage_session_plan : Activités, plan de séance et groupes de
+    travail ;
+  - manage_awards : gestion des Awards (catégories, nominations, liste
+    finale, cérémonie), pour les membres actuels (left_at vide) et le
+    responsable d'une commission active (EB-010). Donnée à la commission
+    « Vie asso » par la migration ; le nom de la commission ne compte
+    plus.
 - **granted_by** : Qui l'a donnée
-- **revoked_at** : Retrait de la capacité
+- **revoked_at** : Retrait de la capacité. UNIQUE (commission_id,
+  capability) where revoked_at is null : une seule capacité active par
+  commission
 
 **attendance_windows** : Fenêtre de présence par QR d'une séance. Écrite
 par : EB. Lue par : EM (API seulement).
