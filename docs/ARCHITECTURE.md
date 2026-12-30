@@ -201,7 +201,7 @@ sequenceDiagram
     R-->>M: Mail avec le code
     M->>F: Saisit le code
     F->>A: POST /api/v1/auth/verify-otp
-    A-->>F: Jeton JWT (7 jours)
+    A-->>F: Jeton JWT (7 jours au plus), lié à une session (member_sessions)
     F->>A: Appels suivants avec le jeton (en-tête Authorization)
 ```
 
@@ -214,7 +214,11 @@ sequenceDiagram
 - Depuis EM-007, seule une empreinte du code est stockée (HMAC-SHA256), 5 codes
   faux bloquent l'adresse 15 minutes, et une adresse reçoit au plus 5 codes par
   heure. La demande de code donne la même réponse pour toutes les adresses.
-  **Cible v2** : vraie déconnexion (jeton révoqué côté serveur).
+- **Depuis EM-008, une vraie déconnexion.** Chaque connexion ouvre une session
+  (`public.member_sessions`, une par appareil), dont l'id est dans le JWT
+  (claim `sid`). Le jeton est refusé dès que sa session est terminée :
+  déconnexion de cet appareil, suspension du membre (toutes ses sessions),
+  7 jours écoulés ou 24 h sans activité. Un jeton sans `sid` est refusé.
 - **L'EB se connecte aussi par code mail pendant le développement**, avec sa
   propre API.
 

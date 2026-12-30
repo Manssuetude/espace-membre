@@ -144,6 +144,13 @@ public,calendar_feeds,Nouvelle,include_commission,boolean,Oui,true,,,Commission,
 public,calendar_feeds,Nouvelle,include_taskforce,boolean,Oui,true,,,Taskforce,Non,EM
 public,calendar_feeds,Nouvelle,revoked_at,timestamptz,Non,,,,Lien régénéré : l'ancien ne marche plus,Non,EM
 public,calendar_feeds,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EM
+public,member_sessions,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant ; porté par le JWT (claim sid),Non,EM
+public,member_sessions,Nouvelle,user_id,uuid,Oui,,FK on delete cascade,public.users.id,Membre ou invité connecté,Non,EM
+public,member_sessions,Nouvelle,expires_at,timestamptz,Oui,,CHECK expires_at > created_at,,Fin de la session : expiration du JWT (7 jours),Non,EM
+public,member_sessions,Nouvelle,last_seen_at,timestamptz,Oui,now(),,,Dernière activité (écrite au plus toutes les 5 min ; fin après 24 h sans activité),Non,EM
+public,member_sessions,Nouvelle,revoked_at,timestamptz,Non,,,,"Déconnexion de cet appareil ou suspension du membre : la session cesse à cet instant",Non,EM
+public,member_sessions,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EM
+public,member_sessions,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EM
 public,projects,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
 public,projects,Nouvelle,name,text,Oui,,,,Nom,Non,EB
 public,projects,Nouvelle,description,text,Non,,,,Description,Non,EB

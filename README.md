@@ -49,7 +49,7 @@ Le frontend consomme **exclusivement** l'API backend via axios — aucune logiqu
 | Frontend             | React 18, TypeScript (strict), Vite, Tailwind CSS, React Router, TanStack Query, axios |
 | Backend               | FastAPI (Python), SQLAlchemy 2.0, Alembic, Pydantic v2                        |
 | Base de données       | PostgreSQL — locale en dev, [Supabase](https://supabase.com) en production    |
-| Authentification      | OTP e-mail (code à 6 chiffres, expiration 10 min) → JWT (`HS256`, 7 jours)     |
+| Authentification      | OTP e-mail (code à 6 chiffres, expiration 10 min) → JWT (`HS256`, 7 jours) lié à une session révocable (EM-008) |
 | Stockage fichiers     | Cloudflare R2 (compatible S3)                                                  |
 | Emails transactionnels| [Resend](https://resend.com) (API HTTP)                                       |
 | Hébergement           | Vercel — 2 projets serverless séparés (root directory par app)                |
@@ -97,7 +97,7 @@ Routes protégées par rôle (`ProtectedRoute`, `BlockGuestRoute`), layouts déd
 
 ### Rôles & authentification
 
-- Auth sans mot de passe : OTP envoyé par e-mail (Resend), échangé contre un JWT valable 7 jours
+- Auth sans mot de passe : OTP envoyé par e-mail (Resend), échangé contre un JWT valable 7 jours au plus et lié à une session (`public.member_sessions`, une par appareil) : la déconnexion la révoque, 24 h sans activité la terminent (EM-008)
 - Seuls les comptes `status == "active"` sont authentifiés ; pas d'accès admin par défaut
 - **Aujourd'hui (v1)** : rôles hiérarchiques sur `User.role` : `super_admin` > `admin` > membre, plus `guest` pour les invités
 - **Cible v2** : `User.role` vaut `guest` ou `member` ; les droits d'administration viennent des rôles de l'Espace Bureau. Détails : [ARCHITECTURE.md § 5](docs/ARCHITECTURE.md#5-connexion-et-rôles)
@@ -173,6 +173,18 @@ par `/api` va à l'API, le reste au front ; une adresse sans extension (`/sessio
 `index.html`. `api/vercel.json` et `web/vercel.json` ne servent qu'aux deux projets v1 : ne pas
 les supprimer avant la mise en production.
 
+**En-têtes de sécurité (EM-008).** L'API les pose elle-même sur chaque réponse
+([`api/app/core/security_headers.py`](api/app/core/security_headers.py)) ; le front les reçoit du
+bloc `headers` du `vercel.json` (tout sauf `/api/...`) : `Strict-Transport-Security`,
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+`X-Frame-Options: DENY`, `Permissions-Policy`. La CSP du front est pour l'instant en
+**`Content-Security-Policy-Report-Only`** : elle ne bloque rien, les violations s'affichent dans la
+console du navigateur. Sources autorisées : Google Places (`maps.googleapis.com`, `*.gstatic.com`),
+Plotly (`cdn.plot.ly`), Google Fonts, Font Awesome (`cdnjs.cloudflare.com`), avatars
+(`storage.googleapis.com`), fichiers R2 (`*.r2.cloudflarestorage.com`, `*.r2.dev`), Vercel Analytics
+et la barre d'outils Vercel des Preview (`vercel.live`). Avant de la passer en bloquante, parcourir
+l'app sur la dev et vérifier qu'aucune violation ne reste dans la console.
+
 **Jamais d'`ignoreCommand` dans `vercel.json`**, ni à la racine ni dans un service. Dans l'EB, il
 a fait sauter l'installation des dépendances de l'API (« No module named 'fastapi' »). L'Ignored
 Build Step se règle dans le tableau de bord (étape 5 ci-dessous). Un test le vérifie
@@ -215,6 +227,7 @@ Elle est **différente pour chaque environnement** (poste local, dev, prod).
 | `DB_USER`, `DB_PASSWORD`, `SUPABASE_HOST`, `DB_PORT`, `DB_NAME`, `LOCAL_DB_*` | remplacées par `DATABASE_URL` |
 | `CORS_ORIGINS` | même adresse pour le front et l'API ; la valeur par défaut suffit |
 | `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `OTP_EXPIRY_MINUTES`, `OTP_LENGTH` | valeurs par défaut (`HS256`, 7 jours, 10 min, 6 chiffres) |
+| `SESSION_IDLE_TIMEOUT_MINUTES`, `SESSION_TOUCH_INTERVAL_MINUTES`, `SESSION_RETENTION_DAYS` | valeurs par défaut (24 h sans activité, `last_seen_at` toutes les 5 min, purge après 30 jours ; EM-008) |
 | `USE_R2`, `MAX_UPLOAD_SIZE`, `R2_SIGNED_URL_EXPIRATION` | valeurs par défaut (`True`, 10 Mo, 1 h) |
 | `MAILERSEND_*`, `CLOUDFLARE_TOKEN_VALUE`, `UPLOAD_DIR`, `GOOGLE_PLACES_API_KEY` | déclarées dans la config mais lues par aucun code |
 | `VERCEL` | posée par Vercel lui-même (coupe l'écriture des journaux dans `logs/`) |

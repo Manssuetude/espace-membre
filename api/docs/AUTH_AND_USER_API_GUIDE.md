@@ -137,7 +137,8 @@ message) for a right code on an account that may not log in, without any token.
 
 **POST** `/api/v1/auth/logout`
 
-Logout the current user.
+Log out this device: revokes the session of the token used (EM-008). The same token
+then gets 401 on every route; the member's other devices stay logged in.
 
 **Access**: Authenticated users only
 
@@ -157,7 +158,12 @@ Authorization: Bearer <access_token>
 }
 ```
 
-**Note**: Currently returns success message. Can be extended for token blacklisting in the future.
+**Sessions (EM-008)**: each login (`verify-otp`, `register-guest`) opens a row of
+`public.member_sessions` and puts its id in the JWT (claim `sid`). A token is refused
+(401) when it has no `sid` (issued before EM-008), or when its session is revoked
+(logout, suspension), past its end (7 days) or idle for 24 hours
+(`SESSION_IDLE_TIMEOUT_MINUTES`). `last_seen_at` is written at most every 5 minutes.
+Sessions ended for more than 30 days are deleted by the daily cron.
 
 ---
 
