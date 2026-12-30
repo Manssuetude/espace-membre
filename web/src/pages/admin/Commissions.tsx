@@ -1,25 +1,16 @@
+// EM-026 step 1: the commissions are created and managed in the Espace Bureau. This list only
+// leads to the « Candidatures » tab of each commission, which goes with EB-023.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../contexts/AuthContext";
-import { useCommissions, useCreateCommission } from "../../services/hooks/useCommissions";
+import { useCommissions } from "../../services/hooks/useCommissions";
 import Pagination from "../../components/Pagination";
 import { CommissionWithSnakeCaseFallback } from "../../types/commission";
 
 const Commissions = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const isSuperAdmin = user?.role === "super_admin";
 
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<"active" | "archived" | undefined>("active");
-
-  // Create modal
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [createForm, setCreateForm] = useState({
-    name: "",
-    description: "",
-    maxMembers: null as number | null,
-  });
 
   // Queries
   const { data: commissionsData, isLoading: loadingCommissions } = useCommissions({
@@ -28,44 +19,16 @@ const Commissions = () => {
     limit: 10,
   });
 
-  // Mutations
-  const createMutation = useCreateCommission();
-
-  const handleCreate = () => {
-    if (!createForm.name.trim()) return;
-    createMutation.mutate(
-      {
-        name: createForm.name,
-        description: createForm.description || undefined,
-        maxMembers: createForm.maxMembers,
-      },
-      {
-        onSuccess: () => {
-          setShowCreateModal(false);
-          setCreateForm({ name: "", description: "", maxMembers: null });
-        },
-      },
-    );
-  };
-
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Commissions</h1>
-          <p className="text-gray-600">Gérer les groupes de travail de l'association</p>
+          <p className="text-gray-600">
+            Candidatures aux commissions (la gestion des commissions est dans l'Espace Bureau)
+          </p>
         </div>
-
-        {isSuperAdmin && (
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="px-4 py-2 bg-primary text-white font-medium rounded-xl hover:bg-primary/90 transition-colors flex items-center gap-2"
-          >
-            <i className="fa-solid fa-plus"></i>
-            Créer une commission
-          </button>
-        )}
       </div>
 
       {/* Filters */}
@@ -189,111 +152,9 @@ const Commissions = () => {
             <p className="text-sm text-gray-400 mt-1">
               {statusFilter === "active" ? "Aucune commission active" : "Aucune commission archivée"}
             </p>
-            {isSuperAdmin && statusFilter === "active" && (
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="mt-4 px-4 py-2 bg-primary text-white font-medium rounded-xl hover:bg-primary/90 transition-colors"
-              >
-                Créer la première commission
-              </button>
-            )}
           </div>
         )}
       </div>
-
-      {/* Create Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xl font-bold text-gray-900">Créer une commission</h3>
-                <button
-                  onClick={() => {
-                    setShowCreateModal(false);
-                    setCreateForm({ name: "", description: "", maxMembers: null });
-                  }}
-                  className="text-gray-400 hover:text-gray-600 transition-colors"
-                >
-                  <i className="fa-solid fa-xmark text-xl"></i>
-                </button>
-              </div>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Nom <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={createForm.name}
-                  onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
-                  placeholder="Ex: Communication, IT & Développement..."
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
-                <textarea
-                  value={createForm.description}
-                  onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
-                  rows={3}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all resize-none"
-                  placeholder="Décrivez les responsabilités et missions de cette commission..."
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Nombre maximum de membres</label>
-                <input
-                  type="number"
-                  value={createForm.maxMembers ?? ""}
-                  onChange={(e) =>
-                    setCreateForm({
-                      ...createForm,
-                      maxMembers: e.target.value ? parseInt(e.target.value) : null,
-                    })
-                  }
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
-                  placeholder="Laisser vide pour illimité"
-                  min="1"
-                />
-              </div>
-            </div>
-
-            <div className="p-6 border-t border-gray-200 flex items-center justify-end gap-3">
-              <button
-                onClick={() => {
-                  setShowCreateModal(false);
-                  setCreateForm({ name: "", description: "", maxMembers: null });
-                }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={handleCreate}
-                disabled={!createForm.name.trim() || createMutation.isPending}
-                className="px-6 py-2 bg-primary text-white font-medium rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-              >
-                {createMutation.isPending ? (
-                  <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
-                    Création...
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-solid fa-plus"></i>
-                    Créer
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

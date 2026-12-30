@@ -1,14 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { commissionsApi } from "../api/commissions";
 import { queryKeys } from "../api/queryKeys";
-import {
-  CreateCommissionRequest,
-  UpdateCommissionRequest,
-  ApplyToCommissionRequest,
-  AssignLeaderRequest,
-  RejectApplicationRequest,
-  AddMemberRequest,
-} from "../../types/commission";
+import { ApplyToCommissionRequest, RejectApplicationRequest } from "../../types/commission";
 import { toast } from "sonner";
 
 // List all commissions
@@ -27,90 +20,6 @@ export const useCommission = (id: string) => {
     queryFn: () => commissionsApi.getCommission(id),
     select: (response) => response.data,
     enabled: !!id,
-  });
-};
-
-// Create commission (super admin only)
-export const useCreateCommission = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (data: CreateCommissionRequest) => commissionsApi.createCommission(data),
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      toast.success(response.message || "Commission créée avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la création de la commission");
-    },
-  });
-};
-
-// Update commission (super admin or leader)
-export const useUpdateCommission = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateCommissionRequest }) =>
-      commissionsApi.updateCommission(id, data),
-    onSuccess: (response, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commission(variables.id) });
-      toast.success(response.message || "Commission mise à jour avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la mise à jour de la commission");
-    },
-  });
-};
-
-// Delete commission (super admin only)
-export const useDeleteCommission = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => commissionsApi.deleteCommission(id),
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      toast.success(response.message || "Commission supprimée avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la suppression de la commission");
-    },
-  });
-};
-
-// Assign leader (super admin only)
-export const useAssignLeader = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: AssignLeaderRequest }) => commissionsApi.assignLeader(id, data),
-    onSuccess: (response, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commission(variables.id) });
-      toast.success(response.message || "Leader assigné avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de l'assignation du leader");
-    },
-  });
-};
-
-// Remove leader (super admin only)
-export const useRemoveLeader = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => commissionsApi.removeLeader(id),
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commission(response.data.id) });
-      toast.success(response.message || "Leader retiré avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors du retrait du leader");
-    },
   });
 };
 
@@ -172,44 +81,6 @@ export const useRejectApplication = () => {
     },
     onError: () => {
       toast.error("Erreur lors du rejet de la candidature");
-    },
-  });
-};
-
-// Add member directly (super admin or leader)
-export const useAddMember = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ commissionId, data }: { commissionId: string; data: AddMemberRequest }) =>
-      commissionsApi.addMember(commissionId, data),
-    onSuccess: (response, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commission(variables.commissionId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.myCommissions });
-      toast.success(response.message || "Membre ajouté avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de l'ajout du membre");
-    },
-  });
-};
-
-// Remove member (super admin or leader)
-export const useRemoveMember = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ commissionId, userId }: { commissionId: string; userId: string }) =>
-      commissionsApi.removeMember(commissionId, userId),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commission(variables.commissionId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.myCommissions });
-      toast.success("Membre retiré avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors du retrait du membre");
     },
   });
 };

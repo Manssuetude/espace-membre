@@ -4,15 +4,10 @@ import {
   CommissionListResponse,
   CommissionApplicationListResponse,
   CommissionApplication,
-  CommissionMember,
   MyCommission,
   MyCommissionApplication,
-  CreateCommissionRequest,
-  UpdateCommissionRequest,
   ApplyToCommissionRequest,
-  AssignLeaderRequest,
   RejectApplicationRequest,
-  AddMemberRequest,
 } from "../../types/commission";
 
 export const commissionsApi = {
@@ -27,47 +22,6 @@ export const commissionsApi = {
   // Get commission details
   getCommission: async (id: string) => {
     const response = await apiClient.get<{ success: boolean; data: CommissionDetail }>(`/api/v1/commissions/${id}`);
-    return response.data;
-  },
-
-  // Create commission (super admin only)
-  createCommission: async (data: CreateCommissionRequest) => {
-    const response = await apiClient.post<{ success: boolean; message: string; data: CommissionDetail }>(
-      "/api/v1/commissions",
-      data,
-    );
-    return response.data;
-  },
-
-  // Update commission (super admin or leader)
-  updateCommission: async (id: string, data: UpdateCommissionRequest) => {
-    const response = await apiClient.patch<{ success: boolean; message: string; data: CommissionDetail }>(
-      `/api/v1/commissions/${id}`,
-      data,
-    );
-    return response.data;
-  },
-
-  // Delete commission (super admin only)
-  deleteCommission: async (id: string) => {
-    const response = await apiClient.delete<{ success: boolean; message: string }>(`/api/v1/commissions/${id}`);
-    return response.data;
-  },
-
-  // Assign leader (super admin only)
-  assignLeader: async (id: string, data: AssignLeaderRequest) => {
-    const response = await apiClient.put<{ success: boolean; message: string; data: CommissionDetail }>(
-      `/api/v1/commissions/${id}/leader`,
-      data,
-    );
-    return response.data;
-  },
-
-  // Remove leader (super admin only)
-  removeLeader: async (id: string) => {
-    const response = await apiClient.delete<{ success: boolean; message: string; data: CommissionDetail }>(
-      `/api/v1/commissions/${id}/leader`,
-    );
     return response.data;
   },
 
@@ -102,23 +56,6 @@ export const commissionsApi = {
     const response = await apiClient.post<{ success: boolean; message: string; data: CommissionApplication }>(
       `/api/v1/commissions/${commissionId}/applications/${applicationId}/reject`,
       data || {},
-    );
-    return response.data;
-  },
-
-  // Add member directly (super admin or leader)
-  addMember: async (commissionId: string, data: AddMemberRequest) => {
-    const response = await apiClient.post<{ success: boolean; message: string; data: CommissionMember }>(
-      `/api/v1/commissions/${commissionId}/members`,
-      data,
-    );
-    return response.data;
-  },
-
-  // Remove member (super admin or leader)
-  removeMember: async (commissionId: string, userId: string) => {
-    const response = await apiClient.delete<{ success: boolean; message: string }>(
-      `/api/v1/commissions/${commissionId}/members/${userId}`,
     );
     return response.data;
   },
