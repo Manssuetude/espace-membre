@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = "noreply@manssuetude.com"
     RESEND_FROM_NAME: str = "Manssuétude"
+    # Outside production only (EM-012, app/core/email_allowlist.py): comma-separated domains;
+    # when set, mail to any other domain is skipped. Never read in production.
+    EMAIL_ALLOWED_DOMAINS: str = ""
     
     # CORS - can be comma-separated string or list
     # Supports localhost and local network IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x)

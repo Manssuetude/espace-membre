@@ -8,6 +8,7 @@ from html import unescape
 import re
 
 from app.core.config import settings
+from app.core.email_allowlist import is_allowed_recipient
 from app.core.log_privacy import mask_email
 
 logger = logging.getLogger(__name__)
@@ -847,6 +848,11 @@ class ResendEmailService:
         if not to_email:
             logger.error("❌ Cannot send email: recipient email is required")
             return False
+
+        if not is_allowed_recipient(to_email):
+            # EMAIL_ALLOWED_DOMAINS (outside production): not sent, and not an error.
+            logger.info(f"⏭️ Email skipped (EMAIL_ALLOWED_DOMAINS): {mask_email(to_email)}")
+            return True
 
         # Generate text content from HTML if not provided
         if not text_content:
