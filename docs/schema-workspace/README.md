@@ -446,8 +446,9 @@ et work_group_members sont écrites par l'EM (lues par l'EM et l'EB).
 
 ## 4. Schéma bureau (EB, SQL)
 
-Tables réservées au Bureau. L'EM n'y accède pas, sauf la vue
-v_public_bureau pour la page Bureau.
+Tables réservées au Bureau. L'EM n'y accède pas, sauf deux vues :
+v_public_bureau pour la page Bureau, v_parametres_em pour les messages
+réglés par le Bureau.
 
 ### Nouvelles tables
 
@@ -576,7 +577,7 @@ motif. Écrite par : Trigger en base (les deux apps). Lue par : EB
 - **reason** : Motif
 
 **settings** : Paramètres par module. Écrite par : EB. Lue par : EB (EM
-via API).
+par la vue v_parametres_em).
 
 - **module** : Module
 - **key** : Clé
@@ -760,6 +761,8 @@ atelier du 23/12).
   limite (3 + exceptions) et reste
 - **bureau.v_public_bureau** : Page Bureau de l'EM : nom, photo et
   fonction seulement, jamais les droits
+- **bureau.v_parametres_em** : Paramètres lus par l'EM (module, clé,
+  valeur) : seulement les clés listées dans la vue (EB-015)
 - **bureau.v_effective_rights** : Droits effectifs d'une personne par
   partie et commission (vide = toutes) : rôles en cours et droits
   ponctuels actifs, le plus élevé l'emporte
@@ -817,8 +820,9 @@ la copie jetable :
   dans env.py), sinon un autogenerate proposera de les supprimer
   (COM-002).
 - L'EM lit trois vues de tresorerie (v_situation_membre, v_mois_dus,
-  v_historique_cotisations) et la vue bureau.v_public_bureau, en lecture
-  seule, filtrées sur le membre connecté.
+  v_historique_cotisations), en lecture seule, filtrées sur le membre
+  connecté, et deux vues de bureau, les mêmes pour tous :
+  v_public_bureau et v_parametres_em.
 - attendance_windows.secret n'est jamais lisible hors API (RLS refuse
   tout accès direct).
 - email_daily_counters est écrite par les deux apps : c'est le seul
