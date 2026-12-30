@@ -204,23 +204,74 @@ bureau,google_accounts,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,No
 bureau,google_accounts,Nouvelle,user_id,uuid,Oui,,FK ; UNIQUE,public.users.id,Fiche membre,Non,EB
 bureau,google_accounts,Nouvelle,workspace_email,text,Oui,,UNIQUE ; CHECK fin en @manssuetude.com,,Compte Google,Oui,EB
 bureau,google_accounts,Nouvelle,google_sub,text,Non,,UNIQUE,,Identifiant Google stable,Non,EB
-bureau,google_accounts,Nouvelle,is_admin,boolean,Oui,false,,,Admin : voit et modifie tout,Non,EB
+bureau,google_accounts,Nouvelle,is_admin,boolean,Oui,false,,,Plus lue depuis EB-007 : l'admin vient de roles.is_admin (retrait en deux PR),Non,EB
 bureau,google_accounts,Nouvelle,is_active,boolean,Oui,true,,,Accès ouvert,Non,EB
 bureau,google_accounts,Nouvelle,last_login_at,timestamptz,Non,,,,Dernière connexion,Non,EB
 bureau,google_accounts,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,google_accounts,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
 bureau,google_accounts,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
+bureau,rights_catalog,Nouvelle,module,text,Oui,,"PK (module, part) ; mêmes valeurs que role_rights.module",,Module,Non,EB
+bureau,rights_catalog,Nouvelle,part,text,Oui,,PK,,Partie du module ou droit spécial (ex. noter_seances),Non,EB
+bureau,rights_catalog,Nouvelle,label,text,Oui,,,,Libellé affiché,Non,EB
+bureau,rights_catalog,Nouvelle,kind,text,Oui,'part',"CHECK IN ('part','special')",,"Partie (aucun, lecture, modification) ou droit spécial (accordé par write)",Non,EB
+bureau,rights_catalog,Nouvelle,commission_scope,boolean,Oui,false,,,Limitable à une commission,Non,EB
+bureau,rights_catalog,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,rights_catalog,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+bureau,login_codes,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,login_codes,Nouvelle,email_hash,text,Oui,,,,HMAC de l'adresse (clé tirée d'AUTH_SECRET) ; jamais l'adresse en clair,Non,EB
+bureau,login_codes,Nouvelle,code_hash,text,Oui,,,,"HMAC du code, lié à l'adresse ; jamais le code en clair",Non,EB
+bureau,login_codes,Nouvelle,expires_at,timestamptz,Oui,,CHECK expires_at > created_at,,Fin de validité (10 minutes),Non,EB
+bureau,login_codes,Nouvelle,attempts,integer,Oui,0,CHECK attempts >= 0,,Codes faux saisis (5 : code annulé et adresse bloquée),Non,EB
+bureau,login_codes,Nouvelle,used_at,timestamptz,Non,,,,"Code utilisé ou annulé (nouveau code, trop d'essais)",Non,EB
+bureau,login_codes,Nouvelle,locked_until,timestamptz,Non,,,,Adresse bloquée jusqu'à cet instant (15 minutes),Non,EB
+bureau,login_codes,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,login_codes,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+bureau,login_sessions,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,login_sessions,Nouvelle,token_hash,text,Oui,,UNIQUE,,SHA-256 du jeton du cookie eb_session ; jamais le jeton,Non,EB
+bureau,login_sessions,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Personne connectée,Non,EB
+bureau,login_sessions,Nouvelle,expires_at,timestamptz,Oui,,CHECK expires_at > created_at,,Fin de la session (7 jours au plus),Non,EB
+bureau,login_sessions,Nouvelle,last_seen_at,timestamptz,Oui,now(),,,Dernière activité (fin après 24 h sans activité),Non,EB
+bureau,login_sessions,Nouvelle,revoked_at,timestamptz,Non,,,,Déconnexion : la session cesse à cet instant,Non,EB
+bureau,login_sessions,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,login_sessions,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+bureau,scheduled_runs,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,scheduled_runs,Nouvelle,trigger,text,Oui,,"CHECK IN ('cron','manuel')",,Déclencheur du passage,Non,EB
+bureau,scheduled_runs,Nouvelle,run_day,date,Oui,,,,Jour du passage (Europe/Paris),Non,EB
+bureau,scheduled_runs,Nouvelle,requested_by,uuid,Non,,FK ; obligatoire en manuel,public.users.id,Admin qui a lancé le passage à la main,Non,EB
+bureau,scheduled_runs,Nouvelle,task_filter,text,Non,,,,Tâche demandée seule (lancement manuel),Non,EB
+bureau,scheduled_runs,Nouvelle,started_at,timestamptz,Oui,now(),,,Début du passage,Non,EB
+bureau,scheduled_runs,Nouvelle,finished_at,timestamptz,Non,,CHECK >= started_at,,Fin du passage,Non,EB
+bureau,scheduled_runs,Nouvelle,tasks_succeeded,integer,Oui,0,CHECK >= 0,,Tâches terminées,Non,EB
+bureau,scheduled_runs,Nouvelle,tasks_failed,integer,Oui,0,CHECK >= 0,,Tâches en échec,Non,EB
+bureau,scheduled_runs,Nouvelle,tasks_skipped,integer,Oui,0,CHECK >= 0,,Tâches sautées (déjà lancées par le cron ce jour-là),Non,EB
+bureau,scheduled_runs,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,scheduled_runs,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
+bureau,scheduled_task_runs,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,scheduled_task_runs,Nouvelle,run_id,uuid,Oui,,FK,bureau.scheduled_runs.id,Passage,Non,EB
+bureau,scheduled_task_runs,Nouvelle,task_name,text,Oui,,"UNIQUE (task_name, run_day) pour le cron",,Nom de la tâche dans le registre,Non,EB
+bureau,scheduled_task_runs,Nouvelle,run_day,date,Oui,,,,Jour du passage (Europe/Paris),Non,EB
+bureau,scheduled_task_runs,Nouvelle,trigger,text,Oui,,"CHECK IN ('cron','manuel')",,Déclencheur (le verrou ne vaut que pour le cron),Non,EB
+bureau,scheduled_task_runs,Nouvelle,status,text,Oui,'running',"CHECK IN ('running','succeeded','failed')",,Statut de la tâche,Non,EB
+bureau,scheduled_task_runs,Nouvelle,started_at,timestamptz,Oui,now(),,,Début,Non,EB
+bureau,scheduled_task_runs,Nouvelle,finished_at,timestamptz,Non,,CHECK >= started_at,,Fin,Non,EB
+bureau,scheduled_task_runs,Nouvelle,result,jsonb,Non,,,,"Compteurs renvoyés par la tâche (des nombres, jamais de donnée personnelle)",Non,EB
+bureau,scheduled_task_runs,Nouvelle,error_type,text,Non,,Seulement si failed,,"Nom de la classe d'erreur, jamais son message",Non,EB
+bureau,scheduled_task_runs,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,scheduled_task_runs,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
 bureau,roles,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
 bureau,roles,Nouvelle,name,text,Oui,,UNIQUE,,Nom (ex. Trésorier),Non,EB
 bureau,roles,Nouvelle,description,text,Non,,,,Description,Non,EB
 bureau,roles,Nouvelle,public_title,text,Non,,,,Fonction affichée sur la page Bureau de l'EM,Non,EB
 bureau,roles,Nouvelle,google_group_email,text,Non,,,,Groupe Google suivi par le rôle (ex. tresorerie@),Non,EB
+bureau,roles,Nouvelle,code,text,Oui,,UNIQUE,,"Code stable (ex. tresorier), utilisé par le code",Non,EB
+bureau,roles,Nouvelle,is_admin,boolean,Oui,false,,,Rôle admin : voit et modifie tout,Non,EB
+bureau,roles,Nouvelle,scope,text,Oui,'global',"CHECK IN ('global','commission')",,"Portée : global, ou limité à la commission de l'attribution",Non,EB
 bureau,roles,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,roles,Nouvelle,updated_at,timestamptz,Oui,now(),Mis à jour par trigger,,Date de dernière modification,Non,EB
 bureau,roles,Nouvelle,created_by,uuid,Non,,"FK, ON DELETE RESTRICT",public.users.id,Personne qui a créé la ligne,Non,EB
 bureau,role_rights,Nouvelle,role_id,uuid,Oui,,"PK (role_id, module, part), FK, ON DELETE CASCADE",bureau.roles.id,Rôle,Non,EB
 bureau,role_rights,Nouvelle,module,text,Oui,,"PK ; CHECK IN ('socle','seances','integration','secretariat','annonces','pilotage','tresorerie','engagement','projets')",,Module,Non,EB
-bureau,role_rights,Nouvelle,part,text,Oui,,PK,,Partie du module (ex. depenses),Non,EB
+bureau,role_rights,Nouvelle,part,text,Oui,,PK,"bureau.rights_catalog (module, part)",Partie du module (ex. depenses),Non,EB
 bureau,role_rights,Nouvelle,level,text,Oui,'none',"CHECK IN ('none','read','write')",,"Aucun, lecture, modification",Non,EB
 bureau,role_assignments,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
 bureau,role_assignments,Nouvelle,role_id,uuid,Oui,,FK,bureau.roles.id,Rôle,Non,EB
@@ -228,16 +279,25 @@ bureau,role_assignments,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Personne,N
 bureau,role_assignments,Nouvelle,starts_on,date,Oui,current_date,,,Début,Non,EB
 bureau,role_assignments,Nouvelle,ends_on,date,Non,,,,Fin (vide = en cours),Non,EB
 bureau,role_assignments,Nouvelle,assigned_by,uuid,Oui,,FK,public.users.id,Qui l'a attribué,Non,EB
+bureau,role_assignments,Nouvelle,commission_id,uuid,Non,,"FK ; obligatoire si roles.scope = commission, interdit sinon",public.commissions.id,Commission (source de vérité : leader actif de commission_members),Non,EB
+bureau,role_assignments,Nouvelle,reason,text,Non,,,,Raison de l'attribution (aussi dans le journal),Non,EB
+bureau,role_assignments,Nouvelle,ended_at,timestamptz,Non,,"CHECK ended_at, ended_by, end_reason ensemble",,Retrait : cesse à cet instant,Non,EB
+bureau,role_assignments,Nouvelle,ended_by,uuid,Non,,FK,public.users.id,Qui a retiré le rôle,Non,EB
+bureau,role_assignments,Nouvelle,end_reason,text,Non,,,,Raison du retrait,Non,EB
 bureau,role_assignments,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,one_off_rights,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
 bureau,one_off_rights,Nouvelle,user_id,uuid,Oui,,FK,public.users.id,Personne,Non,EB
 bureau,one_off_rights,Nouvelle,module,text,Oui,,Mêmes valeurs que role_rights.module,,Module,Non,EB
-bureau,one_off_rights,Nouvelle,part,text,Oui,,,,Partie,Non,EB
+bureau,one_off_rights,Nouvelle,part,text,Oui,,,"bureau.rights_catalog (module, part)",Partie,Non,EB
 bureau,one_off_rights,Nouvelle,level,text,Oui,,"CHECK IN ('read','write')",,Niveau,Non,EB
 bureau,one_off_rights,Nouvelle,reason,text,Oui,,,,Motif,Non,EB
 bureau,one_off_rights,Nouvelle,granted_by,uuid,Oui,,FK,public.users.id,Qui l'a donné,Non,EB
 bureau,one_off_rights,Nouvelle,starts_at,timestamptz,Oui,now(),,,Début,Non,EB
-bureau,one_off_rights,Nouvelle,expires_at,timestamptz,Oui,,CHECK expires_at > starts_at,,Expire tout seul,Non,EB
+bureau,one_off_rights,Nouvelle,expires_at,timestamptz,Non,,CHECK expires_at IS NULL OR expires_at > starts_at,,"Fin (vide = sans fin, jusqu'à révocation)",Non,EB
+bureau,one_off_rights,Nouvelle,commission_id,uuid,Non,,FK ; seulement sur une partie limitable,public.commissions.id,Commission visée,Non,EB
+bureau,one_off_rights,Nouvelle,revoked_at,timestamptz,Non,,"CHECK revoked_at, revoked_by, revoke_reason ensemble",,Révocation : cesse à cet instant,Non,EB
+bureau,one_off_rights,Nouvelle,revoked_by,uuid,Non,,FK,public.users.id,Qui a révoqué,Non,EB
+bureau,one_off_rights,Nouvelle,revoke_reason,text,Non,,,,Raison de la révocation,Non,EB
 bureau,audit_log,Nouvelle,id,bigint,Oui,identity,PK,,Identifiant,Non,Trigger en base (les deux apps)
 bureau,audit_log,Nouvelle,at,timestamptz,Oui,now(),,,Horodatage,Non,Trigger en base (les deux apps)
 bureau,audit_log,Nouvelle,actor_user_id,uuid,Non,,,public.users.id,Auteur (vide = système),Non,Trigger en base (les deux apps)
