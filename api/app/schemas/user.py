@@ -55,6 +55,15 @@ class UserResponse(UserBase):
     createdAt: Optional[str] = Field(None, alias="created_at")
     updatedAt: Optional[str] = Field(None, alias="updated_at")
     lastLogin: Optional[str] = Field(None, alias="last_login")
+    # v2 profile fields (EM-006, EM-031). Only in the full schema: the member's own /me
+    # and the v1 admin routes (EM-009). Other members get MemberPublicProfile.
+    personalEmail: Optional[str] = None
+    birthDate: Optional[str] = None
+    emergencyContact: Optional[Dict] = None
+    jobTitle: Optional[str] = None
+    links: Optional[List] = None
+    cvUrl: Optional[str] = None
+    directoryVisibility: Optional[Dict[str, bool]] = None
     pollHistory: Optional[List[Dict]] = None  # List of polls user voted on with choices
     feedbacksHistory: Optional[List[Dict]] = None  # List of feedbacks submitted by user
     sessionAttendanceHistory: Optional[List[Dict]] = None  # List of sessions user registered for/attended
@@ -73,3 +82,42 @@ class UserSummary(BaseModel):
     class Config:
         from_attributes = True
 
+
+
+# ============ Public profile of a member (EM-009) ============
+
+# Keys of users.directory_visibility: each one shows the matching field to the other
+# members when it is true. Hidden by default (docs/schema-workspace/dictionnaire.csv).
+DIRECTORY_VISIBILITY_KEYS = ("phone", "personal_email", "city", "birth_date", "job_title", "links", "cv_url")
+
+
+class MemberCommission(BaseModel):
+    id: str
+    name: str
+
+
+class MemberPublicProfile(BaseModel):
+    """What a member may see of another member (EM-009). The only schema for that.
+
+    - Always: name, photo, bio, date of arrival, commissions (and the v1 role badge).
+    - Only if the owner made it visible (users.directory_visibility, hidden by default):
+      phone, personalEmail, city, birthDate, jobTitle, links, cvUrl. Otherwise null.
+    - Never: login e-mail, address, postal code, emergency contact, status, last login.
+    Built by app/services/member_directory.py only.
+    """
+    id: str
+    firstName: str
+    lastName: str
+    name: str
+    avatar: Optional[str] = None
+    bio: Optional[str] = None
+    memberSince: Optional[str] = None
+    role: str
+    commissions: List[MemberCommission] = []
+    phone: Optional[str] = None
+    personalEmail: Optional[str] = None
+    city: Optional[str] = None
+    birthDate: Optional[str] = None
+    jobTitle: Optional[str] = None
+    links: Optional[List] = None
+    cvUrl: Optional[str] = None

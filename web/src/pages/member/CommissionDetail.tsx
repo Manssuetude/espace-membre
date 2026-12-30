@@ -305,7 +305,7 @@ const CommissionDetail = () => {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs sm:text-sm text-gray-500 truncate">{email}</p>
+                    {email && <p className="text-xs sm:text-sm text-gray-500 truncate">{email}</p>}
                     {joinedAt && <p className="text-xs text-gray-400">Membre depuis {formatDate(joinedAt)}</p>}
                   </div>
                 </div>

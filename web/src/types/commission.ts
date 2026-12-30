@@ -3,7 +3,7 @@ export interface CommissionUserSummary {
   id: string;
   firstName: string;
   lastName: string;
-  email: string;
+  // No login e-mail: other members never receive it (EM-009).
   avatarUrl: string | null;
 }
 

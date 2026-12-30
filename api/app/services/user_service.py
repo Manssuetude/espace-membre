@@ -13,6 +13,7 @@ from app.schemas.user import UserCreate, UserUpdate, UserResponse
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService, EmailService
+from app.services.member_directory import listable_members_filter, public_profiles
 from app.services.member_session_service import MemberSessionService
 
 logger = logging.getLogger(__name__)
@@ -88,27 +89,23 @@ class UserService:
         
         query = self.db.query(User)
         
-        # If member_only, restrict to active members (including admins) for non-admin viewers
+        # If member_only, restrict to active members (including admins) for non-admin viewers:
+        # no guest, no suspended member (EM-009)
         if member_only:
-            query = query.filter(
-                User.status == "active",
-                User.role.in_(["member", "admin", "super_admin"])
-            )
+            query = query.filter(*listable_members_filter())
         else:
             # Filter by status (for admins)
             if status and status != "all":
                 query = query.filter(User.status == status)
         
-        # Search
+        # Search: by name for members, by name or login e-mail for the v1 admin only
+        # (a member must not be able to probe the e-mail of another one, EM-009).
         if search:
             search_term = f"%{search.lower()}%"
-            query = query.filter(
-                or_(
-                    User.email.ilike(search_term),
-                    User.first_name.ilike(search_term),
-                    User.last_name.ilike(search_term)
-                )
-            )
+            searched = [User.first_name.ilike(search_term), User.last_name.ilike(search_term)]
+            if not member_only:
+                searched.append(User.email.ilike(search_term))
+            query = query.filter(or_(*searched))
         
         # Count total
         total = query.count()
@@ -120,10 +117,7 @@ class UserService:
         # Calculate overall stats
         if member_only:
             # For members/guests, only show count of active members (including admins)
-            active_members = self.db.query(User).filter(
-                User.status == "active",
-                User.role.in_(["member", "admin", "super_admin"])
-            ).count()
+            active_members = self.db.query(User).filter(*listable_members_filter()).count()
             stats = {
                 "activeMembers": active_members
             }
@@ -152,6 +146,20 @@ class UserService:
                 "guests": guests
             }
         
+        # Members read other members: public profile only (EM-009). The full schema
+        # below is for the v1 admin, until EM-026.
+        if member_only:
+            result = PaginatedResponse(
+                data=public_profiles(self.db, users),
+                total=total,
+                page=page,
+                limit=limit,
+                totalPages=(total + limit - 1) // limit
+            )
+            response = {**result.model_dump(), "stats": stats}
+            list_cache.set(cache_key, response)
+            return response
+
         # Batch calculate sessions count for all users to avoid N+1 queries
         user_ids = [u.id for u in users]
         
@@ -700,5 +708,19 @@ class UserService:
             lastLogin=user.last_login.isoformat() if user.last_login else None,
             pollHistory=poll_history,
             feedbacksHistory=feedbacks_history,
-            sessionAttendanceHistory=session_attendance_history
+            sessionAttendanceHistory=session_attendance_history,
+            **self._v2_profile_fields(user),
         )
+
+    @staticmethod
+    def _v2_profile_fields(user: User) -> Dict:
+        """Full v2 profile (EM-009): for the member's own /me and the v1 admin only."""
+        return {
+            "personalEmail": user.personal_email,
+            "birthDate": user.birth_date.isoformat() if user.birth_date else None,
+            "emergencyContact": user.emergency_contact,
+            "jobTitle": user.job_title,
+            "links": user.links,
+            "cvUrl": user.cv_url,
+            "directoryVisibility": user.directory_visibility,
+        }

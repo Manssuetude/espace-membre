@@ -203,7 +203,6 @@ Content-Type: application/json
       "id": "u1234567-89ab-cdef-0123-456789abcdef",
       "firstName": "John",
       "lastName": "Doe",
-      "email": "john.doe@example.com",
       "avatarUrl": null
     },
     "createdAt": "2026-02-06T10:00:00Z",
@@ -215,7 +214,6 @@ Content-Type: application/json
           "id": "u1234567-89ab-cdef-0123-456789abcdef",
           "firstName": "John",
           "lastName": "Doe",
-          "email": "john.doe@example.com",
           "avatarUrl": null
         },
         "joinedAt": "2026-02-06T10:30:00Z"
@@ -403,7 +401,6 @@ GET /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111/applications?status
           "id": "u2222222-2222-2222-2222-222222222222",
           "firstName": "Jane",
           "lastName": "Smith",
-          "email": "jane.smith@example.com",
           "avatarUrl": null
         },
         "reason": "I have experience in digital marketing and would love to contribute to the communication efforts of the association.",
@@ -466,7 +463,6 @@ POST /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111/applications/app-1
       "id": "u2222222-2222-2222-2222-222222222222",
       "firstName": "Jane",
       "lastName": "Smith",
-      "email": "jane.smith@example.com",
       "avatarUrl": null
     },
     "reason": "I have experience in digital marketing...",
@@ -477,7 +473,6 @@ POST /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111/applications/app-1
       "id": "u1234567-89ab-cdef-0123-456789abcdef",
       "firstName": "John",
       "lastName": "Doe",
-      "email": "john.doe@example.com",
       "avatarUrl": null
     },
     "rejectionReason": null
@@ -541,7 +536,6 @@ Content-Type: application/json
       "id": "u3333333-3333-3333-3333-333333333333",
       "firstName": "Bob",
       "lastName": "Wilson",
-      "email": "bob.wilson@example.com",
       "avatarUrl": null
     },
     "reason": "I want to help with the website.",
@@ -552,7 +546,6 @@ Content-Type: application/json
       "id": "u1234567-89ab-cdef-0123-456789abcdef",
       "firstName": "John",
       "lastName": "Doe",
-      "email": "john.doe@example.com",
       "avatarUrl": null
     },
     "rejectionReason": "Unfortunately, we are looking for candidates with more experience in this area."
@@ -615,7 +608,6 @@ Content-Type: application/json
       "id": "u2222222-2222-2222-2222-222222222222",
       "firstName": "Jane",
       "lastName": "Smith",
-      "email": "jane.smith@example.com",
       "avatarUrl": null
     },
     "joinedAt": "2026-02-06T16:00:00Z"
@@ -723,7 +715,6 @@ GET /api/v1/commissions?status=active&page=1&limit=10
           "id": "u1234567-89ab-cdef-0123-456789abcdef",
           "firstName": "John",
           "lastName": "Doe",
-          "email": "john.doe@example.com",
           "avatarUrl": null
         },
         "createdAt": "2026-01-15T08:00:00Z",
@@ -793,7 +784,6 @@ GET /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111
       "id": "u1234567-89ab-cdef-0123-456789abcdef",
       "firstName": "John",
       "lastName": "Doe",
-      "email": "john.doe@example.com",
       "avatarUrl": null
     },
     "createdAt": "2026-01-15T08:00:00Z",
@@ -805,7 +795,6 @@ GET /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111
           "id": "u1234567-89ab-cdef-0123-456789abcdef",
           "firstName": "John",
           "lastName": "Doe",
-          "email": "john.doe@example.com",
           "avatarUrl": null
         },
         "joinedAt": "2026-01-15T08:00:00Z"
@@ -816,7 +805,6 @@ GET /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111
           "id": "u2222222-2222-2222-2222-222222222222",
           "firstName": "Jane",
           "lastName": "Smith",
-          "email": "jane.smith@example.com",
           "avatarUrl": "https://example.com/avatar.jpg"
         },
         "joinedAt": "2026-01-20T10:00:00Z"
@@ -898,7 +886,6 @@ Content-Type: application/json
       "id": "u4444444-4444-4444-4444-444444444444",
       "firstName": "Alice",
       "lastName": "Johnson",
-      "email": "alice.johnson@example.com",
       "avatarUrl": null
     },
     "reason": "I have 5 years of experience in digital marketing...",
@@ -1096,8 +1083,10 @@ GET /api/v1/commissions/me/applications
 | `id` | string (UUID) | User ID |
 | `firstName` | string | First name |
 | `lastName` | string | Last name |
-| `email` | string | Email address |
 | `avatarUrl` | string \| null | Avatar URL |
+
+No login e-mail (EM-009): members read these responses, and only the name and the photo
+of another member are always visible.
 
 ### 4.4 Commission Member
 

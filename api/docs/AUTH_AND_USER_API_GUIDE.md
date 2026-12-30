@@ -328,7 +328,12 @@ All endpoints in this section require **Admin or Super Admin** access.
 
 Get a paginated list of all users with filtering options.
 
-**Access**: Admin or Super Admin
+**Access**: authenticated members (guests are refused). What comes back depends on the caller (EM-009):
+
+- **A member** gets the other members as `MemberPublicProfile` (`app/services/member_directory.py`): `id`, `firstName`, `lastName`, `name`, `avatar`, `bio`, `memberSince`, `role`, `commissions` (`[{id, name}]`), and `phone`, `personalEmail`, `city`, `birthDate`, `jobTitle`, `links`, `cvUrl` only when the owner set the matching key of `directory_visibility` to true (all false by default; `null` otherwise). Never the login e-mail, the address, the postal code, the emergency contact, the status or the last login. Only active members are listed (no guest, no suspended member), `status` is ignored, and `search` matches names only.
+- **The v1 admin** (admin, super_admin) gets the full schema below, until EM-026.
+
+A member reads all of their own data with `GET /api/v1/users/me` (v2 fields included: `personalEmail`, `birthDate`, `emergencyContact`, `jobTitle`, `links`, `cvUrl`, `directoryVisibility`).
 
 **Headers**:
 ```
