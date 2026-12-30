@@ -124,27 +124,54 @@ def test_upgrade_on_an_empty_database_adds_nothing(monkeypatch, database):
         assert "can_publish" not in columns
 
 
-def test_upgrade_gives_manage_awards_to_the_vie_asso_commissions(monkeypatch, database):
+def test_upgrade_gives_manage_awards_to_commission_vie_asso(monkeypatch, database):
     name, engine = database
     with engine.begin() as conn:
         add_user(conn, role="admin", created_at="2024-01-01")  # older, but only an admin
         add_user(conn, role="super_admin", status="suspended", created_at="2023-01-01")
         oldest_super_admin = add_user(conn, role="super_admin", created_at="2025-01-01")
         add_user(conn, role="super_admin", created_at="2026-01-01")
-        vie_asso = add_commission(conn, "Vie asso")
-        vie_associative = add_commission(conn, "VIE ASSOCIATIVE")
-        add_commission(conn, "Vie asso (ancienne)", status="archived")
-        add_commission(conn, "La vie asso")  # does not start with "vie asso"
-        add_commission(conn, "Communication")
+        vie_asso = add_commission(conn, "Commission Vie Asso")  # exact name in dev and prod
+        add_commission(conn, "Commission Vie Asso 2024", status="archived")  # archived: ignored
+        add_commission(conn, "Commission Communication Digitale ")
+        add_commission(conn, "Commission Activités ")
 
     command.upgrade(_alembic(monkeypatch, name), "head")
 
     with engine.connect() as conn:
         rows = permissions(conn)
-    assert {(r.commission_id, r.capability) for r in rows} == {
-        (vie_asso, "manage_awards"), (vie_associative, "manage_awards"),
-    }
-    assert {r.granted_by for r in rows} == {oldest_super_admin}
+    assert [(r.commission_id, r.capability, r.granted_by) for r in rows] == [
+        (vie_asso, "manage_awards", oldest_super_admin)
+    ]
+
+
+@pytest.mark.parametrize(
+    "commission_name",
+    ["Commission Vie Asso", "COMMISSION VIE ASSO ", "Vie associative", "Commission Vié Àsso"],
+)
+def test_upgrade_ignores_case_and_accents(monkeypatch, database, commission_name):
+    name, engine = database
+    with engine.begin() as conn:
+        add_user(conn, role="super_admin")
+        commission = add_commission(conn, commission_name)
+        add_commission(conn, "Commission Restitution ")
+
+    command.upgrade(_alembic(monkeypatch, name), "head")
+    with engine.connect() as conn:
+        assert [r.commission_id for r in permissions(conn)] == [commission]
+
+
+def test_upgrade_fails_when_two_commissions_match(monkeypatch, database):
+    name, engine = database
+    with engine.begin() as conn:
+        add_user(conn, role="super_admin")
+        add_commission(conn, "Commission Vie Asso")
+        add_commission(conn, "Vie associative et festivités")
+
+    with pytest.raises(RuntimeError, match="plusieurs commissions actives contiennent « vie asso »"):
+        command.upgrade(_alembic(monkeypatch, name), "head")
+    with engine.connect() as conn:  # nothing applied (transactional DDL)
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == PREVIOUS
 
 
 def test_upgrade_falls_back_on_the_oldest_admin(monkeypatch, database):
@@ -153,7 +180,7 @@ def test_upgrade_falls_back_on_the_oldest_admin(monkeypatch, database):
         add_user(conn, role="admin", created_at="2026-01-01")
         oldest_admin = add_user(conn, role="admin", created_at="2025-01-01")
         add_user(conn, role="super_admin", status="suspended")
-        add_commission(conn, "Vie asso")
+        add_commission(conn, "Commission Vie Asso")
 
     command.upgrade(_alembic(monkeypatch, name), "head")
     with engine.connect() as conn:
@@ -164,7 +191,7 @@ def test_upgrade_fails_clearly_without_any_admin(monkeypatch, database):
     name, engine = database
     with engine.begin() as conn:
         add_user(conn, role="member")
-        add_commission(conn, "Vie asso")
+        add_commission(conn, "Commission Vie Asso")
 
     with pytest.raises(RuntimeError, match="aucun super_admin ni admin actif"):
         command.upgrade(_alembic(monkeypatch, name), "head")
@@ -200,7 +227,7 @@ def test_downgrade_refused_while_new_capabilities_are_used(monkeypatch, database
     name, engine = database
     with engine.begin() as conn:
         add_user(conn, role="super_admin")
-        add_commission(conn, "Vie asso")
+        add_commission(conn, "Commission Vie Asso")
     config = _alembic(monkeypatch, name)
     command.upgrade(config, "head")
 
