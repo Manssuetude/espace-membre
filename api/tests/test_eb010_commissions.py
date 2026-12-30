@@ -103,16 +103,21 @@ def test_former_member_is_absent_from_my_commissions(client, db, setup):
     assert [(c["id"], count(c)) for c in mine] == [(str(commission.id), 1)]
 
 
-def test_former_member_does_not_count_for_max_members(client, db, setup):
+def test_former_member_does_not_count_for_max_members(client, db, setup, resend):
     super_admin, current, former, commission, former_row = setup
     newcomer = make_user(db, role="member")  # max_members = 2: 1 current + 1 former
 
-    response = client.post(
-        f"/api/v1/commissions/{commission.id}/members",
-        json={"userId": str(newcomer.id)},
+    applied = client.post(
+        f"/api/v1/commissions/{commission.id}/apply",
+        json={"reason": "Je souhaite rejoindre la commission."},
+        headers=auth_headers(newcomer),
+    )
+    assert applied.status_code == 200, applied.text
+    approved = client.post(
+        f"/api/v1/commissions/{commission.id}/applications/{applied.json()['data']['id']}/approve",
         headers=auth_headers(super_admin),
     )
-    assert response.status_code == 200, response.text
+    assert approved.status_code == 200, approved.text
     assert len(rows_of(db, commission, former)) == 1  # history untouched
 
 
@@ -142,63 +147,31 @@ def test_former_member_can_apply_again_and_be_approved(client, db, setup, resend
     assert len([r for r in rows if r.left_at is None]) == 1
 
 
-def test_former_member_can_be_added_again_on_a_new_row(client, db, setup):
-    super_admin, current, former, commission, former_row = setup
+def test_leader_set_by_the_eb_is_seen_by_the_member(client, db, setup):
+    """The EB writes commissions.leader_id and opens a row with role leader."""
+    _, current, former, commission, former_row = setup
+    db.query(Commission).filter(Commission.id == commission.id).update({"leader_id": former.id})
+    add_row(db, commission, former).role = "leader"
+    db.commit()
 
-    response = client.post(
-        f"/api/v1/commissions/{commission.id}/members",
-        json={"userId": str(former.id)},
-        headers=auth_headers(super_admin),
-    )
-    assert response.status_code == 200, response.text
-    rows = rows_of(db, commission, former)
-    assert len(rows) == 2
-    assert former_row.id in {r.id for r in rows}
-
-
-def test_former_member_can_be_assigned_leader_on_a_new_row(client, db, setup):
-    super_admin, current, former, commission, former_row = setup
-
-    response = client.put(
-        f"/api/v1/commissions/{commission.id}/leader",
-        json={"userId": str(former.id)},
-        headers=auth_headers(super_admin),
-    )
-    assert response.status_code == 200, response.text
-    rows = rows_of(db, commission, former)
-    assert len(rows) == 2 and former_row.id in {r.id for r in rows}
+    mine = client.get("/api/v1/commissions/me", headers=auth_headers(former)).json()["data"]
+    assert [(c["id"], c["is_leader"] if "is_leader" in c else c["isLeader"]) for c in mine] == [
+        (str(commission.id), True)
+    ]
+    assert len(rows_of(db, commission, former)) == 2 and former_row.id in {r.id for r in rows_of(db, commission, former)}
 
 
-def test_remove_member_targets_only_the_current_row(client, db, setup):
-    super_admin, current, former, commission, former_row = setup
-    # current also has an old row from an earlier stay
-    old_row = add_row(db, commission, current, left=True)
+def test_member_removed_by_the_eb_disappears_and_history_stays(client, db, setup):
+    """The EB closes the row (left_at) instead of deleting it."""
+    super_admin, current, former, commission, _ = setup
+    row = rows_of(db, commission, current)[0]
+    row.left_at = datetime.now(timezone.utc)
+    db.commit()
 
-    response = client.delete(
-        f"/api/v1/commissions/{commission.id}/members/{current.id}", headers=auth_headers(super_admin)
-    )
-    assert response.status_code == 200, response.text
-    rows = rows_of(db, commission, current)
-    assert [r.id for r in rows] == [old_row.id]
-
-    # A former member has no current row: nothing to remove, the history stays.
-    again = client.delete(
-        f"/api/v1/commissions/{commission.id}/members/{former.id}", headers=auth_headers(super_admin)
-    )
-    assert again.status_code == 400
-    assert [r.id for r in rows_of(db, commission, former)] == [former_row.id]
-
-
-def test_history_survives_a_commission_update(client, db, setup):
-    super_admin, current, former, commission, former_row = setup
-
-    response = client.patch(
-        f"/api/v1/commissions/{commission.id}",
-        json={"description": "Nouvelle description"},
-        headers=auth_headers(super_admin),
-    )
-    assert response.status_code == 200, response.text
-    assert [r.id for r in rows_of(db, commission, former)] == [former_row.id]
+    assert client.get("/api/v1/commissions/me", headers=auth_headers(current)).json()["data"] == []
+    detail = client.get(f"/api/v1/commissions/{commission.id}", headers=auth_headers(super_admin)).json()["data"]
+    assert detail["members"] == [] and count(detail) == 0
+    assert [r.id for r in rows_of(db, commission, current)] == [row.id]
 
 
 def test_filtered_relationship_never_deletes_history(db, setup):

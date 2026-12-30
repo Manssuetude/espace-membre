@@ -2,7 +2,9 @@
 
 > **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écarts v2 : le responsable n'est plus `commissions.leader_id` mais `commission_members.role = leader` ; les candidatures sont envoyées depuis l'EM et décidées dans l'EB.
 
-> **Membres actuels (EB-010).** L'EB ferme une ligne de `commission_members` (`left_at`) au lieu de la supprimer. Dans l'EM, seules les lignes où `left_at` est vide sont des membres : listes, détail, nombre de membres, `isMember`, « mes commissions », contrôle « déjà membre » et `maxMembers`. Une personne partie peut recandidater ou être rajoutée, sur une nouvelle ligne ; l'ancienne reste comme historique. Le retrait d'un membre ne vise que sa ligne active. Les colonnes ajoutées par EB-010 (`applications_open`, liens, archivage) ne sont pas encore renvoyées (EM-015).
+> **Administration retirée (EM-026, étape 1).** La création, la modification, la suppression, l'archivage d'une commission, son responsable, son vice et l'ajout ou le retrait d'un membre se font dans l'Espace Bureau. Les routes `POST /commissions`, `PATCH` et `DELETE /commissions/{id}`, `PUT` et `DELETE /commissions/{id}/leader`, `POST /commissions/{id}/members` et `DELETE /commissions/{id}/members/{userId}` n'existent plus (404 ou 405). L'EM lit ce que l'EB écrit (`leader_id`, lignes de `commission_members`, `status`). Seule la décision sur les candidatures reste ici jusqu'à EB-023 (section 2).
+
+> **Membres actuels (EB-010).** L'EB ferme une ligne de `commission_members` (`left_at`) au lieu de la supprimer. Dans l'EM, seules les lignes où `left_at` est vide sont des membres : listes, détail, nombre de membres, `isMember`, « mes commissions », contrôle « déjà membre » et `maxMembers`. Une personne partie peut recandidater, et son approbation ouvre une nouvelle ligne ; l'ancienne reste comme historique. Les colonnes ajoutées par EB-010 (`applications_open`, liens, archivage) ne sont pas encore renvoyées (EM-015).
 
 Base URL: `/api/v1/commissions`
 
@@ -10,9 +12,9 @@ All endpoints require authentication via Bearer token in the `Authorization` hea
 
 ### Roles
 
-- **Super Admin**: `super_admin` – Full control over commissions
-- **Admin**: `admin` – Can view commissions but cannot create/delete
-- **Commission Leader**: User assigned as `leader_id` of a commission – Can manage their commission
+- **Super Admin**: `super_admin` – Can decide applications (until EB-023)
+- **Admin**: `admin` – Can view commissions
+- **Commission Leader**: User set as `leader_id` of a commission by the Espace Bureau – Can decide the applications to their commission (until EB-023)
 - **Member**: `member` – Can view and apply to commissions
 - **Guest**: `guest` – Can view commissions but cannot apply
 
@@ -20,17 +22,10 @@ All endpoints require authentication via Bearer token in the `Authorization` hea
 
 ## Table of Contents
 
-1. [Super Admin Endpoints](#1-super-admin-endpoints)
-   - [Create Commission](#11-post-apicommissions)
-   - [Delete Commission](#12-delete-apicommissionsid)
-   - [Assign Leader](#13-put-apicommissionsidleader)
-   - [Remove Leader](#14-delete-apicommissionsidleader)
-2. [Super Admin or Leader Endpoints](#2-super-admin-or-leader-endpoints)
-   - [Update Commission](#21-patch-apicommissionsid)
+2. [Super Admin or Leader Endpoints (transitoire)](#2-super-admin-or-leader-endpoints-transitoire-jusquà-eb-023)
    - [List Applications](#22-get-apicommissionsidapplications)
    - [Approve Application](#23-post-apicommissionsidapplicationsappidapprove)
    - [Reject Application](#24-post-apicommissionsidapplicationsappidreject)
-   - [Remove Member](#25-delete-apicommissionsidmembersuserid)
 3. [All Authenticated Users](#3-all-authenticated-users-endpoints)
    - [List Commissions](#31-get-apicommissions)
    - [Get Commission Details](#32-get-apicommissionsid)
@@ -42,321 +37,11 @@ All endpoints require authentication via Bearer token in the `Authorization` hea
 
 ---
 
-## 1. Super Admin Endpoints
+## 2. Super Admin or Leader Endpoints (transitoire, jusqu'à EB-023)
 
-### 1.1 POST `/api/v1/commissions`
-
-Create a new commission.
-
-- **Access**: Super Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <super_admin_access_token>
-Content-Type: application/json
-```
-
-**Request body**:
-
-```json
-{
-  "name": "Communication",
-  "description": "Responsible for internal and external communication, social media, and newsletters.",
-  "maxMembers": 5
-}
-```
-
-**Field descriptions**:
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `name` | string | yes | Commission name (2-100 chars, unique) |
-| `description` | string | no | Description of the commission's responsibilities (max 2000 chars) |
-| `maxMembers` | integer | no | Maximum number of members allowed (null = unlimited) |
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Commission créée avec succès",
-  "data": {
-    "id": "a1b2c3d4-5678-90ab-cdef-111111111111",
-    "name": "Communication",
-    "description": "Responsible for internal and external communication, social media, and newsletters.",
-    "status": "active",
-    "maxMembers": 5,
-    "memberCount": 0,
-    "pendingApplicationsCount": 0,
-    "leader": null,
-    "createdAt": "2026-02-06T10:00:00Z",
-    "updatedAt": "2026-02-06T10:00:00Z",
-    "members": [],
-    "applications": null,
-    "isMember": false,
-    "isLeader": false,
-    "myPendingApplication": null
-  }
-}
-```
-
-**Error responses**:
-
-- **401 Unauthorized** – Missing or invalid token
-- **403 Forbidden** – User is not a super admin
-- **422 Validation Error** – Invalid body (e.g., name too short, maxMembers <= 0)
-
----
-
-### 1.2 DELETE `/api/v1/commissions/{id}`
-
-Delete a commission and all its members/applications.
-
-- **Access**: Super Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <super_admin_access_token>
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-
-**Example request**:
-
-```text
-DELETE /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111
-```
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Commission supprimée avec succès"
-}
-```
-
-**Error responses**:
-
-- **404 Not Found** – Commission not found
-- **403 Forbidden** – User is not a super admin
-
----
-
-### 1.3 PUT `/api/v1/commissions/{id}/leader`
-
-Assign a user as the leader of a commission.
-
-- **Access**: Super Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <super_admin_access_token>
-Content-Type: application/json
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-
-**Request body**:
-
-```json
-{
-  "userId": "u1234567-89ab-cdef-0123-456789abcdef"
-}
-```
-
-**Field descriptions**:
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `userId` | string (UUID) | yes | ID of the user to assign as leader |
-
-**Notes**:
-- If the user is not already a member of the commission, they will be automatically added as a member.
-- Guests cannot be assigned as leaders.
-- The user must be active.
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Leader assigné avec succès",
-  "data": {
-    "id": "a1b2c3d4-5678-90ab-cdef-111111111111",
-    "name": "Communication",
-    "description": "...",
-    "status": "active",
-    "maxMembers": 5,
-    "memberCount": 1,
-    "pendingApplicationsCount": 0,
-    "leader": {
-      "id": "u1234567-89ab-cdef-0123-456789abcdef",
-      "firstName": "John",
-      "lastName": "Doe",
-      "avatarUrl": null
-    },
-    "createdAt": "2026-02-06T10:00:00Z",
-    "updatedAt": "2026-02-06T10:30:00Z",
-    "members": [
-      {
-        "id": "m1-1111-1111-1111-111111111111",
-        "user": {
-          "id": "u1234567-89ab-cdef-0123-456789abcdef",
-          "firstName": "John",
-          "lastName": "Doe",
-          "avatarUrl": null
-        },
-        "joinedAt": "2026-02-06T10:30:00Z"
-      }
-    ],
-    "applications": null,
-    "isMember": false,
-    "isLeader": false,
-    "myPendingApplication": null
-  }
-}
-```
-
-**Error responses**:
-
-- **404 Not Found** – Commission or user not found
-- **400 Bad Request** – User is inactive or is a guest
-- **403 Forbidden** – User is not a super admin
-
----
-
-### 1.4 DELETE `/api/v1/commissions/{id}/leader`
-
-Remove the leader from a commission.
-
-- **Access**: Super Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <super_admin_access_token>
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-
-**Example request**:
-
-```text
-DELETE /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111/leader
-```
-
-**Notes**:
-- This only removes the leader role; the user remains a member of the commission.
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Leader retiré avec succès",
-  "data": {
-    "id": "a1b2c3d4-5678-90ab-cdef-111111111111",
-    "name": "Communication",
-    "leader": null,
-    "..."
-  }
-}
-```
-
-**Error responses**:
-
-- **404 Not Found** – Commission not found
-- **403 Forbidden** – User is not a super admin
-
----
-
-## 2. Super Admin or Leader Endpoints
+> Ces trois routes (liste, approbation, refus des candidatures) restent dans l'EM avec les mêmes gardes tant que l'EB ne décide pas les candidatures. Elles partent, avec l'onglet « Candidatures » de l'admin v1, avec EB-023 (candidatures aux commissions, lot 1 côté EB).
 
 These endpoints can be accessed by super admins or the commission's designated leader.
-
-### 2.1 PATCH `/api/v1/commissions/{id}`
-
-Update commission details.
-
-- **Access**: Super Admin or Commission Leader
-
-**Headers**:
-
-```text
-Authorization: Bearer <access_token>
-Content-Type: application/json
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-
-**Request body** (all fields optional):
-
-```json
-{
-  "name": "Updated Commission Name",
-  "description": "Updated description of responsibilities.",
-  "maxMembers": 10,
-  "status": "archived"
-}
-```
-
-**Field descriptions**:
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `name` | string | no | New commission name (2-100 chars, must be unique) |
-| `description` | string | no | Updated description |
-| `maxMembers` | integer | no | New maximum member count |
-| `status` | string | no | `"active"` or `"archived"` (**super admin only**) |
-
-**Notes**:
-- Only super admins can change the `status` field.
-- Leaders can update `name`, `description`, and `maxMembers`.
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Commission mise à jour avec succès",
-  "data": {
-    "id": "a1b2c3d4-5678-90ab-cdef-111111111111",
-    "name": "Updated Commission Name",
-    "description": "Updated description of responsibilities.",
-    "status": "active",
-    "maxMembers": 10,
-    "..."
-  }
-}
-```
-
-**Error responses**:
-
-- **404 Not Found** – Commission not found
-- **403 Forbidden** – Not authorized to update this commission
-- **400 Bad Request** – Name already exists or only super admin can change status
-
----
 
 ### 2.2 GET `/api/v1/commissions/{id}/applications`
 
@@ -561,111 +246,6 @@ Content-Type: application/json
 
 - **404 Not Found** – Commission or application not found
 - **400 Bad Request** – Application already processed
-- **403 Forbidden** – Not authorized
-
----
-
-### 2.5 POST `/api/v1/commissions/{id}/members`
-
-Add a member directly to a commission, bypassing the application workflow.
-
-- **Access**: Super Admin or Commission Leader
-
-**Headers**:
-
-```text
-Authorization: Bearer <access_token>
-Content-Type: application/json
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-
-**Request body**:
-
-```json
-{
-  "userId": "u2222222-2222-2222-2222-222222222222"
-}
-```
-
-**Field descriptions**:
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `userId` | string (UUID) | yes | ID of the user to add as member |
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Membre ajouté avec succès",
-  "data": {
-    "id": "m3-3333-3333-3333-333333333333",
-    "user": {
-      "id": "u2222222-2222-2222-2222-222222222222",
-      "firstName": "Jane",
-      "lastName": "Smith",
-      "avatarUrl": null
-    },
-    "joinedAt": "2026-02-06T16:00:00Z"
-  }
-}
-```
-
-**Error responses**:
-
-- **404 Not Found** – Commission or user not found
-- **400 Bad Request** – User is inactive, is a guest, is already a member, or commission is at max capacity
-- **403 Forbidden** – Not authorized
-
----
-
-### 2.6 DELETE `/api/v1/commissions/{id}/members/{userId}`
-
-Remove a member from a commission.
-
-- **Access**: Super Admin or Commission Leader
-
-**Headers**:
-
-```text
-Authorization: Bearer <access_token>
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-| `userId` | string (UUID) | User ID to remove |
-
-**Example request**:
-
-```text
-DELETE /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111/members/u2222222-2222-2222-2222-222222222222
-```
-
-**Notes**:
-- Cannot remove the commission leader using this endpoint. Use "Remove Leader" endpoint first.
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Membre retiré avec succès"
-}
-```
-
-**Error responses**:
-
-- **404 Not Found** – Commission not found or user is not a member
-- **400 Bad Request** – Cannot remove the leader (use remove leader endpoint)
 - **403 Forbidden** – Not authorized
 
 ---
@@ -1134,7 +714,7 @@ of another member are always visible.
 | `status` | string | `"active"` or `"archived"` |
 | `isLeader` | boolean | Whether user is the leader |
 | `memberCount` | integer | Current number of members |
-| `joinedAt` | string (datetime) | When user joined |
+| `joinedAt` | string (datetime) | « Membre depuis » : entrée dans la commission, la plus ancienne `joined_at` de la période d'appartenance en cours. Un changement de rôle dans l'EB (membre, vice, responsable) ferme une ligne et en ouvre une autre sans interruption : la date reste celle de l'entrée. Après un départ (écart de plus d'une minute entre `left_at` et le `joined_at` suivant), une nouvelle période commence. |
 
 ---
 
@@ -1142,14 +722,8 @@ of another member are always visible.
 
 | Action | Super Admin | Leader | Member | Guest |
 |--------|-------------|--------|--------|-------|
-| Create commission | ✅ | ❌ | ❌ | ❌ |
-| Delete commission | ✅ | ❌ | ❌ | ❌ |
-| Assign/remove leader | ✅ | ❌ | ❌ | ❌ |
-| Update commission | ✅ | ✅ (own) | ❌ | ❌ |
-| Change status | ✅ | ❌ | ❌ | ❌ |
 | View applications | ✅ | ✅ (own) | ❌ | ❌ |
-| Approve/reject | ✅ | ✅ (own) | ❌ | ❌ |
-| Remove members | ✅ | ✅ (own) | ❌ | ❌ |
+| Approve/reject (until EB-023) | ✅ | ✅ (own) | ❌ | ❌ |
 | List commissions | ✅ | ✅ | ✅ | ✅ |
 | View commission details | ✅ | ✅ | ✅ | ✅ |
 | Apply to commission | ✅ | ✅ | ✅ | ❌ |
@@ -1164,11 +738,11 @@ The following email notifications are automatically sent:
 
 | Event | Recipients | Email Content |
 |-------|------------|---------------|
-| Application created | Commission leader + all super admins | Notification of new application with applicant name and commission |
+| Application created | Commission leader + all super admins | Notification of new application with applicant name and commission; the link opens the member page `/association/commissions/{id}` |
 | Application approved | Applicant | Congratulations message with link to the commission |
 | Application rejected | Applicant | Notification with rejection reason (if provided) |
 
 ---
 
-This document provides everything needed to integrate the commissions feature on the frontend: creating and managing commissions by super admins, member application workflow, and user self-service for viewing their memberships and applications.
+Les commissions se créent et se gèrent dans l'Espace Bureau. Ce guide couvre les routes de l'EM : lecture des commissions, candidatures des membres, « Mes commissions » et, jusqu'à EB-023, la décision sur les candidatures.
 

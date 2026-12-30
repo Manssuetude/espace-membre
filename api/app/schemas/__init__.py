@@ -96,9 +96,6 @@ from app.schemas.activity_template import (
 
 # Commission schemas
 from app.schemas.commission import (
-    CreateCommissionRequest,
-    UpdateCommissionRequest,
-    AssignLeaderRequest,
     CommissionSummaryResponse,
     CommissionDetailResponse,
     CommissionMemberResponse,
@@ -177,9 +174,6 @@ __all__ = [
     "UpdateActivityTemplateRequest",
     "ActivityTemplateResponse",
     # Commission
-    "CreateCommissionRequest",
-    "UpdateCommissionRequest",
-    "AssignLeaderRequest",
     "CommissionSummaryResponse",
     "CommissionDetailResponse",
     "CommissionMemberResponse",

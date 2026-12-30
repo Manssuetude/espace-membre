@@ -90,43 +90,6 @@ class MyApplicationResponse(BaseModel):
 
 # ============ Commission Schemas ============
 
-class CreateCommissionRequest(BaseModel):
-    """Schema for creating a commission (super admin only)"""
-    name: str = Field(..., min_length=2, max_length=100)
-    description: Optional[str] = Field(None, max_length=2000)
-    maxMembers: Optional[int] = Field(None, alias="max_members", gt=0, description="Maximum number of members (null for unlimited)")
-    
-    class Config:
-        populate_by_name = True
-
-
-class UpdateCommissionRequest(BaseModel):
-    """Schema for updating a commission (super admin or leader)"""
-    name: Optional[str] = Field(None, min_length=2, max_length=100)
-    description: Optional[str] = Field(None, max_length=2000)
-    maxMembers: Optional[int] = Field(None, alias="max_members", gt=0)
-    status: Optional[CommissionStatus] = None
-    
-    class Config:
-        populate_by_name = True
-
-
-class AssignLeaderRequest(BaseModel):
-    """Schema for assigning a leader to a commission"""
-    userId: str = Field(..., alias="user_id", description="ID of the user to assign as leader")
-    
-    class Config:
-        populate_by_name = True
-
-
-class AddMemberRequest(BaseModel):
-    """Schema for adding a member directly to a commission"""
-    userId: str = Field(..., alias="user_id", description="ID of the user to add as member")
-    
-    class Config:
-        populate_by_name = True
-
-
 class CommissionSummaryResponse(BaseModel):
     """Schema for commission list response"""
     id: str

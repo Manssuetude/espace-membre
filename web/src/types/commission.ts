@@ -129,39 +129,14 @@ export interface FlexibleMemberEntry {
   email?: string;
 }
 
-// Create Commission Request
-export interface CreateCommissionRequest {
-  name: string;
-  description?: string;
-  maxMembers?: number | null;
-}
-
-// Update Commission Request
-export interface UpdateCommissionRequest {
-  name?: string;
-  description?: string;
-  maxMembers?: number | null;
-  status?: "active" | "archived";
-}
-
 // Apply to Commission Request
 export interface ApplyToCommissionRequest {
   reason: string;
 }
 
-// Assign Leader Request
-export interface AssignLeaderRequest {
-  userId: string;
-}
-
 // Reject Application Request
 export interface RejectApplicationRequest {
   reason?: string;
-}
-
-// Add Member Request (direct add, bypassing application)
-export interface AddMemberRequest {
-  userId: string;
 }
 
 // Paginated Response
