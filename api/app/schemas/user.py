@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator
 from typing import Optional, List, Dict
 from datetime import datetime
 
@@ -124,6 +124,25 @@ class UserSummary(BaseModel):
 # Keys of users.directory_visibility: each one shows the matching field to the other
 # members when it is true. Hidden by default (docs/schema-workspace/dictionnaire.csv).
 DIRECTORY_VISIBILITY_KEYS = ("phone", "personal_email", "city", "birth_date", "job_title", "links", "cv_url")
+
+
+class DirectoryVisibilityUpdate(BaseModel):
+    """What a member shows in the directory, field by field (EM-014).
+
+    Two levels per field: visible (true) or hidden (false). Only the keys of
+    users.directory_visibility; any other key is refused (422), so there is no way to
+    leave the directory, nor to show the address, postal code or emergency contact.
+    Keys not sent keep their value.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    phone: Optional[StrictBool] = None
+    personal_email: Optional[StrictBool] = None
+    city: Optional[StrictBool] = None
+    birth_date: Optional[StrictBool] = None
+    job_title: Optional[StrictBool] = None
+    links: Optional[StrictBool] = None
+    cv_url: Optional[StrictBool] = None
 
 
 class MemberCommission(BaseModel):

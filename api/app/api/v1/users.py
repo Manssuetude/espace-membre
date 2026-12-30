@@ -4,7 +4,7 @@ from typing import Optional
 
 from app.database import get_db
 from app.dependencies import get_current_user, get_current_admin, block_guests
-from app.schemas.user import MyProfileUpdate, UserCreate, UserUpdate, UserResponse
+from app.schemas.user import DirectoryVisibilityUpdate, MyProfileUpdate, UserCreate, UserUpdate, UserResponse
 from app.schemas.common import APIResponse, PaginatedResponse
 from app.services.user_service import UserService
 from app.models.user import User
@@ -48,6 +48,26 @@ async def update_my_profile(
         success=True,
         data=user.model_dump(),
         message="Profil mis à jour avec succès"
+    )
+
+
+@router.patch("/me/directory-visibility", response_model=APIResponse, dependencies=[Depends(block_guests)])
+async def update_my_directory_visibility(
+    data: DirectoryVisibilityUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Choose what the directory shows of me, field by field (EM-014): phone, personal_email,
+    city, birth_date, job_title, links, cv_url. Hidden by default. Name, photo, bio, date of
+    arrival and commissions are always shown; address, postal code and emergency contact
+    never. No key lets a member leave the directory.
+    """
+    visibility = UserService(db).update_directory_visibility(current_user, data)
+    return APIResponse(
+        success=True,
+        data={"directoryVisibility": visibility},
+        message="Visibilité dans l'annuaire mise à jour"
     )
 
 
