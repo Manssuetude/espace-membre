@@ -53,7 +53,8 @@ class SessionResponse(SessionBase):
     # Computed at read time in Paris time (app/services/session_status.py): upcoming,
     # ongoing, completed, or cancelled when the Espace Bureau cancelled it.
     status: str
-    # Reason of the cancellation, when the EB gives one (read-only view of the EB, to come).
+    # Reason of the cancellation given by the EB (bureau.v_annulations_seances, EB-025);
+    # None for a session cancelled by the v1 admin of the EM.
     cancellationReason: Optional[str] = None
     location: Optional[dict] = None  # Location details from relationship
     attendanceRate: Optional[float] = Field(None, alias="attendance_rate")

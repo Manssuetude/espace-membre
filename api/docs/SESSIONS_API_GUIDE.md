@@ -11,8 +11,9 @@ Complete documentation for session management endpoints in the MANSSU backend AP
 > jamais le statut calculé, ni `registered`, ni `attendance_rate` : les inscrits et le taux de
 > présence sont comptés sur `session_registrations`. Seules écritures restantes : l'annulation
 > par l'admin v1 (`status = 'cancelled'`, jusqu'à l'étape séances d'EM-026) et le drapeau
-> `rating_reminder_sent`. La raison d'une annulation (`cancellationReason`) viendra d'une vue
-> en lecture seule de l'EB ; elle vaut `null` en attendant. Pas de cache : une séance créée
+> `rating_reminder_sent`. La raison d'une annulation (`cancellationReason`) est lue dans la vue
+> `bureau.v_annulations_seances` de l'EB (EB-025) ; elle vaut `null` pour une séance annulée par
+> l'admin v1 (aucune ligne dans la vue), ou si la vue est absente. Pas de cache : une séance créée
 > ou annulée dans l'EB apparaît à la lecture suivante.
 
 ---
