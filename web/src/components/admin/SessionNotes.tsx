@@ -104,7 +104,7 @@ const SessionNotes = ({
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-gray-500">{formatDate(rating.ratedAt)}</p>
+                    <p className="text-xs text-gray-500">{rating.ratedAt ? formatDate(rating.ratedAt) : ""}</p>
                   </div>
                   <div className="flex items-center space-x-1 ml-2 flex-shrink-0">
                     {[1, 2, 3, 4, 5].map((star) => (

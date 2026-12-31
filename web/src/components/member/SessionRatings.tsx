@@ -1,5 +1,4 @@
 import { SessionRating } from "../../types/session";
-import { formatDateWithTime } from "../../utils/dateUtils";
 
 interface SessionRatingsProps {
   ratings: SessionRating[];
@@ -10,12 +9,6 @@ const SessionRatings = ({ ratings, totalRatings }: SessionRatingsProps) => {
   // Calculate average rating
   const averageRating =
     ratings.length > 0 ? ratings.reduce((sum, rating) => sum + rating.rating, 0) / ratings.length : 0;
-
-  // Format date - use ratedAt if available
-  const formatDate = (dateStr: string | null | undefined) => {
-    if (!dateStr) return "Date inconnue";
-    return formatDateWithTime(dateStr);
-  };
 
   return (
     <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-lg border border-gray-200/50 p-4 sm:p-6">
@@ -55,26 +48,10 @@ const SessionRatings = ({ ratings, totalRatings }: SessionRatingsProps) => {
           </div>
           <div className="space-y-3 sm:space-y-4 max-h-[400px] overflow-y-auto">
             {ratings.slice(0, 10).map((rating, idx) => (
-              <div key={rating.userId || idx} className="border border-gray-200 rounded-xl p-3 sm:p-4">
+              <div key={idx} className="border border-gray-200 rounded-xl p-3 sm:p-4">
+                {/* Anonymous opinion (EM-020): no name, no date. */}
                 <div className="flex items-start justify-between mb-2">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center space-x-2 mb-1">
-                      <p className="text-sm sm:text-base font-medium text-gray-900 truncate">{rating.userName}</p>
-                      {rating.attended && (
-                        <span className="px-2 py-0.5 bg-success/10 text-success rounded text-xs font-medium whitespace-nowrap">
-                          <i className="fa-solid fa-check mr-1"></i>
-                          Présent
-                        </span>
-                      )}
-                      {!rating.attended && (
-                        <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs font-medium whitespace-nowrap">
-                          <i className="fa-solid fa-times mr-1"></i>
-                          Absent
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-500">{formatDate(rating.ratedAt)}</p>
-                  </div>
+                  <p className="text-sm font-medium text-gray-500">Avis anonyme</p>
                   <div className="flex items-center space-x-1 ml-2 flex-shrink-0">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <i
