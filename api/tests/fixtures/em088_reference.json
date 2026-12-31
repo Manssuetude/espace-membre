@@ -1,0 +1,4251 @@
+{
+ "routes": [
+  {
+   "path": "/api/v1/users/me",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_my_profile"
+  },
+  {
+   "path": "/api/v1/users/me",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_my_profile"
+  },
+  {
+   "path": "/api/v1/users/me/directory-visibility",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_my_directory_visibility"
+  },
+  {
+   "path": "/api/v1/users",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_users"
+  },
+  {
+   "path": "/api/v1/users/{user_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_user"
+  },
+  {
+   "path": "/api/v1/users",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_user"
+  },
+  {
+   "path": "/api/v1/users/{user_id}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_user"
+  },
+  {
+   "path": "/api/v1/users/{user_id}/upgrade",
+   "methods": [
+    "POST"
+   ],
+   "name": "upgrade_guest_to_member"
+  },
+  {
+   "path": "/api/v1/sessions",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_sessions"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_session"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/register",
+   "methods": [
+    "POST"
+   ],
+   "name": "register_for_session"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/register",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "unregister_from_session"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/rate",
+   "methods": [
+    "POST"
+   ],
+   "name": "rate_session"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_session_groups"
+  },
+  {
+   "path": "/api/v1/polls",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_polls"
+  },
+  {
+   "path": "/api/v1/polls/{poll_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_poll"
+  },
+  {
+   "path": "/api/v1/polls/{poll_id}/vote",
+   "methods": [
+    "POST"
+   ],
+   "name": "vote_on_poll"
+  },
+  {
+   "path": "/api/v1/dashboard/admin",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_admin_dashboard"
+  },
+  {
+   "path": "/api/v1/dashboard/member",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_member_dashboard"
+  }
+ ],
+ "scenario": [
+  {
+   "step": "sessions member",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Séance à venir",
+       "description": null,
+       "theme": null,
+       "type": "conference",
+       "date": "<date>",
+       "startTime": "19:00:00",
+       "endTime": "21:00:00",
+       "locationId": null,
+       "isOnline": true,
+       "maxParticipants": 2,
+       "objectives": [],
+       "id": "<id1>",
+       "registered": 2,
+       "status": "upcoming",
+       "cancellationReason": null,
+       "location": null,
+       "attendanceRate": null,
+       "averageGrade": null,
+       "duration": null,
+       "isRegistered": true,
+       "placesRemaining": 0,
+       "registrationOpen": true,
+       "isFull": true,
+       "fullMessage": "Cette séance est complète. Contacte la commission Intégration.",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Séance passée",
+       "description": "Hier",
+       "theme": "Thème",
+       "type": "workshop",
+       "date": "<date>",
+       "startTime": "18:00:00",
+       "endTime": "20:00:00",
+       "locationId": "<id2>",
+       "isOnline": false,
+       "maxParticipants": 10,
+       "objectives": [
+        "Premier",
+        "Deuxième"
+       ],
+       "id": "<id3>",
+       "registered": 2,
+       "status": "completed",
+       "cancellationReason": null,
+       "location": {
+        "id": "<id2>",
+        "name": "Salle A",
+        "address": "2 rue Fictive",
+        "instructions": "Sonner",
+        "latitude": 48.85,
+        "longitude": 2.35,
+        "googlePlaceId": "place-fictif"
+       },
+       "attendanceRate": 100.0,
+       "averageGrade": 4.0,
+       "duration": "2h",
+       "isRegistered": true,
+       "placesRemaining": 8,
+       "registrationOpen": false,
+       "isFull": false,
+       "fullMessage": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "sessions page",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Séance à venir",
+       "description": null,
+       "theme": null,
+       "type": "conference",
+       "date": "<date>",
+       "startTime": "19:00:00",
+       "endTime": "21:00:00",
+       "locationId": null,
+       "isOnline": true,
+       "maxParticipants": 2,
+       "objectives": [],
+       "id": "<id1>",
+       "registered": 2,
+       "status": "upcoming",
+       "cancellationReason": null,
+       "location": null,
+       "attendanceRate": null,
+       "averageGrade": null,
+       "duration": null,
+       "isRegistered": true,
+       "placesRemaining": 0,
+       "registrationOpen": true,
+       "isFull": true,
+       "fullMessage": "Cette séance est complète. Contacte la commission Intégration.",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 1,
+     "totalPages": 2
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "sessions upcoming",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Séance à venir",
+       "description": null,
+       "theme": null,
+       "type": "conference",
+       "date": "<date>",
+       "startTime": "19:00:00",
+       "endTime": "21:00:00",
+       "locationId": null,
+       "isOnline": true,
+       "maxParticipants": 2,
+       "objectives": [],
+       "id": "<id1>",
+       "registered": 2,
+       "status": "upcoming",
+       "cancellationReason": null,
+       "location": null,
+       "attendanceRate": null,
+       "averageGrade": null,
+       "duration": null,
+       "isRegistered": false,
+       "placesRemaining": 0,
+       "registrationOpen": true,
+       "isFull": true,
+       "fullMessage": "Cette séance est complète. Contacte la commission Intégration.",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "sessions admin",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Séance à venir",
+       "description": null,
+       "theme": null,
+       "type": "conference",
+       "date": "<date>",
+       "startTime": "19:00:00",
+       "endTime": "21:00:00",
+       "locationId": null,
+       "isOnline": true,
+       "maxParticipants": 2,
+       "objectives": [],
+       "id": "<id1>",
+       "registered": 2,
+       "status": "upcoming",
+       "cancellationReason": null,
+       "location": null,
+       "attendanceRate": null,
+       "averageGrade": null,
+       "duration": null,
+       "isRegistered": false,
+       "placesRemaining": 0,
+       "registrationOpen": true,
+       "isFull": true,
+       "fullMessage": "Cette séance est complète. Contacte la commission Intégration.",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Séance passée",
+       "description": "Hier",
+       "theme": "Thème",
+       "type": "workshop",
+       "date": "<date>",
+       "startTime": "18:00:00",
+       "endTime": "20:00:00",
+       "locationId": "<id2>",
+       "isOnline": false,
+       "maxParticipants": 10,
+       "objectives": [
+        "Premier",
+        "Deuxième"
+       ],
+       "id": "<id3>",
+       "registered": 2,
+       "status": "completed",
+       "cancellationReason": null,
+       "location": {
+        "id": "<id2>",
+        "name": "Salle A",
+        "address": "2 rue Fictive",
+        "instructions": "Sonner",
+        "latitude": 48.85,
+        "longitude": 2.35,
+        "googlePlaceId": "place-fictif"
+       },
+       "attendanceRate": 100.0,
+       "averageGrade": 4.0,
+       "duration": "2h",
+       "isRegistered": false,
+       "placesRemaining": 8,
+       "registrationOpen": false,
+       "isFull": false,
+       "fullMessage": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "sessions guest",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Séance à venir",
+       "description": null,
+       "theme": null,
+       "type": "conference",
+       "date": "<date>",
+       "startTime": "19:00:00",
+       "endTime": "21:00:00",
+       "locationId": null,
+       "isOnline": true,
+       "maxParticipants": 2,
+       "objectives": [],
+       "id": "<id1>",
+       "registered": 2,
+       "status": "upcoming",
+       "cancellationReason": null,
+       "location": null,
+       "attendanceRate": null,
+       "averageGrade": null,
+       "duration": null,
+       "isRegistered": true,
+       "placesRemaining": 0,
+       "registrationOpen": true,
+       "isFull": true,
+       "fullMessage": "Cette séance est complète. Contacte la commission Intégration.",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "session past toto",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Séance passée",
+     "description": "Hier",
+     "theme": "Thème",
+     "type": "workshop",
+     "date": "<date>",
+     "startTime": "18:00:00",
+     "endTime": "20:00:00",
+     "locationId": "<id2>",
+     "isOnline": false,
+     "maxParticipants": 10,
+     "objectives": [
+      "Premier",
+      "Deuxième"
+     ],
+     "id": "<id3>",
+     "registered": 2,
+     "status": "completed",
+     "cancellationReason": null,
+     "location": {
+      "id": "<id2>",
+      "name": "Salle A",
+      "address": "2 rue Fictive",
+      "instructions": "Sonner",
+      "latitude": 48.85,
+      "longitude": 2.35,
+      "googlePlaceId": "place-fictif"
+     },
+     "attendanceRate": 100.0,
+     "averageGrade": 4.0,
+     "duration": "2h",
+     "isRegistered": true,
+     "placesRemaining": 8,
+     "registrationOpen": false,
+     "isFull": false,
+     "fullMessage": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "workGroups": [
+      {
+       "id": "<id4>",
+       "name": "Groupe A",
+       "letter": "A",
+       "color": "primary",
+       "members": [
+        {
+         "id": "<id5>",
+         "name": "Toto Durand",
+         "avatar": null,
+         "isLeader": true
+        },
+        {
+         "id": "<id6>",
+         "name": "Titi Martin",
+         "avatar": null,
+         "isLeader": false
+        }
+       ]
+      }
+     ],
+     "polls": [
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "question": "Quel format ?",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "singleResponse": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": null,
+       "questions": [
+        {
+         "id": "<id8>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "id": "<id9>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id10>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id11>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        },
+        {
+         "id": "<id12>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "id": "<id13>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id14>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id15>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        }
+       ],
+       "options": [
+        {
+         "id": "<id9>",
+         "label": "Un",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 0
+        },
+        {
+         "id": "<id10>",
+         "label": "Deux",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 1
+        },
+        {
+         "id": "<id11>",
+         "label": "Trois",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 2
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "resources": [
+      {
+       "id": "<id16>",
+       "title": "Support",
+       "description": "Diapositives",
+       "type": "file",
+       "link": "https://exemple.test/a",
+       "folderDescription": null,
+       "category": null,
+       "sessionId": "<id3>",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": 10,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "attendants": [
+      {
+       "id": "<id5>",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "name": "Toto Durand",
+       "avatar": null,
+       "attended": true
+      },
+      {
+       "id": "<id6>",
+       "firstName": "Titi",
+       "lastName": "Martin",
+       "name": "Titi Martin",
+       "avatar": null,
+       "attended": true
+      }
+     ],
+     "userRating": {
+      "rating": 4,
+      "comment": "Bien",
+      "attended": true
+     },
+     "ratings": null,
+     "totalRatings": null,
+     "attended": true,
+     "ratingReminderSent": null,
+     "ratingOpen": true,
+     "ratingDeadline": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "session past titi",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Séance passée",
+     "description": "Hier",
+     "theme": "Thème",
+     "type": "workshop",
+     "date": "<date>",
+     "startTime": "18:00:00",
+     "endTime": "20:00:00",
+     "locationId": "<id2>",
+     "isOnline": false,
+     "maxParticipants": 10,
+     "objectives": [
+      "Premier",
+      "Deuxième"
+     ],
+     "id": "<id3>",
+     "registered": 2,
+     "status": "completed",
+     "cancellationReason": null,
+     "location": {
+      "id": "<id2>",
+      "name": "Salle A",
+      "address": "2 rue Fictive",
+      "instructions": "Sonner",
+      "latitude": 48.85,
+      "longitude": 2.35,
+      "googlePlaceId": "place-fictif"
+     },
+     "attendanceRate": 100.0,
+     "averageGrade": 4.0,
+     "duration": "2h",
+     "isRegistered": true,
+     "placesRemaining": 8,
+     "registrationOpen": false,
+     "isFull": false,
+     "fullMessage": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "workGroups": [
+      {
+       "id": "<id4>",
+       "name": "Groupe A",
+       "letter": "A",
+       "color": "primary",
+       "members": [
+        {
+         "id": "<id5>",
+         "name": "Toto Durand",
+         "avatar": null,
+         "isLeader": true
+        },
+        {
+         "id": "<id6>",
+         "name": "Titi Martin",
+         "avatar": null,
+         "isLeader": false
+        }
+       ]
+      }
+     ],
+     "polls": [
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "question": "Quel format ?",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "singleResponse": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": null,
+       "questions": [
+        {
+         "id": "<id8>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "id": "<id9>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id10>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id11>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        },
+        {
+         "id": "<id12>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "id": "<id13>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id14>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id15>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        }
+       ],
+       "options": [
+        {
+         "id": "<id9>",
+         "label": "Un",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 0
+        },
+        {
+         "id": "<id10>",
+         "label": "Deux",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 1
+        },
+        {
+         "id": "<id11>",
+         "label": "Trois",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 2
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "resources": [
+      {
+       "id": "<id16>",
+       "title": "Support",
+       "description": "Diapositives",
+       "type": "file",
+       "link": "https://exemple.test/a",
+       "folderDescription": null,
+       "category": null,
+       "sessionId": "<id3>",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": 10,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "attendants": [
+      {
+       "id": "<id5>",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "name": "Toto Durand",
+       "avatar": null,
+       "attended": true
+      },
+      {
+       "id": "<id6>",
+       "firstName": "Titi",
+       "lastName": "Martin",
+       "name": "Titi Martin",
+       "avatar": null,
+       "attended": true
+      }
+     ],
+     "userRating": null,
+     "ratings": null,
+     "totalRatings": null,
+     "attended": true,
+     "ratingReminderSent": null,
+     "ratingOpen": true,
+     "ratingDeadline": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "session past admin",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Séance passée",
+     "description": "Hier",
+     "theme": "Thème",
+     "type": "workshop",
+     "date": "<date>",
+     "startTime": "18:00:00",
+     "endTime": "20:00:00",
+     "locationId": "<id2>",
+     "isOnline": false,
+     "maxParticipants": 10,
+     "objectives": [
+      "Premier",
+      "Deuxième"
+     ],
+     "id": "<id3>",
+     "registered": 2,
+     "status": "completed",
+     "cancellationReason": null,
+     "location": {
+      "id": "<id2>",
+      "name": "Salle A",
+      "address": "2 rue Fictive",
+      "instructions": "Sonner",
+      "latitude": 48.85,
+      "longitude": 2.35,
+      "googlePlaceId": "place-fictif"
+     },
+     "attendanceRate": 100.0,
+     "averageGrade": 4.0,
+     "duration": "2h",
+     "isRegistered": false,
+     "placesRemaining": 8,
+     "registrationOpen": false,
+     "isFull": false,
+     "fullMessage": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "workGroups": [
+      {
+       "id": "<id4>",
+       "name": "Groupe A",
+       "letter": "A",
+       "color": "primary",
+       "members": [
+        {
+         "id": "<id5>",
+         "name": "Toto Durand",
+         "avatar": null,
+         "isLeader": true
+        },
+        {
+         "id": "<id6>",
+         "name": "Titi Martin",
+         "avatar": null,
+         "isLeader": false
+        }
+       ]
+      }
+     ],
+     "polls": [
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "question": "Quel format ?",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "singleResponse": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": null,
+       "questions": [
+        {
+         "id": "<id8>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "id": "<id9>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id10>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id11>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        },
+        {
+         "id": "<id12>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "id": "<id13>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id14>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id15>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        }
+       ],
+       "options": [
+        {
+         "id": "<id9>",
+         "label": "Un",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 0
+        },
+        {
+         "id": "<id10>",
+         "label": "Deux",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 1
+        },
+        {
+         "id": "<id11>",
+         "label": "Trois",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 2
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "resources": [
+      {
+       "id": "<id16>",
+       "title": "Support",
+       "description": "Diapositives",
+       "type": "file",
+       "link": "https://exemple.test/a",
+       "folderDescription": null,
+       "category": null,
+       "sessionId": "<id3>",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": 10,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "attendants": [
+      {
+       "id": "<id5>",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "name": "Toto Durand",
+       "avatar": null,
+       "attended": true
+      },
+      {
+       "id": "<id6>",
+       "firstName": "Titi",
+       "lastName": "Martin",
+       "name": "Titi Martin",
+       "avatar": null,
+       "attended": true
+      }
+     ],
+     "userRating": null,
+     "ratings": [
+      {
+       "rating": 4,
+       "comment": "Bien"
+      }
+     ],
+     "totalRatings": 1,
+     "attended": null,
+     "ratingReminderSent": false,
+     "ratingOpen": true,
+     "ratingDeadline": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "session future guest",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Séance à venir",
+     "description": null,
+     "theme": null,
+     "type": "conference",
+     "date": "<date>",
+     "startTime": "19:00:00",
+     "endTime": "21:00:00",
+     "locationId": null,
+     "isOnline": true,
+     "maxParticipants": 2,
+     "objectives": [],
+     "id": "<id1>",
+     "registered": 2,
+     "status": "upcoming",
+     "cancellationReason": null,
+     "location": null,
+     "attendanceRate": null,
+     "averageGrade": null,
+     "duration": null,
+     "isRegistered": true,
+     "placesRemaining": 0,
+     "registrationOpen": true,
+     "isFull": true,
+     "fullMessage": "Cette séance est complète. Contacte la commission Intégration.",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "workGroups": [],
+     "polls": [],
+     "resources": [],
+     "attendants": [],
+     "userRating": null,
+     "ratings": null,
+     "totalRatings": null,
+     "attended": false,
+     "ratingReminderSent": null,
+     "ratingOpen": false,
+     "ratingDeadline": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "session missing",
+   "status": 404,
+   "body": {
+    "detail": "Session not found"
+   }
+  },
+  {
+   "step": "groups",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": [
+     {
+      "id": "<id4>",
+      "name": "Groupe A",
+      "letter": "A",
+      "color": "primary",
+      "members": [
+       {
+        "id": "<id5>",
+        "name": "Toto Durand",
+        "avatar": null,
+        "isLeader": true
+       },
+       {
+        "id": "<id6>",
+        "name": "Titi Martin",
+        "avatar": null,
+        "isLeader": false
+       }
+      ]
+     }
+    ],
+    "errors": null
+   }
+  },
+  {
+   "step": "register",
+   "status": 409,
+   "body": {
+    "detail": "Cette séance est complète. Contacte la commission Intégration."
+   }
+  },
+  {
+   "step": "register full",
+   "status": 409,
+   "body": {
+    "detail": "Cette séance est complète. Contacte la commission Intégration."
+   }
+  },
+  {
+   "step": "session future full",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Séance à venir",
+     "description": null,
+     "theme": null,
+     "type": "conference",
+     "date": "<date>",
+     "startTime": "19:00:00",
+     "endTime": "21:00:00",
+     "locationId": null,
+     "isOnline": true,
+     "maxParticipants": 2,
+     "objectives": [],
+     "id": "<id1>",
+     "registered": 2,
+     "status": "upcoming",
+     "cancellationReason": null,
+     "location": null,
+     "attendanceRate": null,
+     "averageGrade": null,
+     "duration": null,
+     "isRegistered": false,
+     "placesRemaining": 0,
+     "registrationOpen": true,
+     "isFull": true,
+     "fullMessage": "Cette séance est complète. Contacte la commission Intégration.",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "workGroups": [],
+     "polls": [],
+     "resources": [],
+     "attendants": [
+      {
+       "id": "<id5>",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "name": "Toto Durand",
+       "avatar": null,
+       "attended": false
+      },
+      {
+       "id": "<id17>",
+       "firstName": "Gus",
+       "lastName": "Invite",
+       "name": "Gus Invite",
+       "avatar": null,
+       "attended": false
+      }
+     ],
+     "userRating": null,
+     "ratings": [],
+     "totalRatings": 0,
+     "attended": null,
+     "ratingReminderSent": false,
+     "ratingOpen": false,
+     "ratingDeadline": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "unregister",
+   "status": 400,
+   "body": {
+    "detail": "Vous n'êtes pas inscrit à cette séance"
+   }
+  },
+  {
+   "step": "rate",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Note enregistrée avec succès",
+    "data": null,
+    "errors": null
+   }
+  },
+  {
+   "step": "rate twice",
+   "status": 409,
+   "body": {
+    "detail": "Vous avez déjà donné votre avis sur cette séance."
+   }
+  },
+  {
+   "step": "session past after rate",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Séance passée",
+     "description": "Hier",
+     "theme": "Thème",
+     "type": "workshop",
+     "date": "<date>",
+     "startTime": "18:00:00",
+     "endTime": "20:00:00",
+     "locationId": "<id2>",
+     "isOnline": false,
+     "maxParticipants": 10,
+     "objectives": [
+      "Premier",
+      "Deuxième"
+     ],
+     "id": "<id3>",
+     "registered": 2,
+     "status": "completed",
+     "cancellationReason": null,
+     "location": {
+      "id": "<id2>",
+      "name": "Salle A",
+      "address": "2 rue Fictive",
+      "instructions": "Sonner",
+      "latitude": 48.85,
+      "longitude": 2.35,
+      "googlePlaceId": "place-fictif"
+     },
+     "attendanceRate": 100.0,
+     "averageGrade": 4.5,
+     "duration": "2h",
+     "isRegistered": true,
+     "placesRemaining": 8,
+     "registrationOpen": false,
+     "isFull": false,
+     "fullMessage": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "workGroups": [
+      {
+       "id": "<id4>",
+       "name": "Groupe A",
+       "letter": "A",
+       "color": "primary",
+       "members": [
+        {
+         "id": "<id5>",
+         "name": "Toto Durand",
+         "avatar": null,
+         "isLeader": true
+        },
+        {
+         "id": "<id6>",
+         "name": "Titi Martin",
+         "avatar": null,
+         "isLeader": false
+        }
+       ]
+      }
+     ],
+     "polls": [
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "question": "Quel format ?",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "singleResponse": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": null,
+       "questions": [
+        {
+         "id": "<id8>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "id": "<id9>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id10>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id11>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        },
+        {
+         "id": "<id12>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "id": "<id13>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id14>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id15>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        }
+       ],
+       "options": [
+        {
+         "id": "<id9>",
+         "label": "Un",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 0
+        },
+        {
+         "id": "<id10>",
+         "label": "Deux",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 1
+        },
+        {
+         "id": "<id11>",
+         "label": "Trois",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 2
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "resources": [
+      {
+       "id": "<id16>",
+       "title": "Support",
+       "description": "Diapositives",
+       "type": "file",
+       "link": "https://exemple.test/a",
+       "folderDescription": null,
+       "category": null,
+       "sessionId": "<id3>",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": 10,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "attendants": [
+      {
+       "id": "<id5>",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "name": "Toto Durand",
+       "avatar": null,
+       "attended": true
+      },
+      {
+       "id": "<id6>",
+       "firstName": "Titi",
+       "lastName": "Martin",
+       "name": "Titi Martin",
+       "avatar": null,
+       "attended": true
+      }
+     ],
+     "userRating": {
+      "rating": 5,
+      "comment": "Très bien",
+      "attended": true
+     },
+     "ratings": null,
+     "totalRatings": null,
+     "attended": true,
+     "ratingReminderSent": null,
+     "ratingOpen": true,
+     "ratingDeadline": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "polls member",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id18>",
+       "title": "Sondage fini",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 1,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": -2,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id19>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id20>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id21>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id22>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        },
+        {
+         "id": "<id23>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id24>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id25>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id26>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "id": "<id27>",
+       "title": "Sondage caché",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "totalMembers": 3,
+       "participation": null,
+       "resultsVisibility": "hidden",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": 6,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id28>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id29>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id30>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id31>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        },
+        {
+         "id": "<id32>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id33>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id34>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id35>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "totalMembers": 3,
+       "participation": null,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": 3,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id8>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id9>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id10>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id11>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        },
+        {
+         "id": "<id12>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id13>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id14>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id15>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 3,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "polls active",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id18>",
+       "title": "Sondage fini",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 1,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": -2,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id19>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id20>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id21>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id22>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        },
+        {
+         "id": "<id23>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id24>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id25>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id26>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "id": "<id27>",
+       "title": "Sondage caché",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "totalMembers": 3,
+       "participation": null,
+       "resultsVisibility": "hidden",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": 6,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id28>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id29>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id30>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id31>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        },
+        {
+         "id": "<id32>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id33>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id34>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id35>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "totalMembers": 3,
+       "participation": null,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": 3,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id8>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id9>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id10>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id11>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        },
+        {
+         "id": "<id12>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id13>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id14>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id15>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 3,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "polls page",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id27>",
+       "title": "Sondage caché",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "totalMembers": 3,
+       "participation": null,
+       "resultsVisibility": "hidden",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": 6,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id28>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id29>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id30>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id31>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        },
+        {
+         "id": "<id32>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id33>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id34>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id35>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 3,
+     "page": 2,
+     "limit": 1,
+     "totalPages": 3
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "polls guest",
+   "status": 403,
+   "body": {
+    "detail": "Espace réservé aux membres"
+   }
+  },
+  {
+   "step": "poll detail",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "id": "<id7>",
+     "title": "Sondage de séance",
+     "description": "Description",
+     "status": "active",
+     "totalResponses": 0,
+     "totalMembers": 3,
+     "participation": null,
+     "resultsVisibility": "realtime",
+     "anonymous": true,
+     "startDate": "<date>",
+     "endDate": "<date>",
+     "daysLeft": null,
+     "deadline": "<date>",
+     "myState": "answer",
+     "questions": [
+      {
+       "id": "<id8>",
+       "question": "Quel format ?",
+       "description": null,
+       "singleResponse": true,
+       "orderIndex": 0,
+       "options": [
+        {
+         "label": "Un",
+         "color": "primary",
+         "id": "<id9>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 0
+        },
+        {
+         "label": "Deux",
+         "color": "primary",
+         "id": "<id10>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 1
+        },
+        {
+         "label": "Trois",
+         "color": "primary",
+         "id": "<id11>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 2
+        }
+       ],
+       "userVote": null
+      },
+      {
+       "id": "<id12>",
+       "question": "Quels jours ?",
+       "description": null,
+       "singleResponse": false,
+       "orderIndex": 1,
+       "options": [
+        {
+         "label": "Un",
+         "color": "primary",
+         "id": "<id13>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 0
+        },
+        {
+         "label": "Deux",
+         "color": "primary",
+         "id": "<id14>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 1
+        },
+        {
+         "label": "Trois",
+         "color": "primary",
+         "id": "<id15>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 2
+        }
+       ],
+       "userVote": null
+      }
+     ],
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "poll hidden detail",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "id": "<id27>",
+     "title": "Sondage caché",
+     "description": "Description",
+     "status": "active",
+     "totalResponses": 0,
+     "totalMembers": 3,
+     "participation": null,
+     "resultsVisibility": "hidden",
+     "anonymous": true,
+     "startDate": "<date>",
+     "endDate": "<date>",
+     "daysLeft": null,
+     "deadline": "<date>",
+     "myState": "answer",
+     "questions": [
+      {
+       "id": "<id28>",
+       "question": "Quel format ?",
+       "description": null,
+       "singleResponse": true,
+       "orderIndex": 0,
+       "options": [
+        {
+         "label": "Un",
+         "color": "primary",
+         "id": "<id29>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 0
+        },
+        {
+         "label": "Deux",
+         "color": "primary",
+         "id": "<id30>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 1
+        },
+        {
+         "label": "Trois",
+         "color": "primary",
+         "id": "<id31>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 2
+        }
+       ],
+       "userVote": null
+      },
+      {
+       "id": "<id32>",
+       "question": "Quels jours ?",
+       "description": null,
+       "singleResponse": false,
+       "orderIndex": 1,
+       "options": [
+        {
+         "label": "Un",
+         "color": "primary",
+         "id": "<id33>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 0
+        },
+        {
+         "label": "Deux",
+         "color": "primary",
+         "id": "<id34>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 1
+        },
+        {
+         "label": "Trois",
+         "color": "primary",
+         "id": "<id35>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 2
+        }
+       ],
+       "userVote": null
+      }
+     ],
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "poll finished detail",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "id": "<id18>",
+     "title": "Sondage fini",
+     "description": "Description",
+     "status": "active",
+     "totalResponses": 1,
+     "totalMembers": 3,
+     "participation": 33.33333333333333,
+     "resultsVisibility": "realtime",
+     "anonymous": true,
+     "startDate": "<date>",
+     "endDate": "<date>",
+     "daysLeft": null,
+     "deadline": "<date>",
+     "myState": "answered",
+     "questions": [
+      {
+       "id": "<id19>",
+       "question": "Quel format ?",
+       "description": null,
+       "singleResponse": true,
+       "orderIndex": 0,
+       "options": [
+        {
+         "label": "Un",
+         "color": "primary",
+         "id": "<id20>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 0
+        },
+        {
+         "label": "Deux",
+         "color": "primary",
+         "id": "<id21>",
+         "votes": 1,
+         "percentage": 100.0,
+         "orderIndex": 1
+        },
+        {
+         "label": "Trois",
+         "color": "primary",
+         "id": "<id22>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 2
+        }
+       ],
+       "userVote": {
+        "optionId": "<id21>",
+        "optionLabel": "Deux",
+        "votedAt": "<datetime>"
+       }
+      },
+      {
+       "id": "<id23>",
+       "question": "Quels jours ?",
+       "description": null,
+       "singleResponse": false,
+       "orderIndex": 1,
+       "options": [
+        {
+         "label": "Un",
+         "color": "primary",
+         "id": "<id24>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 0
+        },
+        {
+         "label": "Deux",
+         "color": "primary",
+         "id": "<id25>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 1
+        },
+        {
+         "label": "Trois",
+         "color": "primary",
+         "id": "<id26>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 2
+        }
+       ],
+       "userVote": null
+      }
+     ],
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "vote",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Votes enregistrés avec succès",
+    "data": {
+     "message": "Votes enregistrés avec succès",
+     "pollId": "<id7>",
+     "votes": [
+      {
+       "questionId": "<id8>",
+       "optionId": "<id9>",
+       "optionIds": null
+      },
+      {
+       "questionId": "<id12>",
+       "optionId": null,
+       "optionIds": [
+        "<id13>",
+        "<id15>"
+       ]
+      }
+     ]
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "vote twice",
+   "status": 409,
+   "body": {
+    "detail": "Vous avez déjà répondu à ce sondage."
+   }
+  },
+  {
+   "step": "vote bad option",
+   "status": 400,
+   "body": {
+    "detail": "Cannot vote: poll not active, invalid question(s), or invalid option(s)"
+   }
+  },
+  {
+   "step": "vote hidden",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Votes enregistrés avec succès",
+    "data": {
+     "message": "Votes enregistrés avec succès",
+     "pollId": "<id27>",
+     "votes": [
+      {
+       "questionId": "<id28>",
+       "optionId": "<id31>",
+       "optionIds": null
+      }
+     ]
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "poll detail after vote",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "id": "<id7>",
+     "title": "Sondage de séance",
+     "description": "Description",
+     "status": "active",
+     "totalResponses": 1,
+     "totalMembers": 3,
+     "participation": 33.33333333333333,
+     "resultsVisibility": "realtime",
+     "anonymous": true,
+     "startDate": "<date>",
+     "endDate": "<date>",
+     "daysLeft": null,
+     "deadline": "<date>",
+     "myState": "answer",
+     "questions": [
+      {
+       "id": "<id8>",
+       "question": "Quel format ?",
+       "description": null,
+       "singleResponse": true,
+       "orderIndex": 0,
+       "options": [
+        {
+         "label": "Un",
+         "color": "primary",
+         "id": "<id9>",
+         "votes": 1,
+         "percentage": 100.0,
+         "orderIndex": 0
+        },
+        {
+         "label": "Deux",
+         "color": "primary",
+         "id": "<id10>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 1
+        },
+        {
+         "label": "Trois",
+         "color": "primary",
+         "id": "<id11>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 2
+        }
+       ],
+       "userVote": null
+      },
+      {
+       "id": "<id12>",
+       "question": "Quels jours ?",
+       "description": null,
+       "singleResponse": false,
+       "orderIndex": 1,
+       "options": [
+        {
+         "label": "Un",
+         "color": "primary",
+         "id": "<id13>",
+         "votes": 1,
+         "percentage": 100.0,
+         "orderIndex": 0
+        },
+        {
+         "label": "Deux",
+         "color": "primary",
+         "id": "<id14>",
+         "votes": 0,
+         "percentage": 0.0,
+         "orderIndex": 1
+        },
+        {
+         "label": "Trois",
+         "color": "primary",
+         "id": "<id15>",
+         "votes": 1,
+         "percentage": 100.0,
+         "orderIndex": 2
+        }
+       ],
+       "userVote": null
+      }
+     ],
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "polls after votes",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id18>",
+       "title": "Sondage fini",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 1,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": -2,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id19>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id20>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id21>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id22>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": {
+          "optionId": "<id21>",
+          "optionLabel": "Deux",
+          "votedAt": "<datetime>"
+         }
+        },
+        {
+         "id": "<id23>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id24>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id25>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id26>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "id": "<id27>",
+       "title": "Sondage caché",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 1,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
+       "resultsVisibility": "hidden",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": 6,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id28>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id29>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id30>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id31>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": {
+          "optionId": "<id31>",
+          "optionLabel": "Trois",
+          "votedAt": "<datetime>"
+         }
+        },
+        {
+         "id": "<id32>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id33>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id34>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id35>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 1,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": 3,
+       "deadline": null,
+       "myState": null,
+       "questions": [
+        {
+         "id": "<id8>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id9>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id10>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id11>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        },
+        {
+         "id": "<id12>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "label": "Un",
+           "color": "primary",
+           "id": "<id13>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 0
+          },
+          {
+           "label": "Deux",
+           "color": "primary",
+           "id": "<id14>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 1
+          },
+          {
+           "label": "Trois",
+           "color": "primary",
+           "id": "<id15>",
+           "votes": 0,
+           "percentage": 0.0,
+           "orderIndex": 2
+          }
+         ],
+         "userVote": null
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 3,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "session past with poll",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Séance passée",
+     "description": "Hier",
+     "theme": "Thème",
+     "type": "workshop",
+     "date": "<date>",
+     "startTime": "18:00:00",
+     "endTime": "20:00:00",
+     "locationId": "<id2>",
+     "isOnline": false,
+     "maxParticipants": 10,
+     "objectives": [
+      "Premier",
+      "Deuxième"
+     ],
+     "id": "<id3>",
+     "registered": 2,
+     "status": "completed",
+     "cancellationReason": null,
+     "location": {
+      "id": "<id2>",
+      "name": "Salle A",
+      "address": "2 rue Fictive",
+      "instructions": "Sonner",
+      "latitude": 48.85,
+      "longitude": 2.35,
+      "googlePlaceId": "place-fictif"
+     },
+     "attendanceRate": 100.0,
+     "averageGrade": 4.5,
+     "duration": "2h",
+     "isRegistered": true,
+     "placesRemaining": 8,
+     "registrationOpen": false,
+     "isFull": false,
+     "fullMessage": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "workGroups": [
+      {
+       "id": "<id4>",
+       "name": "Groupe A",
+       "letter": "A",
+       "color": "primary",
+       "members": [
+        {
+         "id": "<id5>",
+         "name": "Toto Durand",
+         "avatar": null,
+         "isLeader": true
+        },
+        {
+         "id": "<id6>",
+         "name": "Titi Martin",
+         "avatar": null,
+         "isLeader": false
+        }
+       ]
+      }
+     ],
+     "polls": [
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "question": "Quel format ?",
+       "description": "Description",
+       "status": "active",
+       "totalResponses": 0,
+       "resultsVisibility": "realtime",
+       "anonymous": true,
+       "singleResponse": true,
+       "startDate": "<date>",
+       "endDate": "<date>",
+       "daysLeft": null,
+       "questions": [
+        {
+         "id": "<id8>",
+         "question": "Quel format ?",
+         "description": null,
+         "singleResponse": true,
+         "orderIndex": 0,
+         "options": [
+          {
+           "id": "<id9>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id10>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id11>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        },
+        {
+         "id": "<id12>",
+         "question": "Quels jours ?",
+         "description": null,
+         "singleResponse": false,
+         "orderIndex": 1,
+         "options": [
+          {
+           "id": "<id13>",
+           "label": "Un",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 0
+          },
+          {
+           "id": "<id14>",
+           "label": "Deux",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 1
+          },
+          {
+           "id": "<id15>",
+           "label": "Trois",
+           "votes": 0,
+           "percentage": 0.0,
+           "color": "primary",
+           "orderIndex": 2
+          }
+         ]
+        }
+       ],
+       "options": [
+        {
+         "id": "<id9>",
+         "label": "Un",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 0
+        },
+        {
+         "id": "<id10>",
+         "label": "Deux",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 1
+        },
+        {
+         "id": "<id11>",
+         "label": "Trois",
+         "votes": 0,
+         "percentage": 0.0,
+         "color": "primary",
+         "orderIndex": 2
+        }
+       ],
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "resources": [
+      {
+       "id": "<id16>",
+       "title": "Support",
+       "description": "Diapositives",
+       "type": "file",
+       "link": "https://exemple.test/a",
+       "folderDescription": null,
+       "category": null,
+       "sessionId": "<id3>",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": 10,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "attendants": [
+      {
+       "id": "<id5>",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "name": "Toto Durand",
+       "avatar": null,
+       "attended": true
+      },
+      {
+       "id": "<id6>",
+       "firstName": "Titi",
+       "lastName": "Martin",
+       "name": "Titi Martin",
+       "avatar": null,
+       "attended": true
+      }
+     ],
+     "userRating": {
+      "rating": 4,
+      "comment": "Bien",
+      "attended": true
+     },
+     "ratings": null,
+     "totalRatings": null,
+     "attended": true,
+     "ratingReminderSent": null,
+     "ratingOpen": true,
+     "ratingDeadline": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "me",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "email": "toto@example.com",
+     "firstName": "Toto",
+     "lastName": "Durand",
+     "phone": "0600000000",
+     "address": "1 rue Fictive",
+     "postalCode": "75000",
+     "city": "Paris",
+     "bio": "Membre de test",
+     "avatar": null,
+     "role": "member",
+     "id": "<id5>",
+     "status": "active",
+     "name": "Toto Durand",
+     "sessionsCount": 1,
+     "feedbacksCount": 0,
+     "themesCount": 0,
+     "memberSince": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "lastLogin": null,
+     "personalEmail": null,
+     "birthDate": null,
+     "emergencyContact": null,
+     "jobTitle": null,
+     "links": [],
+     "cvUrl": null,
+     "directoryVisibility": {
+      "city": false,
+      "links": false,
+      "phone": false,
+      "cv_url": false,
+      "job_title": false,
+      "birth_date": false,
+      "personal_email": false
+     },
+     "pollHistory": null,
+     "feedbacksHistory": null,
+     "sessionAttendanceHistory": null
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "me guest",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "email": "gus@example.com",
+     "firstName": "Gus",
+     "lastName": "Invite",
+     "phone": null,
+     "address": null,
+     "postalCode": null,
+     "city": null,
+     "bio": null,
+     "avatar": null,
+     "role": "guest",
+     "id": "<id17>",
+     "status": "active",
+     "name": "Gus Invite",
+     "sessionsCount": 0,
+     "feedbacksCount": 0,
+     "themesCount": 0,
+     "memberSince": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "lastLogin": null,
+     "personalEmail": null,
+     "birthDate": null,
+     "emergencyContact": null,
+     "jobTitle": null,
+     "links": [],
+     "cvUrl": null,
+     "directoryVisibility": {
+      "city": false,
+      "links": false,
+      "phone": false,
+      "cv_url": false,
+      "job_title": false,
+      "birth_date": false,
+      "personal_email": false
+     },
+     "pollHistory": null,
+     "feedbacksHistory": null,
+     "sessionAttendanceHistory": null
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "me update",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Profil mis à jour avec succès",
+    "data": {
+     "email": "toto@example.com",
+     "firstName": "Toto",
+     "lastName": "Durand",
+     "phone": "0600000000",
+     "address": "1 rue Fictive",
+     "postalCode": "75000",
+     "city": "Lyon",
+     "bio": "Nouvelle bio",
+     "avatar": null,
+     "role": "member",
+     "id": "<id5>",
+     "status": "active",
+     "name": "Toto Durand",
+     "sessionsCount": 1,
+     "feedbacksCount": 0,
+     "themesCount": 0,
+     "memberSince": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "lastLogin": null,
+     "personalEmail": null,
+     "birthDate": null,
+     "emergencyContact": null,
+     "jobTitle": null,
+     "links": [],
+     "cvUrl": null,
+     "directoryVisibility": {
+      "city": false,
+      "links": false,
+      "phone": false,
+      "cv_url": false,
+      "job_title": false,
+      "birth_date": false,
+      "personal_email": false
+     },
+     "pollHistory": null,
+     "feedbacksHistory": null,
+     "sessionAttendanceHistory": null
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "me visibility",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Visibilité dans l'annuaire mise à jour",
+    "data": {
+     "directoryVisibility": {
+      "phone": true,
+      "personal_email": false,
+      "city": true,
+      "birth_date": false,
+      "job_title": false,
+      "links": false,
+      "cv_url": false
+     }
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "users member",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id36>",
+       "firstName": "Alice",
+       "lastName": "Admin",
+       "name": "Alice Admin",
+       "avatar": null,
+       "bio": null,
+       "memberSince": "<datetime>",
+       "role": "super_admin",
+       "commissions": [],
+       "phone": null,
+       "personalEmail": null,
+       "city": null,
+       "birthDate": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null
+      },
+      {
+       "id": "<id5>",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "name": "Toto Durand",
+       "avatar": null,
+       "bio": "Nouvelle bio",
+       "memberSince": "<datetime>",
+       "role": "member",
+       "commissions": [],
+       "phone": null,
+       "personalEmail": null,
+       "city": null,
+       "birthDate": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null
+      },
+      {
+       "id": "<id6>",
+       "firstName": "Titi",
+       "lastName": "Martin",
+       "name": "Titi Martin",
+       "avatar": null,
+       "bio": null,
+       "memberSince": "<datetime>",
+       "role": "member",
+       "commissions": [],
+       "phone": null,
+       "personalEmail": null,
+       "city": null,
+       "birthDate": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null
+      }
+     ],
+     "total": 3,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1,
+     "stats": {
+      "activeMembers": 3
+     }
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "users search",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id5>",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "name": "Toto Durand",
+       "avatar": null,
+       "bio": "Nouvelle bio",
+       "memberSince": "<datetime>",
+       "role": "member",
+       "commissions": [],
+       "phone": null,
+       "personalEmail": null,
+       "city": null,
+       "birthDate": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1,
+     "stats": {
+      "activeMembers": 3
+     }
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "users admin",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "email": "alice@example.com",
+       "firstName": "Alice",
+       "lastName": "Admin",
+       "phone": null,
+       "address": null,
+       "postalCode": null,
+       "city": null,
+       "bio": null,
+       "avatar": null,
+       "role": "super_admin",
+       "id": "<id36>",
+       "status": "active",
+       "name": "Alice Admin",
+       "sessionsCount": 0,
+       "feedbacksCount": 0,
+       "themesCount": 0,
+       "memberSince": "<datetime>",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "lastLogin": null,
+       "personalEmail": null,
+       "birthDate": null,
+       "emergencyContact": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null,
+       "directoryVisibility": null,
+       "pollHistory": null,
+       "feedbacksHistory": null,
+       "sessionAttendanceHistory": null
+      },
+      {
+       "email": "gus@example.com",
+       "firstName": "Gus",
+       "lastName": "Invite",
+       "phone": null,
+       "address": null,
+       "postalCode": null,
+       "city": null,
+       "bio": null,
+       "avatar": null,
+       "role": "guest",
+       "id": "<id17>",
+       "status": "active",
+       "name": "Gus Invite",
+       "sessionsCount": 0,
+       "feedbacksCount": 0,
+       "themesCount": 0,
+       "memberSince": "<datetime>",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "lastLogin": null,
+       "personalEmail": null,
+       "birthDate": null,
+       "emergencyContact": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null,
+       "directoryVisibility": null,
+       "pollHistory": null,
+       "feedbacksHistory": null,
+       "sessionAttendanceHistory": null
+      },
+      {
+       "email": "toto@example.com",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "phone": "0600000000",
+       "address": "1 rue Fictive",
+       "postalCode": "75000",
+       "city": "Lyon",
+       "bio": "Nouvelle bio",
+       "avatar": null,
+       "role": "member",
+       "id": "<id5>",
+       "status": "active",
+       "name": "Toto Durand",
+       "sessionsCount": 1,
+       "feedbacksCount": 0,
+       "themesCount": 0,
+       "memberSince": "<datetime>",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "lastLogin": null,
+       "personalEmail": null,
+       "birthDate": null,
+       "emergencyContact": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null,
+       "directoryVisibility": null,
+       "pollHistory": null,
+       "feedbacksHistory": null,
+       "sessionAttendanceHistory": null
+      },
+      {
+       "email": "titi@example.com",
+       "firstName": "Titi",
+       "lastName": "Martin",
+       "phone": null,
+       "address": null,
+       "postalCode": null,
+       "city": null,
+       "bio": null,
+       "avatar": null,
+       "role": "member",
+       "id": "<id6>",
+       "status": "active",
+       "name": "Titi Martin",
+       "sessionsCount": 1,
+       "feedbacksCount": 0,
+       "themesCount": 0,
+       "memberSince": "<datetime>",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "lastLogin": null,
+       "personalEmail": null,
+       "birthDate": null,
+       "emergencyContact": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null,
+       "directoryVisibility": null,
+       "pollHistory": null,
+       "feedbacksHistory": null,
+       "sessionAttendanceHistory": null
+      }
+     ],
+     "total": 4,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1,
+     "stats": {
+      "totalMembers": 2,
+      "activeMembers": 2,
+      "administrators": 1,
+      "inactive": 0,
+      "guests": 1
+     }
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "users admin role",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "email": "alice@example.com",
+       "firstName": "Alice",
+       "lastName": "Admin",
+       "phone": null,
+       "address": null,
+       "postalCode": null,
+       "city": null,
+       "bio": null,
+       "avatar": null,
+       "role": "super_admin",
+       "id": "<id36>",
+       "status": "active",
+       "name": "Alice Admin",
+       "sessionsCount": 0,
+       "feedbacksCount": 0,
+       "themesCount": 0,
+       "memberSince": "<datetime>",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "lastLogin": null,
+       "personalEmail": null,
+       "birthDate": null,
+       "emergencyContact": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null,
+       "directoryVisibility": null,
+       "pollHistory": null,
+       "feedbacksHistory": null,
+       "sessionAttendanceHistory": null
+      },
+      {
+       "email": "gus@example.com",
+       "firstName": "Gus",
+       "lastName": "Invite",
+       "phone": null,
+       "address": null,
+       "postalCode": null,
+       "city": null,
+       "bio": null,
+       "avatar": null,
+       "role": "guest",
+       "id": "<id17>",
+       "status": "active",
+       "name": "Gus Invite",
+       "sessionsCount": 0,
+       "feedbacksCount": 0,
+       "themesCount": 0,
+       "memberSince": "<datetime>",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "lastLogin": null,
+       "personalEmail": null,
+       "birthDate": null,
+       "emergencyContact": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null,
+       "directoryVisibility": null,
+       "pollHistory": null,
+       "feedbacksHistory": null,
+       "sessionAttendanceHistory": null
+      },
+      {
+       "email": "toto@example.com",
+       "firstName": "Toto",
+       "lastName": "Durand",
+       "phone": "0600000000",
+       "address": "1 rue Fictive",
+       "postalCode": "75000",
+       "city": "Lyon",
+       "bio": "Nouvelle bio",
+       "avatar": null,
+       "role": "member",
+       "id": "<id5>",
+       "status": "active",
+       "name": "Toto Durand",
+       "sessionsCount": 1,
+       "feedbacksCount": 0,
+       "themesCount": 0,
+       "memberSince": "<datetime>",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "lastLogin": null,
+       "personalEmail": null,
+       "birthDate": null,
+       "emergencyContact": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null,
+       "directoryVisibility": null,
+       "pollHistory": null,
+       "feedbacksHistory": null,
+       "sessionAttendanceHistory": null
+      },
+      {
+       "email": "titi@example.com",
+       "firstName": "Titi",
+       "lastName": "Martin",
+       "phone": null,
+       "address": null,
+       "postalCode": null,
+       "city": null,
+       "bio": null,
+       "avatar": null,
+       "role": "member",
+       "id": "<id6>",
+       "status": "active",
+       "name": "Titi Martin",
+       "sessionsCount": 1,
+       "feedbacksCount": 0,
+       "themesCount": 0,
+       "memberSince": "<datetime>",
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "lastLogin": null,
+       "personalEmail": null,
+       "birthDate": null,
+       "emergencyContact": null,
+       "jobTitle": null,
+       "links": null,
+       "cvUrl": null,
+       "directoryVisibility": null,
+       "pollHistory": null,
+       "feedbacksHistory": null,
+       "sessionAttendanceHistory": null
+      }
+     ],
+     "total": 4,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1,
+     "stats": {
+      "totalMembers": 2,
+      "activeMembers": 2,
+      "administrators": 1,
+      "inactive": 0,
+      "guests": 1
+     }
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "users guest",
+   "status": 403,
+   "body": {
+    "detail": "Espace réservé aux membres"
+   }
+  },
+  {
+   "step": "user detail member",
+   "status": 403,
+   "body": {
+    "detail": "Admin access required"
+   }
+  },
+  {
+   "step": "user detail admin",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "email": "toto@example.com",
+     "firstName": "Toto",
+     "lastName": "Durand",
+     "phone": "0600000000",
+     "address": "1 rue Fictive",
+     "postalCode": "75000",
+     "city": "Lyon",
+     "bio": "Nouvelle bio",
+     "avatar": null,
+     "role": "member",
+     "id": "<id5>",
+     "status": "active",
+     "name": "Toto Durand",
+     "sessionsCount": 1,
+     "feedbacksCount": 0,
+     "themesCount": 0,
+     "memberSince": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "lastLogin": null,
+     "personalEmail": null,
+     "birthDate": null,
+     "emergencyContact": null,
+     "jobTitle": null,
+     "links": [],
+     "cvUrl": null,
+     "directoryVisibility": {
+      "city": false,
+      "links": false,
+      "phone": false,
+      "cv_url": false,
+      "job_title": false,
+      "birth_date": false,
+      "personal_email": false
+     },
+     "pollHistory": [
+      {
+       "pollId": "<id7>",
+       "pollTitle": "Sondage de séance",
+       "pollQuestion": "Quel format ?",
+       "votedAt": "<datetime>",
+       "allChoices": [
+        {
+         "optionId": "<id9>",
+         "optionLabel": "Un"
+        },
+        {
+         "optionId": "<id10>",
+         "optionLabel": "Deux"
+        },
+        {
+         "optionId": "<id11>",
+         "optionLabel": "Trois"
+        },
+        {
+         "optionId": "<id13>",
+         "optionLabel": "Un"
+        },
+        {
+         "optionId": "<id14>",
+         "optionLabel": "Deux"
+        },
+        {
+         "optionId": "<id15>",
+         "optionLabel": "Trois"
+        }
+       ],
+       "userChoices": [
+        {
+         "optionId": "<id15>",
+         "optionLabel": "Trois"
+        },
+        {
+         "optionId": "<id13>",
+         "optionLabel": "Un"
+        },
+        {
+         "optionId": "<id9>",
+         "optionLabel": "Un"
+        }
+       ]
+      }
+     ],
+     "feedbacksHistory": null,
+     "sessionAttendanceHistory": [
+      {
+       "sessionId": "<id1>",
+       "sessionTitle": "Séance à venir",
+       "sessionDate": "<date>",
+       "startTime": "19:00:00",
+       "endTime": "21:00:00",
+       "status": "upcoming",
+       "registeredAt": "<datetime>",
+       "attended": false,
+       "rating": null,
+       "comment": null
+      },
+      {
+       "sessionId": "<id3>",
+       "sessionTitle": "Séance passée",
+       "sessionDate": "<date>",
+       "startTime": "18:00:00",
+       "endTime": "20:00:00",
+       "status": "completed",
+       "registeredAt": "<datetime>",
+       "attended": true,
+       "rating": 4,
+       "comment": "Bien"
+      }
+     ]
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "user missing",
+   "status": 404,
+   "body": {
+    "detail": "User not found"
+   }
+  },
+  {
+   "step": "user create",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "User créé avec succès",
+    "data": {
+     "email": "nouveau@example.com",
+     "firstName": "Nouveau",
+     "lastName": "Membre",
+     "phone": null,
+     "address": null,
+     "postalCode": null,
+     "city": null,
+     "bio": null,
+     "avatar": null,
+     "role": "member",
+     "id": "<id37>",
+     "status": "active",
+     "name": "Nouveau Membre",
+     "sessionsCount": 0,
+     "feedbacksCount": 0,
+     "themesCount": 0,
+     "memberSince": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "lastLogin": null,
+     "personalEmail": null,
+     "birthDate": null,
+     "emergencyContact": null,
+     "jobTitle": null,
+     "links": [],
+     "cvUrl": null,
+     "directoryVisibility": {
+      "city": false,
+      "links": false,
+      "phone": false,
+      "cv_url": false,
+      "job_title": false,
+      "birth_date": false,
+      "personal_email": false
+     },
+     "pollHistory": null,
+     "feedbacksHistory": null,
+     "sessionAttendanceHistory": null
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "user create twice",
+   "status": 500,
+   "body": {
+    "success": false,
+    "message": "Internal server error",
+    "request_id": "<request>"
+   }
+  },
+  {
+   "step": "user create not admin",
+   "status": 403,
+   "body": {
+    "detail": "Admin access required"
+   }
+  },
+  {
+   "step": "user update",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "User mis à jour avec succès",
+    "data": {
+     "email": "nouveau@example.com",
+     "firstName": "Nouveau",
+     "lastName": "Membre",
+     "phone": null,
+     "address": null,
+     "postalCode": null,
+     "city": "Lille",
+     "bio": null,
+     "avatar": null,
+     "role": "member",
+     "id": "<id37>",
+     "status": "active",
+     "name": "Nouveau Membre",
+     "sessionsCount": 0,
+     "feedbacksCount": 0,
+     "themesCount": 0,
+     "memberSince": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "lastLogin": null,
+     "personalEmail": null,
+     "birthDate": null,
+     "emergencyContact": null,
+     "jobTitle": null,
+     "links": [],
+     "cvUrl": null,
+     "directoryVisibility": {
+      "city": false,
+      "links": false,
+      "phone": false,
+      "cv_url": false,
+      "job_title": false,
+      "birth_date": false,
+      "personal_email": false
+     },
+     "pollHistory": null,
+     "feedbacksHistory": null,
+     "sessionAttendanceHistory": null
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "user upgrade",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Invité promu membre avec succès",
+    "data": {
+     "email": "gus@example.com",
+     "firstName": "Gus",
+     "lastName": "Invite",
+     "phone": null,
+     "address": null,
+     "postalCode": null,
+     "city": null,
+     "bio": null,
+     "avatar": null,
+     "role": "member",
+     "id": "<id17>",
+     "status": "active",
+     "name": "Gus Invite",
+     "sessionsCount": 0,
+     "feedbacksCount": 0,
+     "themesCount": 0,
+     "memberSince": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "lastLogin": null,
+     "personalEmail": null,
+     "birthDate": null,
+     "emergencyContact": null,
+     "jobTitle": null,
+     "links": [],
+     "cvUrl": null,
+     "directoryVisibility": {
+      "city": false,
+      "links": false,
+      "phone": false,
+      "cv_url": false,
+      "job_title": false,
+      "birth_date": false,
+      "personal_email": false
+     },
+     "pollHistory": null,
+     "feedbacksHistory": null,
+     "sessionAttendanceHistory": null
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "user upgrade not guest",
+   "status": 400,
+   "body": {
+    "detail": "Seuls les invités peuvent être promus membres"
+   }
+  },
+  {
+   "step": "dashboard member",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "stats": {
+      "activeMembers": 5,
+      "sessionsCompleted": 1,
+      "newResources": 1,
+      "participationRate": 100
+     },
+     "upcomingSessions": [
+      {
+       "id": "<id1>",
+       "title": "Séance à venir",
+       "date": "<date>",
+       "startTime": "19:00",
+       "endTime": "21:00",
+       "location": null,
+       "registered": 2,
+       "maxParticipants": 2,
+       "isRegistered": true,
+       "status": "upcoming"
+      }
+     ],
+     "activePolls": [
+      {
+       "id": "<id27>",
+       "title": "Sondage caché",
+       "question": "Quel format ?",
+       "status": "active",
+       "totalResponses": 1,
+       "totalMembers": 5,
+       "participation": 20.0,
+       "daysLeft": 6,
+       "userVote": null,
+       "hasVoted": false
+      },
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "question": "Quel format ?",
+       "status": "active",
+       "totalResponses": 1,
+       "totalMembers": 5,
+       "participation": 20.0,
+       "daysLeft": 3,
+       "userVote": {
+        "optionId": "<id9>",
+        "optionLabel": "Un",
+        "votedAt": "<datetime>"
+       },
+       "hasVoted": true
+      }
+     ],
+     "recentResources": [
+      {
+       "id": "<id16>",
+       "title": "Support",
+       "type": "file",
+       "kind": "session_resource",
+       "category": null,
+       "link": "https://exemple.test/a",
+       "sessionId": "<id3>",
+       "sessionTitle": "Séance passée",
+       "createdAt": "<datetime>"
+      }
+     ],
+     "themeWindow": {
+      "isOpen": false,
+      "closesAt": null,
+      "daysUntilClose": null
+     },
+     "quickActions": {
+      "canPublishResources": false,
+      "canPublishMinutes": false
+     },
+     "awards": null
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "dashboard admin",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "stats": {
+      "pendingThemes": 0,
+      "pendingResources": 1,
+      "recentFeedbacks": 0,
+      "totalMembers": 5
+     },
+     "pendingThemes": [],
+     "activePolls": [
+      {
+       "id": "<id18>",
+       "title": "Sondage fini",
+       "totalResponses": 1,
+       "totalMembers": 5,
+       "participation": 20.0,
+       "daysLeft": -2
+      },
+      {
+       "id": "<id27>",
+       "title": "Sondage caché",
+       "totalResponses": 1,
+       "totalMembers": 5,
+       "participation": 20.0,
+       "daysLeft": 6
+      },
+      {
+       "id": "<id7>",
+       "title": "Sondage de séance",
+       "totalResponses": 1,
+       "totalMembers": 5,
+       "participation": 20.0,
+       "daysLeft": 3
+      }
+     ],
+     "pendingResources": [
+      {
+       "id": "<id38>",
+       "title": "En attente",
+       "type": "video",
+       "submittedBy": null,
+       "createdAt": "<datetime>",
+       "daysAgo": 0
+      }
+     ],
+     "recentFeedbacks": [],
+     "upcomingSessions": [
+      {
+       "id": "<id1>",
+       "title": "Séance à venir",
+       "date": "<date>",
+       "registered": 2,
+       "maxParticipants": 2,
+       "status": "upcoming"
+      }
+     ]
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "dashboard admin refused",
+   "status": 403,
+   "body": {
+    "detail": "Admin access required"
+   }
+  }
+ ]
+}
