@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useResourceSessionsHistory, useResourceThemes } from "../../services/hooks/useResources";
 import { translateResourceType } from "../../utils/resourceUtils";
 import { ResourcePublicationRights } from "../../types/resource";
+import EditResourceButton from "./EditResourceButton";
 import RemoveResourceButton from "./RemoveResourceButton";
 
 const PastSessionResources = ({ rights }: { rights?: ResourcePublicationRights }) => {
@@ -68,6 +69,7 @@ const PastSessionResources = ({ rights }: { rights?: ResourcePublicationRights }
           return {
             id: resource.id,
             kind: resource.kind,
+            resourceType: resource.type,
             icon: getIcon(resource.type),
             title: resource.title,
             description: resource.description,
@@ -262,6 +264,7 @@ const PastSessionResources = ({ rights }: { rights?: ResourcePublicationRights }
                   >
                     {resource.icon === "fa-video" ? "Regarder" : resource.icon === "fa-link" ? "Accéder" : "Consulter"}
                   </a>
+                  <EditResourceButton resource={resource} rights={rights} />
                   <RemoveResourceButton resourceId={resource.id} kind={resource.kind} rights={rights} />
                 </div>
               );
