@@ -11,6 +11,8 @@ export default mergeConfig(
       include: ["src/**/*.test.{ts,tsx}"],
       exclude: ["**/node_modules/**", "**/* 2.*"],
       css: false,
+      // Same dates on every machine and in the CI (EM-087 reference renders).
+      env: { TZ: "Europe/Paris" },
     },
   }),
 );

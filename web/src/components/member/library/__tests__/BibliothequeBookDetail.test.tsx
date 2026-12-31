@@ -46,8 +46,13 @@ describe("BibliothequeBookDetail reference render (EM-087)", () => {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
+    // Same image URLs whatever the local .env says.
+    vi.stubEnv("VITE_BACKEND_URL", "https://api.example.com");
   });
-  afterAll(() => vi.useRealTimers());
+  afterAll(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
   beforeEach(() => Object.assign(state, { userId: OWNER_ID, role: "member", book, loading: false }));
 
   it("owner view with the queue", () => expect(html().innerHTML).toMatchSnapshot());

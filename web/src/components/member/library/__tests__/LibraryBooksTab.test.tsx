@@ -70,8 +70,13 @@ describe("LibraryBooksTab reference render (EM-087)", () => {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
+    // Same image URLs whatever the local .env says.
+    vi.stubEnv("VITE_BACKEND_URL", "https://api.example.com");
   });
-  afterAll(() => vi.useRealTimers());
+  afterAll(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 
   it("everything open, as the owner", () => expect(html({})).toMatchSnapshot());
   it("as an admin, forms closed", () =>
