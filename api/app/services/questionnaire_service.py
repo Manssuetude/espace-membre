@@ -110,6 +110,7 @@ class QuestionnaireService:
                     startDate=q.start_date,
                     endDate=q.end_date,
                     editWindowMinutes=q.edit_window_minutes,
+                    isAnonymous=q.is_anonymous,
                     createdAt=q.created_at.isoformat() if q.created_at else None,
                     updatedAt=q.updated_at.isoformat() if q.updated_at else None,
                     hasResponse=user_resp is not None,
@@ -194,6 +195,7 @@ class QuestionnaireService:
             startDate=questionnaire.start_date,
             endDate=questionnaire.end_date,
             editWindowMinutes=questionnaire.edit_window_minutes,
+            isAnonymous=questionnaire.is_anonymous,
             createdAt=questionnaire.created_at.isoformat()
             if questionnaire.created_at
             else None,
@@ -526,6 +528,7 @@ class QuestionnaireService:
                     startDate=q.start_date,
                     endDate=q.end_date,
                     editWindowMinutes=q.edit_window_minutes,
+                    isAnonymous=q.is_anonymous,
                     createdAt=q.created_at.isoformat() if q.created_at else None,
                     updatedAt=q.updated_at.isoformat() if q.updated_at else None,
                     hasResponse=resp is not None,

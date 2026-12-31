@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Date, DateTime, ForeignKey, Text, Index, Integer
+from sqlalchemy import Column, String, Boolean, Date, DateTime, ForeignKey, Text, Index, Integer, text
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -20,6 +20,10 @@ class Questionnaire(Base):
 
     # How long a user can edit answers after first submission (in minutes)
     edit_window_minutes = Column(Integer, nullable=True)  # if null, use default (e.g. 60) in service
+
+    # Chosen by the creator (EB): answers anonymous or with the names. The member sees it
+    # before answering. Existing questionnaires are anonymous.
+    is_anonymous = Column(Boolean, nullable=False, default=True, server_default=text("true"))
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)

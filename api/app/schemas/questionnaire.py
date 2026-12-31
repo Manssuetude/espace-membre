@@ -102,6 +102,9 @@ class UpdateQuestionnaireRequest(BaseModel):
 class QuestionnaireSummaryResponse(QuestionnaireBase):
     id: str
     status: str
+    # Answers anonymous or with the names, chosen by the creator in the EB. Read only in
+    # the EM: not in the create or update requests of the v1 admin.
+    isAnonymous: bool = Field(True, alias="is_anonymous")
     createdAt: Optional[str] = Field(None, alias="created_at")
     updatedAt: Optional[str] = Field(None, alias="updated_at")
     # Whether the current user has submitted or started a response (for member views)

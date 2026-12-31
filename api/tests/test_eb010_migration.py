@@ -110,7 +110,7 @@ def permissions(conn):
 
 def test_upgrade_on_an_empty_database_adds_nothing(monkeypatch, database):
     name, engine = database
-    command.upgrade(_alembic(monkeypatch, name), "head")
+    command.upgrade(_alembic(monkeypatch, name), REVISION)
     with engine.connect() as conn:
         assert permissions(conn) == []
         columns = set(
@@ -136,7 +136,7 @@ def test_upgrade_gives_manage_awards_to_commission_vie_asso(monkeypatch, databas
         add_commission(conn, "Commission Communication Digitale ")
         add_commission(conn, "Commission Activités ")
 
-    command.upgrade(_alembic(monkeypatch, name), "head")
+    command.upgrade(_alembic(monkeypatch, name), REVISION)
 
     with engine.connect() as conn:
         rows = permissions(conn)
@@ -156,7 +156,7 @@ def test_upgrade_ignores_case_and_accents(monkeypatch, database, commission_name
         commission = add_commission(conn, commission_name)
         add_commission(conn, "Commission Restitution ")
 
-    command.upgrade(_alembic(monkeypatch, name), "head")
+    command.upgrade(_alembic(monkeypatch, name), REVISION)
     with engine.connect() as conn:
         assert [r.commission_id for r in permissions(conn)] == [commission]
 
@@ -169,7 +169,7 @@ def test_upgrade_fails_when_two_commissions_match(monkeypatch, database):
         add_commission(conn, "Vie associative et festivités")
 
     with pytest.raises(RuntimeError, match="plusieurs commissions actives contiennent « vie asso »"):
-        command.upgrade(_alembic(monkeypatch, name), "head")
+        command.upgrade(_alembic(monkeypatch, name), REVISION)
     with engine.connect() as conn:  # nothing applied (transactional DDL)
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == PREVIOUS
 
@@ -182,7 +182,7 @@ def test_upgrade_falls_back_on_the_oldest_admin(monkeypatch, database):
         add_user(conn, role="super_admin", status="suspended")
         add_commission(conn, "Commission Vie Asso")
 
-    command.upgrade(_alembic(monkeypatch, name), "head")
+    command.upgrade(_alembic(monkeypatch, name), REVISION)
     with engine.connect() as conn:
         assert [r.granted_by for r in permissions(conn)] == [oldest_admin]
 
@@ -194,7 +194,7 @@ def test_upgrade_fails_clearly_without_any_admin(monkeypatch, database):
         add_commission(conn, "Commission Vie Asso")
 
     with pytest.raises(RuntimeError, match="aucun super_admin ni admin actif"):
-        command.upgrade(_alembic(monkeypatch, name), "head")
+        command.upgrade(_alembic(monkeypatch, name), REVISION)
     with engine.connect() as conn:  # nothing applied (transactional DDL)
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == PREVIOUS
 
@@ -202,7 +202,7 @@ def test_upgrade_fails_clearly_without_any_admin(monkeypatch, database):
 def test_downgrade_then_upgrade(monkeypatch, database):
     name, engine = database
     config = _alembic(monkeypatch, name)
-    command.upgrade(config, "head")
+    command.upgrade(config, REVISION)
     command.downgrade(config, PREVIOUS)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == PREVIOUS
@@ -218,7 +218,7 @@ def test_downgrade_then_upgrade(monkeypatch, database):
                  "WHERE conname = 'ck_commission_permissions_capability'")
         ).scalar()
         assert "manage_awards" not in definition and "publish_minutes" in definition
-    command.upgrade(config, "head")
+    command.upgrade(config, REVISION)
     with engine.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == REVISION
 
@@ -229,7 +229,7 @@ def test_downgrade_refused_while_new_capabilities_are_used(monkeypatch, database
         add_user(conn, role="super_admin")
         add_commission(conn, "Commission Vie Asso")
     config = _alembic(monkeypatch, name)
-    command.upgrade(config, "head")
+    command.upgrade(config, REVISION)
 
     with pytest.raises(RuntimeError, match="manage_awards : 1"):
         command.downgrade(config, PREVIOUS)
@@ -240,7 +240,7 @@ def test_downgrade_refused_while_new_capabilities_are_used(monkeypatch, database
 @pytest.fixture
 def migrated(monkeypatch, database):
     name, engine = database
-    command.upgrade(_alembic(monkeypatch, name), "head")
+    command.upgrade(_alembic(monkeypatch, name), REVISION)
     with engine.begin() as conn:
         admin = add_user(conn, role="admin")
         commission = add_commission(conn, "Communication")
