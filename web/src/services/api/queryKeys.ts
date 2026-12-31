@@ -90,6 +90,8 @@ export const queryKeys = {
   awardIsManager: ["awards", "am-i-manager"] as const,
   awardCeremonyPreparation: ["awards", "ceremony", "preparation"] as const,
   awardCeremony: ["awards", "ceremony"] as const,
+  // Every edition: the palmarès keeps the past years
+  awardPalmares: ["awards", "palmares"] as const,
 
   // Award wins (permanent, never cleared by a per-edition reset)
   myAwardWins: ["award-wins", "me"] as const,

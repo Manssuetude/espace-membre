@@ -22,7 +22,7 @@ public,book_requests,Bibliothèque : demandes de prêt,EM,EM,"Existante, inchang
 public,book_loans,Bibliothèque : prêts,EM,EM,"Existante, inchangée",Alembic (dépôt EM)
 public,book_wishlist_items,Bibliothèque : livres souhaités,EM,EM,"Existante, inchangée",Alembic (dépôt EM)
 public,book_notifications,Bibliothèque : notifications (remplacées à terme par notifications),EM,EM,"Existante, inchangée",Alembic (dépôt EM)
-public,award_categories,Awards : catégories,EB,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
+public,award_categories,Awards : catégories,EB,"EM, EB","Existante, modifiée",Alembic (dépôt EM)
 public,award_nominations,Awards : nominations,EM,EB,"Existante, inchangée",Alembic (dépôt EM)
 public,award_candidates,Awards : candidats retenus,EB,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,award_votes,Awards : votes,EM,EB,"Existante, inchangée",Alembic (dépôt EM)

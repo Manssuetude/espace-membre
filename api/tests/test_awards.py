@@ -15,7 +15,11 @@ from app.services.award_service import AwardService
 
 
 def make_category(db, **kwargs):
-    defaults = dict(id=uuid.uuid4(), name="Monsieur/Madame Test", icon="🏆", target_type="member", order_index=0)
+    """A prize of the edition in progress (award_settings.edition_year) unless edition_year is given."""
+    defaults = dict(
+        id=uuid.uuid4(), name="Monsieur/Madame Test", icon="🏆", target_type="member", order_index=0,
+        edition_year=get_settings(db).edition_year,
+    )
     defaults.update(kwargs)
     category = AwardCategory(**defaults)
     db.add(category)

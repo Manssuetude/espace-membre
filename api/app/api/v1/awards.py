@@ -46,6 +46,16 @@ async def get_categories(
     return APIResponse(success=True, data=[c.model_dump() for c in categories])
 
 
+@router.get("/palmares", response_model=APIResponse)
+async def get_palmares(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """Published prizes of every edition, most recent first, with their year and winners.
+    /categories, the nominations and the vote only cover the edition in progress."""
+    return APIResponse(success=True, data=[c.model_dump() for c in AwardService(db).get_palmares()])
+
+
 @router.get("/categories/{category_id}", response_model=APIResponse)
 async def get_category(
     category_id: str,

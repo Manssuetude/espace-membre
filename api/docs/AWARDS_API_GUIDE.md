@@ -16,11 +16,21 @@ une édition traverse 6 phases pilotées par un calendrier global unique
 teasing → nominations → sélection des finalistes → vote → cérémonie → palmarès
 ```
 
-Entre deux éditions, les tables `award_categories`, `award_nominations`,
-`award_candidates`, `award_votes` et `award_winners` sont vidées et reconstruites
-via `POST /reset-all` (super admin uniquement). Les gains sont copiés avant la
-remise à zéro dans `user_award_wins` (table **permanente**, jamais vidée), ce qui
-permet aux badges de survivre d'une édition à l'autre.
+**Une édition par année.** Chaque prix porte son année (`award_categories.edition_year`,
+la même que `award_settings.edition_year` de son édition ; les prix existants sont de
+2026). L'EM ne travaille que sur l'édition en cours, celle de l'année des réglages :
+`/categories`, les nominations, le vote, la cérémonie et la publication. Un prix d'une
+autre année y répond 404. Un nouveau prix prend l'année des réglages.
+
+`GET /palmares` renvoie les prix publiés de **toutes** les éditions, la plus récente
+d'abord, avec leur année et leurs lauréats (sans score). Les trophées
+(`user_award_wins`, `GET /api/v1/award-wins/...`) gardent aussi toutes les éditions,
+avec leur année.
+
+`POST /reset-all` (super admin uniquement) ne remet à zéro que l'édition en cours :
+nominations, candidats, votes et lauréats de ses prix, et ses trophées. Les éditions
+passées et leur palmarès sont gardés. Les gains sont copiés dans `user_award_wins`
+(table **permanente**), ce qui permet aux badges de survivre d'une édition à l'autre.
 
 ### Roles
 
@@ -109,7 +119,7 @@ vérifié par `POST /cron/tick`, appelé une fois par jour par le cron Vercel.
 
 ### Data Models
 
-- **Temporaire (vidé à chaque `reset-all`)** : `AwardCategory`, `AwardNomination`,
+- **Par édition (`reset-all` ne vide que l'édition en cours)** : `AwardCategory` (`edition_year`), `AwardNomination`,
   `AwardCandidate`, `AwardVote`, `AwardWinner`, les horodatages de
   `AwardSettings` (hors `edition_year`, `ceremony_session_id`, `email_mode`,
   conservés comme configuration de l'événement plutôt que comme état de test).

@@ -10,6 +10,8 @@ class AwardCategory(Base):
     __tablename__ = "award_categories"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # Edition of the prize, the same year as award_settings.edition_year of that edition.
+    edition_year = Column(Integer, nullable=False, index=True)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     icon = Column(String(10), nullable=True)  # emoji

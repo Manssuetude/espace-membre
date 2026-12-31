@@ -14,11 +14,18 @@ import {
   PreparationCategoryItem,
   SaveCeremonyPreparationRequest,
   CeremonyCategoryItem,
+  PalmaresCategory,
 } from "../../types/award";
 
 export const awardsApi = {
   getCategories: async (): Promise<ApiResponse<AwardCategory[]>> => {
     const response = await apiClient.get<ApiResponse<AwardCategory[]>>("/api/v1/awards/categories");
+    return response.data;
+  },
+
+  // Published prizes of every edition, with their year.
+  getPalmares: async (): Promise<ApiResponse<PalmaresCategory[]>> => {
+    const response = await apiClient.get<ApiResponse<PalmaresCategory[]>>("/api/v1/awards/palmares");
     return response.data;
   },
 
