@@ -22,7 +22,7 @@ do $$
 declare
   r record;
   n int;
-  -- Droits attendus, repris des migrations 27ec4af28567, 534af3be8470 et 9e1f3a5c7b20 (et du tableau qui_ecrit_quoi.csv).
+  -- Droits attendus, repris des migrations 27ec4af28567, 534af3be8470, 9e1f3a5c7b20 et b3d5f7a9c1e2 (et du tableau qui_ecrit_quoi.csv).
   expected_write text[] := array[
     -- v2
     'activity_templates','session_objectives','work_groups','work_group_members',
@@ -37,12 +37,11 @@ declare
     -- EM-008 (migration 534af3be8470)
     'member_sessions',
     -- admin v1, jusqu'à la fin d'EM-026 (sessions, locations, commissions et
-    -- commission_members retirés par 9e1f3a5c7b20)
-    'session_invites',
-    'polls','poll_questions','poll_options',
-    'questionnaires','questionnaire_questions','questionnaire_options',
-    'theme_proposal_windows','award_categories','award_candidates','award_settings',
-    'award_winners','user_award_wins'];
+    -- commission_members retirés par 9e1f3a5c7b20 ; sondages, questionnaires, fenêtres de
+    -- thèmes et Awards par b3d5f7a9c1e2) ; award_candidates suit les commissions actives
+    'session_invites','award_candidates'];
+  -- UPDATE sans INSERT : le cron des Awards marque une annonce comme envoyée (b3d5f7a9c1e2).
+  expected_update_only text[] := array['award_settings'];
   expected_delete text[] := array[
     -- v2
     'otps','session_registrations','poll_votes','award_nominations','books','book_wishlist_items',
@@ -53,11 +52,8 @@ declare
     -- admin v1, jusqu'à la fin d'EM-026 (séances, objectifs, groupes, sondages, commissions,
     -- membres de commission, salles et membres retirés par 9e1f3a5c7b20) ; resources sert
     -- aussi au membre d'une commission qui retire une ressource (EM-021)
-    'themes',
-    'questionnaires','questionnaire_questions','questionnaire_options',
-    'questionnaire_responses','questionnaire_answers',
-    'activity_templates','resources','feedbacks',
-    'award_categories','award_candidates','award_winners','award_votes','user_award_wins'];
+    -- (thèmes, questionnaires et Awards retirés par b3d5f7a9c1e2, sauf award_candidates)
+    'activity_templates','resources','feedbacks','award_candidates'];
   -- Seul objet de public auquel em_api n'a aucun droit.
   no_access text[] := array['guest_decisions'];
 begin
@@ -90,7 +86,11 @@ begin
       from pg_class c join pg_namespace s on s.oid = c.relnamespace
      where s.nspname = 'public' and c.relkind in ('r', 'v')
   loop
-    if (r.relname = any (expected_write)) <> (r.ins and r.upd) or r.ins <> r.upd then
+    if r.relname = any (expected_update_only) then
+      if r.ins or not r.upd then
+        raise exception 'ÉCHEC : public.% devrait avoir UPDATE sans INSERT (insert %, update %)', r.relname, r.ins, r.upd;
+      end if;
+    elsif (r.relname = any (expected_write)) <> (r.ins and r.upd) or r.ins <> r.upd then
       raise exception 'ÉCHEC : INSERT/UPDATE inattendu sur public.% (insert %, update %)', r.relname, r.ins, r.upd;
     end if;
   end loop;
