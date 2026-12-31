@@ -111,6 +111,10 @@ class CommissionService:
         
         if commission.status != "active":
             return None, "This commission is not accepting applications"
+
+        # Applications are opened and closed in the Espace Bureau (EB-010)
+        if commission.applications_open is False:
+            return None, "Les candidatures à cette commission sont fermées"
         
         # Check if user is already a member
         existing_member = self._active_membership(commission_id, user_id)
@@ -296,6 +300,7 @@ class CommissionService:
             maxMembers=commission.max_members,
             memberCount=len(commission.active_members),
             pendingApplicationsCount=pending_count,
+            applicationsOpen=commission.applications_open is not False,
             leaders=self._leaders(commission),
             createdAt=commission.created_at.isoformat() if commission.created_at else datetime.utcnow().isoformat(),
             updatedAt=commission.updated_at.isoformat() if commission.updated_at else datetime.utcnow().isoformat()
@@ -335,6 +340,7 @@ class CommissionService:
             maxMembers=commission.max_members,
             memberCount=len(members),
             pendingApplicationsCount=pending_count,
+            applicationsOpen=commission.applications_open is not False,
             leaders=self._leaders(commission),
             createdAt=commission.created_at.isoformat() if commission.created_at else datetime.utcnow().isoformat(),
             updatedAt=commission.updated_at.isoformat() if commission.updated_at else datetime.utcnow().isoformat(),

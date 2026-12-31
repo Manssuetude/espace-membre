@@ -283,6 +283,8 @@ const Commissions = () => {
                         <span className="text-sm text-gray-500 italic">Commission archivée</span>
                       ) : isFull ? (
                         <span className="text-sm text-gray-500 italic">Commission complète</span>
+                      ) : (commission.applicationsOpen ?? commission.applications_open) === false ? (
+                        <span className="text-sm text-gray-500 italic">Candidatures fermées</span>
                       ) : (
                         <button
                           onClick={(e) => {

@@ -58,6 +58,8 @@ export interface Commission {
   maxMembers: number | null;
   memberCount: number;
   pendingApplicationsCount: number;
+  // Applications opened or closed in the Espace Bureau (EB-010)
+  applicationsOpen?: boolean;
   // Active leaders, up to two, seat 1 first (EB-116)
   leaders: CommissionUserSummary[];
   createdAt: string;
@@ -113,6 +115,7 @@ export type CommissionWithSnakeCaseFallback = Commission & {
   member_count?: number;
   max_members?: number | null;
   pending_applications_count?: number;
+  applications_open?: boolean;
   leaders?: (CommissionUserSummary & { first_name?: string; last_name?: string })[];
   created_at?: string;
   updated_at?: string;

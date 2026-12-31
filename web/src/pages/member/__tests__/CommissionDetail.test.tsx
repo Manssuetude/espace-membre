@@ -74,6 +74,12 @@ describe("CommissionDetail reference render (EM-089)", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Je veux participer" } });
     expect(container.innerHTML).toMatchSnapshot();
   });
+  it("applications closed in the Espace Bureau: no apply button (EB-010)", () => {
+    state.commission = { ...base, applications_open: false };
+    html();
+    expect(screen.queryByRole("button", { name: /Candidater/ })).toBeNull();
+    expect(screen.getByText(/Les candidatures à cette commission sont fermées/)).toBeTruthy();
+  });
   it("withdraw modal", () => {
     state.commission = { ...base, myPendingApplication: { id: "a-1", status: "pending" } };
     const container = html();

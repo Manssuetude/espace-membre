@@ -100,6 +100,8 @@ class CommissionSummaryResponse(BaseModel):
     maxMembers: Optional[int] = Field(None, alias="max_members")
     memberCount: int = Field(0, alias="member_count")
     pendingApplicationsCount: int = Field(0, alias="pending_applications_count")
+    # Applications opened or closed in the Espace Bureau (EB-010)
+    applicationsOpen: bool = Field(True, alias="applications_open")
     # Active leaders, up to two, seat 1 first (EB-116)
     leaders: List[CommissionUserSummary] = []
     createdAt: str = Field(..., alias="created_at")

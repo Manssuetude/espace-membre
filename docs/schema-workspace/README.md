@@ -199,7 +199,7 @@ EB.
   (migration 4c6e8a0b2d14), gardée pour une migration de l'EB qui la lit,
   supprimée après la mise en production
 - **applications_open** (boolean) : Candidatures ouvertes. Défaut true.
-  Pas encore lue par l'EM (EM-015)
+  Lue par l'EM : une candidature est refusée si false (EM-015)
 - **whatsapp_url** (text) : Lien du groupe WhatsApp. Jamais montré aux
   non-membres ; pas encore renvoyé par l'API de l'EM (EM-015)
 - **drive_url** (text) : Lien du dossier Drive de la commission
