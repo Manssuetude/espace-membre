@@ -1,0 +1,1790 @@
+{
+ "routes": [
+  {
+   "path": "/api/v1/library/books",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_books"
+  },
+  {
+   "path": "/api/v1/library/books/mine",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_my_books"
+  },
+  {
+   "path": "/api/v1/library/books/{book_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_book"
+  },
+  {
+   "path": "/api/v1/library/books",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_book"
+  },
+  {
+   "path": "/api/v1/library/books/{book_id}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_book"
+  },
+  {
+   "path": "/api/v1/library/books/{book_id}/availability",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_book_availability"
+  },
+  {
+   "path": "/api/v1/library/books/{book_id}",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "delete_book"
+  },
+  {
+   "path": "/api/v1/library/books/{book_id}/request",
+   "methods": [
+    "POST"
+   ],
+   "name": "request_book"
+  },
+  {
+   "path": "/api/v1/library/books/{book_id}/requests",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_book_requests"
+  },
+  {
+   "path": "/api/v1/library/requests/{request_id}/cancel",
+   "methods": [
+    "POST"
+   ],
+   "name": "cancel_request"
+  },
+  {
+   "path": "/api/v1/library/requests/{request_id}/expire",
+   "methods": [
+    "POST"
+   ],
+   "name": "expire_request"
+  },
+  {
+   "path": "/api/v1/library/requests/{request_id}/create-loan",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_loan_from_request"
+  },
+  {
+   "path": "/api/v1/library/loans/id/{loan_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_loan"
+  },
+  {
+   "path": "/api/v1/library/loans/me",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_my_loans"
+  },
+  {
+   "path": "/api/v1/library/loans/{loan_id}/confirm-handover/owner",
+   "methods": [
+    "POST"
+   ],
+   "name": "confirm_handover_owner"
+  },
+  {
+   "path": "/api/v1/library/loans/{loan_id}/confirm-handover/borrower",
+   "methods": [
+    "POST"
+   ],
+   "name": "confirm_handover_borrower"
+  },
+  {
+   "path": "/api/v1/library/loans/{loan_id}/initiate-return",
+   "methods": [
+    "POST"
+   ],
+   "name": "initiate_return"
+  },
+  {
+   "path": "/api/v1/library/loans/{loan_id}/confirm-return/owner",
+   "methods": [
+    "POST"
+   ],
+   "name": "confirm_return_owner"
+  },
+  {
+   "path": "/api/v1/library/loans/{loan_id}/cancel",
+   "methods": [
+    "POST"
+   ],
+   "name": "cancel_loan"
+  },
+  {
+   "path": "/api/v1/library/wishlist/me",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_my_wishlist"
+  },
+  {
+   "path": "/api/v1/library/wishlist",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_wishlist_item"
+  },
+  {
+   "path": "/api/v1/library/wishlist/{item_id}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_wishlist_item"
+  },
+  {
+   "path": "/api/v1/library/wishlist/{item_id}",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "delete_wishlist_item"
+  },
+  {
+   "path": "/api/v1/library/notifications",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_library_notifications"
+  },
+  {
+   "path": "/api/v1/library/notifications/{notification_id}/read",
+   "methods": [
+    "POST"
+   ],
+   "name": "mark_library_notification_read"
+  },
+  {
+   "path": "/api/v1/library/loans/reminders/due",
+   "methods": [
+    "POST"
+   ],
+   "name": "trigger_due_reminders"
+  }
+ ],
+ "scenario": [
+  {
+   "step": "wishlist create",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Wishlist item created successfully",
+    "data": {
+     "id": "<id1>",
+     "userId": "<id2>",
+     "title": "Les Essais",
+     "author": "Montaigne",
+     "category": null,
+     "comment": null,
+     "isActive": true,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "wishlist other",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Wishlist item created successfully",
+    "data": {
+     "id": "<id3>",
+     "userId": "<id4>",
+     "title": "Phèdre",
+     "author": null,
+     "category": null,
+     "comment": null,
+     "isActive": true,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "wishlist mine",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": [
+     {
+      "id": "<id1>",
+      "userId": "<id2>",
+      "title": "Les Essais",
+      "author": "Montaigne",
+      "category": null,
+      "comment": null,
+      "isActive": true,
+      "createdAt": "<datetime>",
+      "updatedAt": "<datetime>"
+     }
+    ],
+    "errors": null
+   }
+  },
+  {
+   "step": "wishlist update",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Wishlist item updated successfully",
+    "data": {
+     "id": "<id1>",
+     "userId": "<id2>",
+     "title": "Les Essais",
+     "author": "Michel de Montaigne",
+     "category": null,
+     "comment": null,
+     "isActive": true,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book create",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book listing created successfully",
+    "data": {
+     "title": "Les Essais",
+     "author": "Michel de Montaigne",
+     "description": "Trois livres",
+     "comment": "Bon état",
+     "category": "philosophy",
+     "pageCount": 900,
+     "language": "fr",
+     "condition": "good",
+     "availabilityMode": "always",
+     "availableFrom": null,
+     "defaultLoanDays": 21,
+     "id": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "available",
+     "imageUrl": null,
+     "isAvailableNow": true,
+     "hasMyActiveRequest": false,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book create 2",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book listing created successfully",
+    "data": {
+     "title": "Le Banquet",
+     "author": "Platon",
+     "description": null,
+     "comment": null,
+     "category": null,
+     "pageCount": null,
+     "language": null,
+     "condition": null,
+     "availabilityMode": "always",
+     "availableFrom": null,
+     "defaultLoanDays": 21,
+     "id": "<id7>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "available",
+     "imageUrl": null,
+     "isAvailableNow": true,
+     "hasMyActiveRequest": false,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book create 3",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book listing created successfully",
+    "data": {
+     "title": "Candide",
+     "author": "Voltaire",
+     "description": null,
+     "comment": null,
+     "category": null,
+     "pageCount": 150,
+     "language": null,
+     "condition": null,
+     "availabilityMode": "always",
+     "availableFrom": null,
+     "defaultLoanDays": 14,
+     "id": "<id8>",
+     "ownerId": "<id4>",
+     "owner": {
+      "id": "<id4>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "available",
+     "imageUrl": null,
+     "isAvailableNow": true,
+     "hasMyActiveRequest": false,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book create invalid",
+   "status": 422,
+   "body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "author"
+      ],
+      "msg": "Field required",
+      "input": null,
+      "url": "https://errors.pydantic.dev/2.11/v/missing"
+     }
+    ]
+   }
+  },
+  {
+   "step": "books list",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Le Banquet",
+       "author": "Platon",
+       "description": null,
+       "comment": null,
+       "category": null,
+       "pageCount": null,
+       "language": null,
+       "condition": null,
+       "availabilityMode": "always",
+       "availableFrom": null,
+       "defaultLoanDays": 21,
+       "id": "<id7>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "status": "available",
+       "imageUrl": null,
+       "isAvailableNow": true,
+       "hasMyActiveRequest": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Les Essais",
+       "author": "Michel de Montaigne",
+       "description": "Trois livres",
+       "comment": "Bon état",
+       "category": "philosophy",
+       "pageCount": 900,
+       "language": "fr",
+       "condition": "good",
+       "availabilityMode": "always",
+       "availableFrom": null,
+       "defaultLoanDays": 21,
+       "id": "<id5>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "status": "available",
+       "imageUrl": null,
+       "isAvailableNow": true,
+       "hasMyActiveRequest": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "books search",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Les Essais",
+       "author": "Michel de Montaigne",
+       "description": "Trois livres",
+       "comment": "Bon état",
+       "category": "philosophy",
+       "pageCount": 900,
+       "language": "fr",
+       "condition": "good",
+       "availabilityMode": "always",
+       "availableFrom": null,
+       "defaultLoanDays": 21,
+       "id": "<id5>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "status": "available",
+       "imageUrl": null,
+       "isAvailableNow": true,
+       "hasMyActiveRequest": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "books category",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Les Essais",
+       "author": "Michel de Montaigne",
+       "description": "Trois livres",
+       "comment": "Bon état",
+       "category": "philosophy",
+       "pageCount": 900,
+       "language": "fr",
+       "condition": "good",
+       "availabilityMode": "always",
+       "availableFrom": null,
+       "defaultLoanDays": 21,
+       "id": "<id5>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "status": "available",
+       "imageUrl": null,
+       "isAvailableNow": true,
+       "hasMyActiveRequest": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "books available",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Le Banquet",
+       "author": "Platon",
+       "description": null,
+       "comment": null,
+       "category": null,
+       "pageCount": null,
+       "language": null,
+       "condition": null,
+       "availabilityMode": "always",
+       "availableFrom": null,
+       "defaultLoanDays": 21,
+       "id": "<id7>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "status": "available",
+       "imageUrl": null,
+       "isAvailableNow": true,
+       "hasMyActiveRequest": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Les Essais",
+       "author": "Michel de Montaigne",
+       "description": "Trois livres",
+       "comment": "Bon état",
+       "category": "philosophy",
+       "pageCount": 900,
+       "language": "fr",
+       "condition": "good",
+       "availabilityMode": "always",
+       "availableFrom": null,
+       "defaultLoanDays": 21,
+       "id": "<id5>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "status": "available",
+       "imageUrl": null,
+       "isAvailableNow": true,
+       "hasMyActiveRequest": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 2,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "books mine",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Le Banquet",
+       "author": "Platon",
+       "description": null,
+       "comment": null,
+       "category": null,
+       "pageCount": null,
+       "language": null,
+       "condition": null,
+       "availabilityMode": "always",
+       "availableFrom": null,
+       "defaultLoanDays": 21,
+       "id": "<id7>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "status": "available",
+       "imageUrl": null,
+       "isAvailableNow": true,
+       "hasMyActiveRequest": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Les Essais",
+       "author": "Michel de Montaigne",
+       "description": "Trois livres",
+       "comment": "Bon état",
+       "category": "philosophy",
+       "pageCount": 900,
+       "language": "fr",
+       "condition": "good",
+       "availabilityMode": "always",
+       "availableFrom": null,
+       "defaultLoanDays": 21,
+       "id": "<id5>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "status": "available",
+       "imageUrl": null,
+       "isAvailableNow": true,
+       "hasMyActiveRequest": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book detail",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Les Essais",
+     "author": "Michel de Montaigne",
+     "description": "Trois livres",
+     "comment": "Bon état",
+     "category": "philosophy",
+     "pageCount": 900,
+     "language": "fr",
+     "condition": "good",
+     "availabilityMode": "always",
+     "availableFrom": null,
+     "defaultLoanDays": 21,
+     "id": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "available",
+     "imageUrl": null,
+     "isAvailableNow": true,
+     "hasMyActiveRequest": false,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book missing",
+   "status": 404,
+   "body": {
+    "detail": "Book not found"
+   }
+  },
+  {
+   "step": "book update",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book listing updated successfully",
+    "data": {
+     "title": "Le Banquet",
+     "author": "Platon",
+     "description": "Dialogue",
+     "comment": null,
+     "category": null,
+     "pageCount": 120,
+     "language": null,
+     "condition": null,
+     "availabilityMode": "always",
+     "availableFrom": null,
+     "defaultLoanDays": 21,
+     "id": "<id7>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "available",
+     "imageUrl": null,
+     "isAvailableNow": true,
+     "hasMyActiveRequest": false,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book update not owner",
+   "status": 403,
+   "body": {
+    "detail": "Only the owner can modify this book"
+   }
+  },
+  {
+   "step": "book availability",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book availability updated successfully",
+    "data": {
+     "title": "Le Banquet",
+     "author": "Platon",
+     "description": "Dialogue",
+     "comment": null,
+     "category": null,
+     "pageCount": 120,
+     "language": null,
+     "condition": null,
+     "availabilityMode": "always",
+     "availableFrom": null,
+     "defaultLoanDays": 21,
+     "id": "<id7>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "available",
+     "imageUrl": null,
+     "isAvailableNow": true,
+     "hasMyActiveRequest": false,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "wishlist after match",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": [
+     {
+      "id": "<id1>",
+      "userId": "<id2>",
+      "title": "Les Essais",
+      "author": "Michel de Montaigne",
+      "category": null,
+      "comment": null,
+      "isActive": true,
+      "createdAt": "<datetime>",
+      "updatedAt": "<datetime>"
+     }
+    ],
+    "errors": null
+   }
+  },
+  {
+   "step": "request own book",
+   "status": 400,
+   "body": {
+    "detail": "Owner cannot request their own book"
+   }
+  },
+  {
+   "step": "request first",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book request created successfully",
+    "data": {
+     "id": "<id9>",
+     "bookId": "<id5>",
+     "requesterId": "<id4>",
+     "requester": {
+      "id": "<id4>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "accepted",
+     "queuePosition": null,
+     "offeredAt": null,
+     "offerExpiresAt": null,
+     "acceptedAt": "<datetime>",
+     "cancelledAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "request second",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book request created successfully",
+    "data": {
+     "id": "<id10>",
+     "bookId": "<id5>",
+     "requesterId": "<id2>",
+     "requester": {
+      "id": "<id2>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "queued",
+     "queuePosition": 1,
+     "offeredAt": null,
+     "offerExpiresAt": null,
+     "acceptedAt": null,
+     "cancelledAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "request twice",
+   "status": 400,
+   "body": {
+    "detail": "You already have an active request for this book"
+   }
+  },
+  {
+   "step": "book requests",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": [
+     {
+      "id": "<id9>",
+      "bookId": "<id5>",
+      "requesterId": "<id4>",
+      "requester": {
+       "id": "<id4>",
+       "firstName": "Test",
+       "lastName": "Member"
+      },
+      "status": "accepted",
+      "queuePosition": null,
+      "offeredAt": null,
+      "offerExpiresAt": null,
+      "acceptedAt": "<datetime>",
+      "cancelledAt": null,
+      "createdAt": "<datetime>",
+      "updatedAt": "<datetime>"
+     },
+     {
+      "id": "<id10>",
+      "bookId": "<id5>",
+      "requesterId": "<id2>",
+      "requester": {
+       "id": "<id2>",
+       "firstName": "Test",
+       "lastName": "Member"
+      },
+      "status": "queued",
+      "queuePosition": 1,
+      "offeredAt": null,
+      "offerExpiresAt": null,
+      "acceptedAt": null,
+      "cancelledAt": null,
+      "createdAt": "<datetime>",
+      "updatedAt": "<datetime>"
+     }
+    ],
+    "errors": null
+   }
+  },
+  {
+   "step": "book requests not owner",
+   "status": 403,
+   "body": {
+    "detail": "Only the owner can access requests for this book"
+   }
+  },
+  {
+   "step": "loan create",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Loan created successfully",
+    "data": {
+     "id": "<id11>",
+     "bookId": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "borrowerId": "<id4>",
+     "borrower": {
+      "id": "<id4>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "sourceRequestId": "<id9>",
+     "status": "pending_handover",
+     "plannedStartAt": null,
+     "startedAt": null,
+     "dueAt": "<datetime>",
+     "returnedAt": null,
+     "ownerHandoverConfirmedAt": null,
+     "borrowerHandoverConfirmedAt": null,
+     "borrowerReturnConfirmedAt": null,
+     "ownerReturnConfirmedAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "loan create twice",
+   "status": 400,
+   "body": {
+    "detail": "Loan can only be created from an accepted request"
+   }
+  },
+  {
+   "step": "loan detail",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "id": "<id11>",
+     "bookId": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "borrowerId": "<id4>",
+     "borrower": {
+      "id": "<id4>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "sourceRequestId": "<id9>",
+     "status": "pending_handover",
+     "plannedStartAt": null,
+     "startedAt": null,
+     "dueAt": "<datetime>",
+     "returnedAt": null,
+     "ownerHandoverConfirmedAt": null,
+     "borrowerHandoverConfirmedAt": null,
+     "borrowerReturnConfirmedAt": null,
+     "ownerReturnConfirmedAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "loans mine",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id11>",
+       "bookId": "<id5>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "borrowerId": "<id4>",
+       "borrower": {
+        "id": "<id4>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "sourceRequestId": "<id9>",
+       "status": "pending_handover",
+       "plannedStartAt": null,
+       "startedAt": null,
+       "dueAt": "<datetime>",
+       "returnedAt": null,
+       "ownerHandoverConfirmedAt": null,
+       "borrowerHandoverConfirmedAt": null,
+       "borrowerReturnConfirmedAt": null,
+       "ownerReturnConfirmedAt": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "loans mine owner",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id11>",
+       "bookId": "<id5>",
+       "ownerId": "<id6>",
+       "owner": {
+        "id": "<id6>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "borrowerId": "<id4>",
+       "borrower": {
+        "id": "<id4>",
+        "firstName": "Test",
+        "lastName": "Member"
+       },
+       "sourceRequestId": "<id9>",
+       "status": "pending_handover",
+       "plannedStartAt": null,
+       "startedAt": null,
+       "dueAt": "<datetime>",
+       "returnedAt": null,
+       "ownerHandoverConfirmedAt": null,
+       "borrowerHandoverConfirmedAt": null,
+       "borrowerReturnConfirmedAt": null,
+       "ownerReturnConfirmedAt": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "handover borrower first",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Borrower handover confirmed",
+    "data": {
+     "id": "<id11>",
+     "bookId": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "borrowerId": "<id4>",
+     "borrower": {
+      "id": "<id4>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "sourceRequestId": "<id9>",
+     "status": "pending_handover",
+     "plannedStartAt": null,
+     "startedAt": null,
+     "dueAt": "<datetime>",
+     "returnedAt": null,
+     "ownerHandoverConfirmedAt": null,
+     "borrowerHandoverConfirmedAt": "<datetime>",
+     "borrowerReturnConfirmedAt": null,
+     "ownerReturnConfirmedAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "handover owner",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Owner handover confirmed",
+    "data": {
+     "id": "<id11>",
+     "bookId": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "borrowerId": "<id4>",
+     "borrower": {
+      "id": "<id4>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "sourceRequestId": "<id9>",
+     "status": "active",
+     "plannedStartAt": null,
+     "startedAt": "<datetime>",
+     "dueAt": "<datetime>",
+     "returnedAt": null,
+     "ownerHandoverConfirmedAt": "<datetime>",
+     "borrowerHandoverConfirmedAt": "<datetime>",
+     "borrowerReturnConfirmedAt": null,
+     "ownerReturnConfirmedAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "handover borrower",
+   "status": 400,
+   "body": {
+    "detail": "Loan is not awaiting handover confirmation"
+   }
+  },
+  {
+   "step": "reminders not admin",
+   "status": 403,
+   "body": {
+    "detail": "Admin access required"
+   }
+  },
+  {
+   "step": "reminders",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Due reminders generated successfully",
+    "data": {
+     "remindersCreated": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "return by owner",
+   "status": 400,
+   "body": {
+    "detail": "Only borrower can initiate return"
+   }
+  },
+  {
+   "step": "return",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Return initiated",
+    "data": {
+     "id": "<id11>",
+     "bookId": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "borrowerId": "<id4>",
+     "borrower": {
+      "id": "<id4>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "sourceRequestId": "<id9>",
+     "status": "pending_return",
+     "plannedStartAt": null,
+     "startedAt": "<datetime>",
+     "dueAt": "<datetime>",
+     "returnedAt": null,
+     "ownerHandoverConfirmedAt": "<datetime>",
+     "borrowerHandoverConfirmedAt": "<datetime>",
+     "borrowerReturnConfirmedAt": "<datetime>",
+     "ownerReturnConfirmedAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "return confirm",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Return confirmed by owner",
+    "data": {
+     "id": "<id11>",
+     "bookId": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "borrowerId": "<id4>",
+     "borrower": {
+      "id": "<id4>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "sourceRequestId": "<id9>",
+     "status": "completed",
+     "plannedStartAt": null,
+     "startedAt": "<datetime>",
+     "dueAt": "<datetime>",
+     "returnedAt": "<datetime>",
+     "ownerHandoverConfirmedAt": "<datetime>",
+     "borrowerHandoverConfirmedAt": "<datetime>",
+     "borrowerReturnConfirmedAt": "<datetime>",
+     "ownerReturnConfirmedAt": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book after return",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Les Essais",
+     "author": "Michel de Montaigne",
+     "description": "Trois livres",
+     "comment": "Bon état",
+     "category": "philosophy",
+     "pageCount": 900,
+     "language": "fr",
+     "condition": "good",
+     "availabilityMode": "always",
+     "availableFrom": null,
+     "defaultLoanDays": 21,
+     "id": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "reserved",
+     "imageUrl": null,
+     "isAvailableNow": false,
+     "hasMyActiveRequest": true,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "book requests after",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": [
+     {
+      "id": "<id9>",
+      "bookId": "<id5>",
+      "requesterId": "<id4>",
+      "requester": {
+       "id": "<id4>",
+       "firstName": "Test",
+       "lastName": "Member"
+      },
+      "status": "fulfilled",
+      "queuePosition": null,
+      "offeredAt": null,
+      "offerExpiresAt": null,
+      "acceptedAt": "<datetime>",
+      "cancelledAt": null,
+      "createdAt": "<datetime>",
+      "updatedAt": "<datetime>"
+     },
+     {
+      "id": "<id10>",
+      "bookId": "<id5>",
+      "requesterId": "<id2>",
+      "requester": {
+       "id": "<id2>",
+       "firstName": "Test",
+       "lastName": "Member"
+      },
+      "status": "accepted",
+      "queuePosition": null,
+      "offeredAt": null,
+      "offerExpiresAt": null,
+      "acceptedAt": "<datetime>",
+      "cancelledAt": null,
+      "createdAt": "<datetime>",
+      "updatedAt": "<datetime>"
+     }
+    ],
+    "errors": null
+   }
+  },
+  {
+   "step": "loan 2 create",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Loan created successfully",
+    "data": {
+     "id": "<id12>",
+     "bookId": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "borrowerId": "<id2>",
+     "borrower": {
+      "id": "<id2>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "sourceRequestId": "<id10>",
+     "status": "pending_handover",
+     "plannedStartAt": null,
+     "startedAt": null,
+     "dueAt": "<datetime>",
+     "returnedAt": null,
+     "ownerHandoverConfirmedAt": null,
+     "borrowerHandoverConfirmedAt": null,
+     "borrowerReturnConfirmedAt": null,
+     "ownerReturnConfirmedAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "loan 2 cancel by other",
+   "status": 400,
+   "body": {
+    "detail": "Only owner or admin can cancel loan"
+   }
+  },
+  {
+   "step": "loan 2 cancel",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Loan cancelled",
+    "data": {
+     "id": "<id12>",
+     "bookId": "<id5>",
+     "ownerId": "<id6>",
+     "owner": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "borrowerId": "<id2>",
+     "borrower": {
+      "id": "<id2>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "sourceRequestId": "<id10>",
+     "status": "cancelled",
+     "plannedStartAt": null,
+     "startedAt": null,
+     "dueAt": "<datetime>",
+     "returnedAt": null,
+     "ownerHandoverConfirmedAt": null,
+     "borrowerHandoverConfirmedAt": null,
+     "borrowerReturnConfirmedAt": null,
+     "ownerReturnConfirmedAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "request third",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book request created successfully",
+    "data": {
+     "id": "<id13>",
+     "bookId": "<id8>",
+     "requesterId": "<id2>",
+     "requester": {
+      "id": "<id2>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "accepted",
+     "queuePosition": null,
+     "offeredAt": null,
+     "offerExpiresAt": null,
+     "acceptedAt": "<datetime>",
+     "cancelledAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "request fourth",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book request created successfully",
+    "data": {
+     "id": "<id14>",
+     "bookId": "<id8>",
+     "requesterId": "<id6>",
+     "requester": {
+      "id": "<id6>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "queued",
+     "queuePosition": 1,
+     "offeredAt": null,
+     "offerExpiresAt": null,
+     "acceptedAt": null,
+     "cancelledAt": null,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "expire not admin",
+   "status": 403,
+   "body": {
+    "detail": "Admin access required"
+   }
+  },
+  {
+   "step": "expire",
+   "status": 400,
+   "body": {
+    "detail": "Only offered requests can be expired"
+   }
+  },
+  {
+   "step": "cancel by other",
+   "status": 400,
+   "body": {
+    "detail": "Not authorized to cancel this request"
+   }
+  },
+  {
+   "step": "cancel",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book request cancelled successfully",
+    "data": {
+     "id": "<id13>",
+     "bookId": "<id8>",
+     "requesterId": "<id2>",
+     "requester": {
+      "id": "<id2>",
+      "firstName": "Test",
+      "lastName": "Member"
+     },
+     "status": "cancelled",
+     "queuePosition": null,
+     "offeredAt": null,
+     "offerExpiresAt": null,
+     "acceptedAt": "<datetime>",
+     "cancelledAt": "<datetime>",
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "notifications",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id15>",
+       "userId": "<id2>",
+       "type": "loan_created",
+       "payload": {
+        "dueAt": "<datetime>",
+        "title": "Les Essais",
+        "bookId": "<id5>",
+        "loanId": "<id12>",
+        "status": "pending_handover"
+       },
+       "sentAt": "<datetime>",
+       "readAt": null,
+       "createdAt": "<datetime>"
+      },
+      {
+       "id": "<id16>",
+       "userId": "<id2>",
+       "type": "queue_offer",
+       "payload": {
+        "title": "Les Essais",
+        "bookId": "<id5>",
+        "requestId": "<id10>",
+        "offerExpiresAt": null
+       },
+       "sentAt": "<datetime>",
+       "readAt": null,
+       "createdAt": "<datetime>"
+      },
+      {
+       "id": "<id17>",
+       "userId": "<id2>",
+       "type": "wishlist_match",
+       "payload": {
+        "title": "Les Essais",
+        "author": "Michel de Montaigne",
+        "bookId": "<id5>",
+        "ownerId": "<id6>",
+        "wishlistItemId": "<id1>"
+       },
+       "sentAt": "<datetime>",
+       "readAt": null,
+       "createdAt": "<datetime>"
+      }
+     ],
+     "total": 3,
+     "page": 1,
+     "limit": 20,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "notifications unread",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id18>",
+       "userId": "<id6>",
+       "type": "queue_offer",
+       "payload": {
+        "title": "Candide",
+        "bookId": "<id8>",
+        "requestId": "<id14>",
+        "offerExpiresAt": null
+       },
+       "sentAt": "<datetime>",
+       "readAt": null,
+       "createdAt": "<datetime>"
+      },
+      {
+       "id": "<id19>",
+       "userId": "<id6>",
+       "type": "loan_created",
+       "payload": {
+        "dueAt": "<datetime>",
+        "title": "Les Essais",
+        "bookId": "<id5>",
+        "loanId": "<id12>",
+        "status": "pending_handover"
+       },
+       "sentAt": "<datetime>",
+       "readAt": null,
+       "createdAt": "<datetime>"
+      },
+      {
+       "id": "<id20>",
+       "userId": "<id6>",
+       "type": "owner_request_ready",
+       "payload": {
+        "title": "Les Essais",
+        "bookId": "<id5>",
+        "requestId": "<id10>",
+        "requesterId": "<id2>",
+        "requesterName": "Test Member"
+       },
+       "sentAt": "<datetime>",
+       "readAt": null,
+       "createdAt": "<datetime>"
+      },
+      {
+       "id": "<id21>",
+       "userId": "<id6>",
+       "type": "loan_created",
+       "payload": {
+        "dueAt": "<datetime>",
+        "title": "Les Essais",
+        "bookId": "<id5>",
+        "loanId": "<id11>",
+        "status": "pending_handover"
+       },
+       "sentAt": "<datetime>",
+       "readAt": null,
+       "createdAt": "<datetime>"
+      },
+      {
+       "id": "<id22>",
+       "userId": "<id6>",
+       "type": "owner_request_ready",
+       "payload": {
+        "title": "Les Essais",
+        "bookId": "<id5>",
+        "requestId": "<id9>",
+        "requesterId": "<id4>",
+        "requesterName": "Test Member"
+       },
+       "sentAt": "<datetime>",
+       "readAt": null,
+       "createdAt": "<datetime>"
+      }
+     ],
+     "total": 5,
+     "page": 1,
+     "limit": 20,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "notification read",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Notification marked as read",
+    "data": {
+     "id": "<id15>",
+     "userId": "<id2>",
+     "type": "loan_created",
+     "payload": {
+      "dueAt": "<datetime>",
+      "title": "Les Essais",
+      "bookId": "<id5>",
+      "loanId": "<id12>",
+      "status": "pending_handover"
+     },
+     "sentAt": "<datetime>",
+     "readAt": "<datetime>",
+     "createdAt": "<datetime>"
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "notification read by other",
+   "status": 403,
+   "body": {
+    "detail": "Not authorized to update this notification"
+   }
+  },
+  {
+   "step": "wishlist delete by other",
+   "status": 403,
+   "body": {
+    "detail": "Not authorized to delete this wishlist item"
+   }
+  },
+  {
+   "step": "wishlist delete",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Wishlist item deleted successfully",
+    "data": null,
+    "errors": null
+   }
+  },
+  {
+   "step": "book delete not owner",
+   "status": 403,
+   "body": {
+    "detail": "Only the owner can modify this book"
+   }
+  },
+  {
+   "step": "book delete",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Book listing deleted successfully",
+    "data": null,
+    "errors": null
+   }
+  },
+  {
+   "step": "books guest",
+   "status": 401,
+   "body": {
+    "detail": "Votre accès invité a pris fin après votre dernière séance. Contactez l'association pour être invité à une nouvelle séance."
+   }
+  }
+ ]
+}
