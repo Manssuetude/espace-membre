@@ -78,7 +78,6 @@ class CommissionService:
         self,
         commission_id: str,
         current_user_id: Optional[str] = None,
-        include_applications: bool = False
     ) -> Optional[CommissionDetailResponse]:
         """Get commission by ID with full details"""
         commission = self.db.query(Commission).options(
@@ -94,13 +93,11 @@ class CommissionService:
         return self._commission_to_detail(
             commission, 
             current_user_id=current_user_id,
-            include_applications=include_applications
         )
     
     # ============ Applications ============
-    # Applying and withdrawing stay in the EM. get_applications, approve_application and
-    # reject_application are transitional (EM-026 step 1): they go with EB-023, when the
-    # Espace Bureau decides the applications.
+    # Applying and withdrawing stay in the EM. An application is approved or rejected in
+    # the Espace Bureau (EB-023, EM-026): the EM never writes its decision.
     
     def apply_to_commission(
         self,
@@ -171,144 +168,6 @@ class CommissionService:
         self.db.commit()
         self._invalidate_cache()
         return True, None
-    
-    def get_applications(
-        self,
-        commission_id: str,
-        status: Optional[str] = None,
-        page: int = 1,
-        limit: int = 10
-    ) -> Tuple[Optional[PaginatedResponse[ApplicationResponse]], Optional[str]]:
-        """Get applications for a commission (super admin or leader)"""
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return None, "Commission not found"
-        
-        query = self.db.query(CommissionApplication).options(
-            joinedload(CommissionApplication.user),
-            joinedload(CommissionApplication.reviewed_by)
-        ).filter(CommissionApplication.commission_id == commission_id)
-        
-        if status and status != "all":
-            query = query.filter(CommissionApplication.status == status)
-        
-        total = self.db.query(CommissionApplication).filter(
-            CommissionApplication.commission_id == commission_id,
-            CommissionApplication.status == status if status and status != "all" else True
-        ).count()
-        
-        offset = (page - 1) * limit
-        applications = query.order_by(CommissionApplication.created_at.desc()).offset(offset).limit(limit).all()
-        
-        return PaginatedResponse(
-            data=[self._application_to_response(a) for a in applications],
-            total=total,
-            page=page,
-            limit=limit,
-            totalPages=(total + limit - 1) // limit
-        ), None
-    
-    def approve_application(
-        self,
-        commission_id: str,
-        application_id: str,
-        reviewer_id: str
-    ) -> Tuple[Optional[ApplicationResponse], Optional[str]]:
-        """Approve an application (super admin or leader)"""
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return None, "Commission not found"
-        
-        application = self.db.query(CommissionApplication).options(
-            joinedload(CommissionApplication.user)
-        ).filter(
-            CommissionApplication.id == application_id,
-            CommissionApplication.commission_id == commission_id
-        ).first()
-        
-        if not application:
-            return None, "Application not found"
-        
-        if application.status != "pending":
-            return None, "This application has already been processed"
-        
-        # Check max members
-        if commission.max_members:
-            current_count = self._active_member_count(commission_id)
-            if current_count >= commission.max_members:
-                return None, "Commission has reached maximum member capacity"
-        
-        # Approve and add member
-        application.status = "approved"
-        application.reviewed_at = datetime.utcnow()
-        application.reviewed_by_id = UUID(reviewer_id)
-        
-        member = CommissionMember(
-            commission_id=UUID(commission_id),
-            user_id=application.user_id
-        )
-        self.db.add(member)
-        self.db.commit()
-        self.db.refresh(application)
-        self._invalidate_cache()
-        
-        # Send approval email to applicant
-        self._notify_application_approved(application.user, commission)
-        
-        # Reload with reviewer
-        application = self.db.query(CommissionApplication).options(
-            joinedload(CommissionApplication.user),
-            joinedload(CommissionApplication.reviewed_by)
-        ).filter(CommissionApplication.id == application_id).first()
-        
-        return self._application_to_response(application), None
-    
-    def reject_application(
-        self,
-        commission_id: str,
-        application_id: str,
-        reviewer_id: str,
-        rejection_reason: Optional[str] = None
-    ) -> Tuple[Optional[ApplicationResponse], Optional[str]]:
-        """Reject an application (super admin or leader)"""
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if not commission:
-            return None, "Commission not found"
-        
-        application = self.db.query(CommissionApplication).options(
-            joinedload(CommissionApplication.user)
-        ).filter(
-            CommissionApplication.id == application_id,
-            CommissionApplication.commission_id == commission_id
-        ).first()
-        
-        if not application:
-            return None, "Application not found"
-        
-        if application.status != "pending":
-            return None, "This application has already been processed"
-        
-        application.status = "rejected"
-        application.reviewed_at = datetime.utcnow()
-        application.reviewed_by_id = UUID(reviewer_id)
-        application.rejection_reason = rejection_reason
-        
-        self.db.commit()
-        self.db.refresh(application)
-        self._invalidate_cache()
-        
-        # Send rejection email to applicant
-        self._notify_application_rejected(application.user, commission, rejection_reason)
-        
-        # Reload with reviewer
-        application = self.db.query(CommissionApplication).options(
-            joinedload(CommissionApplication.user),
-            joinedload(CommissionApplication.reviewed_by)
-        ).filter(CommissionApplication.id == application_id).first()
-        
-        return self._application_to_response(application), None
-    
-    # ============ User-facing endpoints ============
     
     def get_my_commissions(self, user_id: str) -> List[MyCommissionResponse]:
         """Get commissions the user is a member of"""
@@ -397,20 +256,6 @@ class CommissionService:
             CommissionMember.left_at.is_(None),
         ).count()
 
-    # ============ Authorization Helpers ============
-    
-    def is_leader_or_super_admin(self, commission_id: str, user_id: str) -> bool:
-        """Check if user is the commission leader or a super admin"""
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if user and user.role == "super_admin":
-            return True
-        
-        commission = self.db.query(Commission).filter(Commission.id == commission_id).first()
-        if commission and commission.leader_id and str(commission.leader_id) == user_id:
-            return True
-        
-        return False
-    
     # ============ Response Builders ============
     
     def _user_to_summary(self, user: User) -> CommissionUserSummary:
@@ -464,7 +309,6 @@ class CommissionService:
         self,
         commission: Commission,
         current_user_id: Optional[str] = None,
-        include_applications: bool = False
     ) -> CommissionDetailResponse:
         """Convert Commission to detail response"""
         pending_count = len([a for a in commission.applications if a.status == "pending"]) if commission.applications else 0
@@ -487,11 +331,6 @@ class CommissionService:
         # Build members list
         members = [self._member_to_response(m) for m in commission.active_members]
         
-        # Only include applications for authorized users
-        applications = None
-        if include_applications and commission.applications:
-            applications = [self._application_to_response(a) for a in commission.applications if a.status == "pending"]
-        
         return CommissionDetailResponse(
             id=str(commission.id),
             name=commission.name,
@@ -504,7 +343,7 @@ class CommissionService:
             createdAt=commission.created_at.isoformat() if commission.created_at else datetime.utcnow().isoformat(),
             updatedAt=commission.updated_at.isoformat() if commission.updated_at else datetime.utcnow().isoformat(),
             members=members,
-            applications=applications,
+            applications=None,
             isMember=is_member,
             isLeader=is_leader,
             myPendingApplication=my_pending_app
@@ -540,30 +379,3 @@ class CommissionService:
                 commission_id=commission_id
             ),
         )
-    
-    def _notify_application_approved(self, applicant: User, commission: Commission):
-        """Send email notification when an application is approved"""
-        
-        email_service = ResendEmailService()
-        applicant_name = f"{applicant.first_name} {applicant.last_name}".strip() or applicant.email
-        
-        email_service.send_commission_application_approved_email(
-            to_email=applicant.email,
-            to_name=applicant_name,
-            commission_name=commission.name,
-            commission_id=str(commission.id)
-        )
-    
-    def _notify_application_rejected(self, applicant: User, commission: Commission, rejection_reason: Optional[str] = None):
-        """Send email notification when an application is rejected"""
-        
-        email_service = ResendEmailService()
-        applicant_name = f"{applicant.first_name} {applicant.last_name}".strip() or applicant.email
-        
-        email_service.send_commission_application_rejected_email(
-            to_email=applicant.email,
-            to_name=applicant_name,
-            commission_name=commission.name,
-            rejection_reason=rejection_reason
-        )
-

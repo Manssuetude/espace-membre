@@ -585,96 +585,13 @@ or
 
 ---
 
-### 11. Suspend User
+### 11 et 12. Suspendre, réactiver, supprimer : dans l'EB
 
-**POST** `/api/v1/users/{user_id}/suspend`
-
-Suspend a user account. Suspended users cannot log in.
-
-**Access**: Admin or Super Admin
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Path Parameters**:
-- `user_id` (UUID): The ID of the user to suspend
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "email": "user@example.com",
-    "firstName": "John",
-    "lastName": "Doe",
-    "role": "member",
-    "status": "suspended",
-    "updatedAt": "2024-12-15T16:00:00Z"
-  },
-  "message": "User suspendu avec succès"
-}
-```
-
-**Error Responses**:
-
-- **403 Forbidden** - Admin trying to suspend another admin:
-```json
-{
-  "success": false,
-  "message": "Seuls les super administrateurs peuvent suspendre d'autres administrateurs"
-}
-```
-
-**Permission Rules**:
-- **Admin** can suspend members only
-- **Admin** CANNOT suspend other admins or super_admins
-- **Super Admin** can suspend anyone (including other admins)
-
----
-
-### 12. Delete User
-
-**DELETE** `/api/v1/users/{user_id}`
-
-Permanently delete a user account.
-
-**Access**: Admin or Super Admin
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Path Parameters**:
-- `user_id` (UUID): The ID of the user to delete
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "message": "User supprimé avec succès"
-}
-```
-
-**Error Responses**:
-
-- **403 Forbidden** - Admin trying to delete another admin:
-```json
-{
-  "success": false,
-  "message": "Seuls les super administrateurs peuvent supprimer d'autres administrateurs"
-}
-```
-
-**Permission Rules**:
-- **Admin** can delete members only
-- **Admin** CANNOT delete other admins or super_admins
-- **Super Admin** can delete anyone (including other admins)
-
-**Warning**: This action is permanent and cannot be undone. All related data (registrations, feedbacks, etc.) will be cascade deleted.
+EM-026 : `POST /api/v1/users/{user_id}/suspend`, `POST /api/v1/users/{user_id}/unsuspend` et
+`DELETE /api/v1/users/{user_id}` sont retirées de l'EM. L'Espace Bureau suspend et réactive
+(EB-022) : il écrit `public.users.status`, que l'EM lit à chaque requête (un membre suspendu
+ne se connecte plus, ses jetons sont refusés et il n'apparaît pas dans l'annuaire).
+`PATCH /api/v1/users/{user_id}` n'écrit plus le statut.
 
 ---
 
@@ -979,20 +896,6 @@ curl -X POST http://localhost:8000/api/v1/users \
     "lastName": "User",
     "role": "member"
   }'
-```
-
-#### Suspend User (Admin)
-```bash
-curl -X POST http://localhost:8000/api/v1/users/{user_id}/suspend \
-  -H "Authorization: Bearer <admin_token>"
-```
-
-**Note**: If trying to suspend an admin, only super_admin tokens will work.
-
-#### Delete User (Super Admin Only for Admins)
-```bash
-curl -X DELETE http://localhost:8000/api/v1/users/{user_id} \
-  -H "Authorization: Bearer <super_admin_token>"
 ```
 
 ---

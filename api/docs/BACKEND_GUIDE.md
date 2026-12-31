@@ -602,11 +602,8 @@ Request:
 #### Update Member
 **PATCH** `/api/v1/users/{user_id}`
 
-#### Suspend Member
-**POST** `/api/v1/users/{user_id}/suspend`
-
-#### Delete Member
-**DELETE** `/api/v1/users/{user_id}`
+Suspendre, réactiver et supprimer un membre se font dans l'Espace Bureau (EB-022, EM-026) :
+ces routes ne sont plus dans l'EM.
 
 ---
 

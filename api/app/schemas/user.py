@@ -37,8 +37,8 @@ class UserUpdate(BaseModel):
     bio: Optional[str] = None
     avatar: Optional[str] = Field(None, alias="avatar_url")
     role: Optional[str] = None
-    status: Optional[str] = None
-    
+    # No status: the Espace Bureau suspends and reactivates a member (EB-022, EM-026).
+
     class Config:
         populate_by_name = True
 
