@@ -325,6 +325,21 @@ bureau,member_suspensions,Nouvelle (EB-022),ended_by,uuid,Non,,FK,public.users.i
 bureau,member_suspensions,Nouvelle (EB-022),end_reason,text,Non,,,,Raison de la réactivation,Non,EB
 bureau,member_suspensions,Nouvelle (EB-022),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,member_suspensions,Nouvelle (EB-022),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,session_cancellations,Nouvelle (EB-025),session_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.sessions.id,Séance annulée,Non,EB
+bureau,session_cancellations,Nouvelle (EB-025),reason,text,Oui,,CHECK non vide,,"Raison de l'annulation, montrée aux membres",Non,EB
+bureau,session_cancellations,Nouvelle (EB-025),cancelled_by,uuid,Oui,,FK,public.users.id,"Qui a annulé, jamais montré à l'EM",Non,EB
+bureau,session_cancellations,Nouvelle (EB-025),cancelled_at,timestamptz,Oui,now(),,,Date de l'annulation,Non,EB
+bureau,session_cancellations,Nouvelle (EB-025),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,session_cancellations,Nouvelle (EB-025),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,theme_votes,Nouvelle (EB-025),poll_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.polls.id,Sondage qui est un vote de thèmes,Non,EB
+bureau,theme_votes,Nouvelle (EB-025),theme_proposal_window_id,uuid,Oui,,FK,public.theme_proposal_windows.id,Période de propositions conclue par ce vote,Non,EB
+bureau,theme_votes,Nouvelle (EB-025),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,theme_votes,Nouvelle (EB-025),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,theme_vote_options,Nouvelle (EB-025),poll_option_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.poll_options.id,Choix du sondage,Non,EB
+bureau,theme_vote_options,Nouvelle (EB-025),poll_id,uuid,Oui,,"FK, ON DELETE CASCADE ; UNIQUE (poll_id, theme_id)",bureau.theme_votes.poll_id,Vote de thèmes,Non,EB
+bureau,theme_vote_options,Nouvelle (EB-025),theme_id,uuid,Oui,,FK,public.themes.id,Thème derrière ce choix,Non,EB
+bureau,theme_vote_options,Nouvelle (EB-025),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,theme_vote_options,Nouvelle (EB-025),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
 bureau,audit_log,Nouvelle,id,bigint,Oui,identity,PK,,Identifiant,Non,Trigger en base (les deux apps)
 bureau,audit_log,Nouvelle,at,timestamptz,Oui,now(),,,Horodatage,Non,Trigger en base (les deux apps)
 bureau,audit_log,Nouvelle,actor_user_id,uuid,Non,,,public.users.id,Auteur (vide = système),Non,Trigger en base (les deux apps)
