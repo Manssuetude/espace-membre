@@ -1200,6 +1200,25 @@ For issues or questions:
 - Work groups management
 - Location integration via foreign key
 
+
+## Présence par QR (EM-017)
+
+L'EB ouvre une fenêtre de présence (`public.attendance_windows`, EB-028) et projette un QR qui
+mène à `/presence?f=<id de la fenêtre>&c=<code>`. Le code est vérifié par l'API de l'EM à chaque
+scan, jamais sur le téléphone, et `secret` n'est jamais renvoyé (`app/services/attendance_scan.py`).
+
+- **Code :** `numéro = heure Unix // rotation_seconds`, puis les 32 premiers caractères
+  hexadécimaux de `HMAC-SHA256(secret, "<id de la fenêtre>:<numéro>")`. Le numéro en cours et le
+  précédent sont acceptés.
+- **Fenêtre valide :** `closed_at` vide, `closes_at` pas passée, séance non annulée. Sinon, 410.
+- **`POST /api/v1/attendance/check`** `{windowId, code}`, sans connexion : vérifie le code et
+  renvoie `scanToken`, valable 10 minutes, qui remplace le code après la connexion. Ce n'est pas
+  un jeton d'accès.
+- **`POST /api/v1/attendance/scan`** `{windowId, code}` ou `{scanToken}`, connecté (membre ou
+  invité) : enregistre la présence dans `public.session_attendances` (`method = 'qr'`,
+  `window_id`, sans `recorded_by`). Un deuxième scan n'ajoute rien (`alreadyRecorded: true`).
+  Un non-inscrit reçoit 403 avec le message `seances.message_scan_non_inscrit` de
+  `bureau.v_parametres_em`.
 ### Qui était présent (EM-017)
 
 Les présences se lisent dans `public.session_attendances`, source de vérité (scan du QR par l'EM,
