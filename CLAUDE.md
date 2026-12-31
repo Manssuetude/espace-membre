@@ -125,7 +125,6 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 
 ### Frontend (`.env`)
 - `VITE_BACKEND_URL` — URL de l'API (dev `http://127.0.0.1:8000`, prod `https://apis.manssuetude.com`).
-- `VITE_REACT_GOOGLE_PLACES_API_KEY` — Google Places (autocomplétion d'adresses).
 
 ## Database
 

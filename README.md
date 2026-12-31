@@ -149,8 +149,8 @@ Les fichiers locaux non suivis (`.env`, `node_modules`…) ont suivi leur dossie
 
 Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel de dev : [Environnements](#variables-denvironnement-du-projet-espace-membre-preview-branche-develop).
 
-- **Backend** — DB (locale ou Supabase), `SECRET_KEY`, Resend (`RESEND_API_KEY`/`FROM_EMAIL`/`FROM_NAME`), CORS, R2 (`R2_*`), `FRONTEND_BASE_URL`, Google Places
-- **Frontend** — `VITE_BACKEND_URL`, `VITE_REACT_GOOGLE_PLACES_API_KEY`
+- **Backend** — DB (locale ou Supabase), `SECRET_KEY`, Resend (`RESEND_API_KEY`/`FROM_EMAIL`/`FROM_NAME`), CORS, R2 (`R2_*`), `FRONTEND_BASE_URL`
+- **Frontend** — `VITE_BACKEND_URL`, `VITE_SHOW_DEV_PAGES`
 
 ⚠️ Aucun `.env` réel n'est commité (gitignoré dans les deux apps).
 
@@ -248,15 +248,15 @@ Elle est **différente pour chaque environnement** (poste local, dev, prod).
 
 | Variable | Valeur en Preview (`develop`) | Sensitive |
 |---|---|---|
-| `VITE_REACT_GOOGLE_PLACES_API_KEY` | clé Google Places de dev, restreinte par HTTP referrer à `https://dev.membre.manssuetude.com/*` | non : elle est publique dans le JavaScript, c'est la restriction qui la protège |
 | `VITE_BACKEND_URL` | **ne pas saisir** : vide, les appels restent en relatif (`/api/...`). Local seulement | — |
 | `VITE_SHOW_DEV_PAGES` | `true` en **Preview seulement**, jamais en Production : affiche les pages de développement (`/dev/composants`, EM-010) sur la dev en ligne | non |
 
 `VITE_SHOW_DEV_PAGES` ne doit **jamais** être posée en Production : sans elle, ces pages ne sont même pas dans le build. En local (`npm run dev`), elles sont toujours visibles.
 
-`REACT_GOOGLE_PLACES_API_KEY` et `VITE_GOOGLE_PLACES_API_KEY` sont d'anciens noms encore lus par
-`GooglePlacesAutocomplete.tsx` : ne pas les saisir. Ne jamais mettre de secret dans une
-variable `VITE_*`.
+`VITE_REACT_GOOGLE_PLACES_API_KEY` (et ses anciens noms `REACT_GOOGLE_PLACES_API_KEY`,
+`VITE_GOOGLE_PLACES_API_KEY`) n'est plus lue : l'autocomplétion d'adresses servait à l'écran de
+création de séance, retiré avec EM-026 (les salles se gèrent dans l'EB). Ne pas la saisir, et la
+retirer du projet Vercel si elle y est. Ne jamais mettre de secret dans une variable `VITE_*`.
 
 ### Créer le projet `espace-membre` (une fois, par Wilfried)
 
@@ -360,6 +360,23 @@ vercel dev --local      # http://localhost:3000 et http://localhost:3000/api/v1/
 `development`, l'API refuse de démarrer avec `postgres` : utiliser `em_api` (base locale ou dev).
 
 ---
+
+## Mails suspendus
+
+**À rebrancher avec COM-014** (garde-fou de quota commun, `public.reserve_emails`, COM-013).
+L'offre gratuite de Resend s'arrête à 100 mails par jour, codes de connexion compris : ces mails
+groupés ne partent plus de l'EM.
+
+| Mail | À qui | Pourquoi il ne part plus |
+| --- | --- | --- |
+| Rappel des avis après une séance | Présents sans avis | Route `remind-ratings` retirée avec l'admin des séances (EM-026, #92) |
+| Relance d'un sondage | Membres sans réponse | Route `polls/{id}/remind` retirée avec l'admin des sondages (EM-026, #92) |
+| Awards : résultats publiés | Membres actifs | Part encore de la publication de l'admin v1, mais seulement si `award_settings.email_mode` n'est pas `off` ; l'EB le met à `off` en enregistrant le calendrier (EB-036) |
+
+Les autres mails automatiques des Awards (annonces des phases, rappel J-1) sont coupés par
+`AWARDS_CRON_EMAILS_ENABLED` (faux par défaut, EM-024). Côté EB, la liste est dans son README,
+« Mails suspendus ». Une fois COM-014 en place, rebrancher chaque ligne dans l'app qui en a la
+charge, puis la retirer d'ici.
 
 ## Scripts utiles
 
