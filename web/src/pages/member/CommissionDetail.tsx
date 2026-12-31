@@ -1,9 +1,15 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
-import { useCommission, useApplyToCommission, useWithdrawApplication } from "../../services/hooks/useCommissions";
+import {
+  useCommission,
+  useApplyToCommission,
+  useMyApplications,
+  useWithdrawApplication,
+} from "../../services/hooks/useCommissions";
 import { useCommissionAwardWins } from "../../services/hooks/useUserAwards";
 import { CommissionDetailWithSnakeCaseFallback, FlexibleMemberEntry } from "../../types/commission";
+import { lastRejectedApplication } from "../../utils/commissionUtils";
 
 const CommissionDetail = () => {
   const { id } = useParams();
@@ -13,6 +19,7 @@ const CommissionDetail = () => {
 
   const { data: commission, isLoading } = useCommission(id || "");
   const { data: awardWins } = useCommissionAwardWins(id || "");
+  const { data: myApplications } = useMyApplications({ enabled: !isGuest });
 
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [applyReason, setApplyReason] = useState("");
@@ -90,6 +97,8 @@ const CommissionDetail = () => {
   const createdAt = commissionFallback.createdAt || commissionFallback.created_at || "";
   const updatedAt = commissionFallback.updatedAt || commissionFallback.updated_at || "";
   const isFull = maxMembers !== null && maxMembers !== undefined && memberCount >= maxMembers;
+  // EM-015: the reason the Espace Bureau gave, until the member applies again.
+  const rejectedApp = !isMember && !pendingApp ? lastRejectedApplication(myApplications, commission.id) : null;
 
   return (
     <div className="space-y-6">
@@ -153,12 +162,32 @@ const CommissionDetail = () => {
                 className="px-5 py-2.5 bg-primary text-white text-sm font-medium rounded-xl hover:bg-primary/90 transition-colors flex items-center gap-2"
               >
                 <i className="fa-solid fa-paper-plane"></i>
-                Candidater
+                {rejectedApp ? "Candidater de nouveau" : "Candidater"}
               </button>
             ) : null}
           </div>
         </div>
       </div>
+
+      {/* Last application rejected by the Espace Bureau (EM-015) */}
+      {rejectedApp && (
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-5">
+          <p className="font-semibold text-red-700 flex items-center gap-2">
+            <i className="fa-solid fa-circle-info"></i>
+            Votre candidature
+            {rejectedApp.createdAt ? ` du ${formatDate(rejectedApp.createdAt)}` : ""} n'a pas été retenue.
+          </p>
+          {rejectedApp.rejectionReason && (
+            <p className="text-sm text-gray-700 mt-2 whitespace-pre-line">
+              <span className="font-medium">Raison : </span>
+              {rejectedApp.rejectionReason}
+            </p>
+          )}
+          {commission.status === "active" && !isFull && (
+            <p className="text-sm text-gray-600 mt-2">Vous pouvez candidater de nouveau.</p>
+          )}
+        </div>
+      )}
 
       {/* Award wins (permanent) */}
       {awardWins && awardWins.length > 0 && (
