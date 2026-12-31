@@ -371,7 +371,7 @@ groupés ne partent plus de l'EM.
 | --- | --- | --- |
 | Rappel des avis après une séance | Présents sans avis | Route `remind-ratings` retirée avec l'admin des séances (EM-026, #92) |
 | Relance d'un sondage | Membres sans réponse | Route `polls/{id}/remind` retirée avec l'admin des sondages (EM-026, #92) |
-| Awards : résultats publiés | Membres actifs | Part encore de la publication de l'admin v1, mais seulement si `award_settings.email_mode` n'est pas `off` ; l'EB le met à `off` en enregistrant le calendrier (EB-036) |
+| Awards : résultats publiés | Membres actifs | Retiré avec la publication de l'admin des Awards (EM-026) : à envoyer depuis l'EB |
 
 Les autres mails automatiques des Awards (annonces des phases, rappel J-1) sont coupés par
 `AWARDS_CRON_EMAILS_ENABLED` (faux par défaut, EM-024). Côté EB, la liste est dans son README,

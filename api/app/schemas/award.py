@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field, model_validator
-from typing import Optional, List, Literal
-from datetime import datetime
+from typing import Optional, List
 
 
 class NominateRequest(BaseModel):
@@ -33,11 +32,6 @@ class NominationStatItem(BaseModel):
         populate_by_name = True
 
 
-class BuildShortlistRequest(BaseModel):
-    """Schema for an organizer finalizing the shortlist of a category from nomination stats"""
-    candidates: List[NominateRequest]
-
-
 class CandidateResponse(BaseModel):
     id: str
     nominatedUserId: Optional[str] = Field(None, alias="nominated_user_id")
@@ -55,28 +49,6 @@ class CandidateResponse(BaseModel):
 
 class VoteRequest(BaseModel):
     candidateId: str = Field(..., alias="candidate_id")
-
-    class Config:
-        populate_by_name = True
-
-
-class CreateCategoryRequest(BaseModel):
-    name: str
-    description: Optional[str] = None
-    icon: Optional[str] = None
-    targetType: str = Field("member", alias="target_type")  # member, commission
-    orderIndex: int = Field(0, alias="order_index")
-
-    class Config:
-        populate_by_name = True
-
-
-class UpdateCategoryRequest(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    icon: Optional[str] = None
-    targetType: Optional[str] = Field(None, alias="target_type")
-    revealAt: Optional[datetime] = Field(None, alias="reveal_at")
 
     class Config:
         populate_by_name = True
@@ -137,83 +109,6 @@ class AwardSettingsResponse(BaseModel):
 
     class Config:
         from_attributes = True
-        populate_by_name = True
-
-
-class UpdateAwardSettingsRequest(BaseModel):
-    editionYear: Optional[int] = Field(None, alias="edition_year")
-    teasingStartAt: Optional[datetime] = Field(None, alias="teasing_start_at")
-    nominationStartAt: Optional[datetime] = Field(None, alias="nomination_start_at")
-    nominationEndAt: Optional[datetime] = Field(None, alias="nomination_end_at")
-    voteStartAt: Optional[datetime] = Field(None, alias="vote_start_at")
-    voteEndAt: Optional[datetime] = Field(None, alias="vote_end_at")
-    ceremonySessionId: Optional[str] = Field(None, alias="ceremony_session_id")
-    emailMode: Optional[Literal["off", "test", "on"]] = Field(None, alias="email_mode")
-
-    class Config:
-        populate_by_name = True
-
-
-class DistributeRevealsResponse(BaseModel):
-    updatedCount: int = Field(..., alias="updated_count")
-
-    class Config:
-        populate_by_name = True
-
-
-class TieBreakResolution(BaseModel):
-    mode: Literal["co_winners", "winner"]
-    candidateId: Optional[str] = Field(None, alias="candidate_id")
-
-    class Config:
-        populate_by_name = True
-
-    @model_validator(mode="after")
-    def validate_winner_has_candidate(self):
-        if self.mode == "winner" and not self.candidateId:
-            raise ValueError("candidateId requis quand mode = winner")
-        return self
-
-
-class SaveCeremonyPreparationRequest(BaseModel):
-    order: List[str]
-    resolutions: dict[str, TieBreakResolution] = Field(default_factory=dict)
-
-
-class PreparationCandidate(BaseModel):
-    id: str
-    name: str
-    avatarUrl: Optional[str] = Field(None, alias="avatar_url")
-    votes: int
-
-    class Config:
-        populate_by_name = True
-
-
-class PreparationCategoryItem(BaseModel):
-    id: str
-    name: str
-    icon: Optional[str] = None
-    ceremonyOrder: int = Field(..., alias="ceremony_order")
-    candidates: List[PreparationCandidate]
-    tie: bool
-    resolution: Optional[TieBreakResolution] = None
-
-    class Config:
-        populate_by_name = True
-
-
-class CeremonyCategoryItem(BaseModel):
-    id: str
-    name: str
-    icon: Optional[str] = None
-    description: Optional[str] = None
-    ceremonyOrder: int = Field(..., alias="ceremony_order")
-    finalists: List[PreparationCandidate]
-    winners: List[PreparationCandidate]
-    isCoWinner: bool = Field(False, alias="is_co_winner")
-
-    class Config:
         populate_by_name = True
 
 

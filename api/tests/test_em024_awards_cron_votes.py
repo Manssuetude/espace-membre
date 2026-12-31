@@ -2,7 +2,8 @@
 
 - The automatic e-mails of the cron (teasing, openings, J-1 reminder) no longer leave from the
   EM unless AWARDS_CRON_EMAILS_ENABLED is on (off by default); the cron still purges sessions.
-- Votes are counted on award_votes; award_candidates.votes (EB table) is neither read nor written.
+- A vote is a row of award_votes; award_candidates.votes (EB table) is neither read nor written.
+  The results are counted in the Espace Bureau (EM-026).
 """
 from datetime import datetime, timedelta
 
@@ -10,7 +11,7 @@ from app.core.config import settings as app_settings
 from app.models.award import AwardCandidate, AwardVote
 from app.services.award_service import AwardService
 from app.services.email_service import ResendEmailService
-from tests.conftest import auth_headers, make_award_manager_commission_member, make_user
+from tests.conftest import auth_headers, make_user
 from tests.test_awards import get_settings, make_candidate, make_category, open_vote
 
 
@@ -75,21 +76,3 @@ def test_a_vote_is_a_row_of_award_votes_and_leaves_the_counter_alone(client, db)
     assert db.query(AwardVote).filter(AwardVote.candidate_id == candidate.id).count() == 1
     db.expire_all()
     assert db.get(AwardCandidate, candidate.id).votes == 0
-
-
-def test_results_are_counted_on_award_votes(client, db):
-    category = make_category(db, nominations_open=False)
-    winner, other = make_user(db), make_user(db)
-    make_candidate(db, category, winner, votes=3)
-    make_candidate(db, category, other, votes=1)
-    # A stale counter in award_candidates is ignored.
-    db.query(AwardCandidate).filter(AwardCandidate.category_id == category.id).update({"votes": 99})
-    category.results_published_at = datetime.utcnow() - timedelta(minutes=5)
-    db.commit()
-
-    manager = make_award_manager_commission_member(db)
-
-    response = client.get("/api/v1/awards/categories", headers=auth_headers(manager))
-
-    found = {c["id"]: c for c in response.json()["data"]}[str(category.id)]
-    assert sorted((c["votes"], c["percentage"]) for c in found["candidates"]) == [(1, 25.0), (3, 75.0)]

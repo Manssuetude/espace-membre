@@ -100,27 +100,3 @@ class AwardEmails:
             subject=subject,
             html_content=html_content,
         )
-
-    def send_award_results_published_email(
-        self,
-        to_email: str,
-        to_name: str,
-        test_mode: bool = False,
-        test_note: str = "",
-    ) -> bool:
-        """Send email announcing that award results are available on the platform."""
-        subject = self._award_subject(f"Les résultats des Awards sont disponibles - {self.from_name}", test_mode)
-        html_content = self._render_notification_template(
-            name=to_name,
-            title="Les résultats sont tombés !",
-            message="Les résultats des Awards sont désormais disponibles sur l'espace membre.",
-            action_text="Voir les résultats",
-            action_url="https://membre.manssuetude.com/awards",
-            custom_content=self._award_test_banner(test_mode, test_note),
-        )
-        return self._send_email(
-            to_email=to_email,
-            to_name=to_name,
-            subject=subject,
-            html_content=html_content,
-        )

@@ -1,14 +1,5 @@
-import { AwardCategory, AwardEditionPhase } from "../types/award";
+import { AwardEditionPhase } from "../types/award";
 import { parseApiDate } from "./awardWindow";
-
-export const AWARD_STATUS_BADGES: Record<AwardCategory["status"], { label: string; className: string }> = {
-  nomination: { label: "Nominations ouvertes", className: "bg-accent/10 text-accent" },
-  curation: { label: "Sélection en cours", className: "bg-warning/10 text-warning" },
-  vote_scheduled: { label: "Vote à venir", className: "bg-secondary/10 text-secondary" },
-  vote_open: { label: "Vote ouvert", className: "bg-success/10 text-success" },
-  awaiting_ceremony: { label: "En attente de la cérémonie", className: "bg-gray-200 text-gray-600" },
-  results_published: { label: "Résultats publiés", className: "bg-primary/10 text-primary" },
-};
 
 export const AWARD_EDITION_PHASE_LABELS: Record<AwardEditionPhase, string> = {
   not_started: "À venir",

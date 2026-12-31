@@ -10,7 +10,7 @@ import pytest
 
 from app.core.cache import list_cache
 from app.models.commission import Commission, CommissionApplication, CommissionMember
-from app.services.award_service import can_manage_awards
+from app.services.commission_capabilities import has_commission_capability
 from tests.conftest import auth_headers, grant_capability, make_award_manager_commission_member, make_user
 
 
@@ -187,6 +187,8 @@ def test_filtered_relationship_never_deletes_history(db, setup):
 
 # ----------------------------------------------------------------------
 # Awards: the manage_awards capability, never the name
+# The Awards are organized in the Espace Bureau (EM-026): the rule of the manage_awards capability
+# stays tested here, since the same rule gives the publication of resources (EM-021).
 # ----------------------------------------------------------------------
 
 
@@ -198,11 +200,9 @@ def grant(db, commission, capability="manage_awards", revoked=False):
     )
 
 
-def test_capability_gives_the_awards_whatever_the_name(client, db):
+def test_capability_gives_the_awards_whatever_the_name(db):
     manager = make_award_manager_commission_member(db, name="Événements")
-    assert can_manage_awards(db, manager)
-    response = client.get("/api/v1/awards/am-i-award-manager", headers=auth_headers(manager))
-    assert response.json()["data"]["isManager"] is True
+    assert has_commission_capability(db, manager, "manage_awards")
 
 
 def test_access_kept_after_renaming(client, db):
@@ -210,10 +210,10 @@ def test_access_kept_after_renaming(client, db):
     commission = db.query(Commission).filter(Commission.name == "Vie asso").one()
     commission.name = "Vie associative et festivités"
     db.commit()
-    assert can_manage_awards(db, manager)
+    assert has_commission_capability(db, manager, "manage_awards")
     commission.name = "Animation"
     db.commit()
-    assert can_manage_awards(db, manager)
+    assert has_commission_capability(db, manager, "manage_awards")
 
 
 def test_leader_with_capability_has_access_through_its_leader_row(db):
@@ -222,7 +222,7 @@ def test_leader_with_capability_has_access_through_its_leader_row(db):
     add_row(db, commission, leader).role = "leader"
     db.commit()
     grant(db, commission)
-    assert can_manage_awards(db, leader)
+    assert has_commission_capability(db, leader, "manage_awards")
 
 
 def test_leader_id_alone_no_longer_gives_access(db):
@@ -230,20 +230,14 @@ def test_leader_id_alone_no_longer_gives_access(db):
     leader = make_user(db, role="member")
     commission = make_commission(db, name="Animation", leader=leader)
     grant(db, commission)
-    assert not can_manage_awards(db, leader)
+    assert not has_commission_capability(db, leader, "manage_awards")
 
 
-def test_vie_asso_name_without_capability_has_no_access(client, db):
+def test_vie_asso_name_without_capability_has_no_access(db):
     member = make_user(db, role="member")
     commission = make_commission(db, name="Vie asso")
     add_row(db, commission, member)
-    assert not can_manage_awards(db, member)
-    response = client.post(
-        "/api/v1/awards/categories",
-        json={"name": "Prix", "targetType": "member"},
-        headers=auth_headers(member),
-    )
-    assert response.status_code == 403
+    assert not has_commission_capability(db, member, "manage_awards")
 
 
 def test_other_capability_gives_no_access(db):
@@ -251,7 +245,7 @@ def test_other_capability_gives_no_access(db):
     commission = make_commission(db, name="Vie asso")
     add_row(db, commission, member)
     grant(db, commission, capability="manage_session_plan")
-    assert not can_manage_awards(db, member)
+    assert not has_commission_capability(db, member, "manage_awards")
 
 
 def test_revoked_capability_has_no_access(db):
@@ -259,7 +253,7 @@ def test_revoked_capability_has_no_access(db):
     commission = make_commission(db, name="Vie asso")
     add_row(db, commission, member)
     grant(db, commission, revoked=True)
-    assert not can_manage_awards(db, member)
+    assert not has_commission_capability(db, member, "manage_awards")
 
 
 def test_former_member_has_no_access(db):
@@ -267,7 +261,7 @@ def test_former_member_has_no_access(db):
     commission = make_commission(db, name="Vie asso")
     add_row(db, commission, member, left=True)
     grant(db, commission)
-    assert not can_manage_awards(db, member)
+    assert not has_commission_capability(db, member, "manage_awards")
 
 
 def test_archived_commission_has_no_access(db):
@@ -276,8 +270,8 @@ def test_archived_commission_has_no_access(db):
     commission = make_commission(db, name="Vie asso", status="archived", leader=leader)
     add_row(db, commission, member)
     grant(db, commission)
-    assert not can_manage_awards(db, member)
-    assert not can_manage_awards(db, leader)
+    assert not has_commission_capability(db, member, "manage_awards")
+    assert not has_commission_capability(db, leader, "manage_awards")
 
 
 def test_member_of_another_commission_has_no_access(db):
@@ -285,21 +279,14 @@ def test_member_of_another_commission_has_no_access(db):
     outsider = make_user(db, role="member")
     other = make_commission(db, name="Communication")
     add_row(db, other, outsider)
-    assert can_manage_awards(db, manager)
-    assert not can_manage_awards(db, outsider)
-
-
-def test_admins_keep_access(db):
-    assert can_manage_awards(db, make_user(db, role="admin"))
-    assert can_manage_awards(db, make_user(db, role="super_admin"))
+    assert has_commission_capability(db, manager, "manage_awards")
+    assert not has_commission_capability(db, outsider, "manage_awards")
 
 
 def test_no_award_right_reads_a_commission_name():
     """EB-010: no right depends on the name of a commission any more."""
     import inspect
 
-    from app.services import award_service
+    from app.services import commission_capabilities
 
-    assert not hasattr(award_service, "AWARD_MANAGER_COMMISSION_PREFIX")
-    source = inspect.getsource(award_service.can_manage_awards)
-    assert "Commission.name" not in source
+    assert "Commission.name" not in inspect.getsource(commission_capabilities)

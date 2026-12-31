@@ -32,8 +32,6 @@ CASES = {
     "award_vote_test": ("send_award_vote_open_email", {"vote_end_date": "20/02/2027", "test_mode": True, "test_note": "Essai"}),
     "award_vote_reminder": ("send_award_vote_reminder_email", {"vote_end_date": "20/02/2027", "test_mode": False, "test_note": None}),
     "award_vote_reminder_test": ("send_award_vote_reminder_email", {"vote_end_date": "20/02/2027", "test_mode": True, "test_note": "Essai"}),
-    "award_results": ("send_award_results_published_email", {"test_mode": False, "test_note": None}),
-    "award_results_test": ("send_award_results_published_email", {"test_mode": True, "test_note": "Essai"}),
     "library_queue_offer": ("send_library_queue_offer_email", {"book_title": "Le Banquet", "offer_expires_at": "05/01/2027 18:00"}),
     "library_wishlist_match": ("send_library_wishlist_match_email", {"book_title": "Le Banquet", "book_author": "Platon"}),
     "library_wishlist_match_no_author": ("send_library_wishlist_match_email", {"book_title": "Le Banquet", "book_author": None}),

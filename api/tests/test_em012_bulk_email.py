@@ -178,7 +178,7 @@ def test_no_call_without_api_key(db, resend, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "kind", ["teasing", "nominations_open", "vote_open", "results_published"]
+    "kind", ["teasing", "nominations_open", "vote_open"]
 )
 def test_awards_phase_mails_go_in_one_batch(db, resend, kind):
     from app.services.award_service import AwardService

@@ -5,10 +5,9 @@ award_settings.edition_year); the palmarès and the trophies keep every edition,
 """
 from datetime import datetime, timedelta
 
-from app.models.award import AwardCategory, AwardWinner
+from app.models.award import AwardWinner
 from app.models.user_award import UserAwardWin
-from app.services.award_service import AwardService
-from tests.conftest import auth_headers, make_award_manager_commission_member, make_user
+from tests.conftest import auth_headers, make_user
 from tests.test_awards import get_settings, make_candidate, make_category
 
 
@@ -87,28 +86,3 @@ def test_the_trophies_keep_every_edition(client, db):
     response = client.get("/api/v1/award-wins/me", headers=auth_headers(member))
     assert response.status_code == 200
     assert sorted(w["year"] for w in response.json()["data"]) == [2026, 2027]
-
-
-def test_a_new_prize_belongs_to_the_edition_of_the_settings(client, db):
-    open_nominations(db)
-    manager = make_award_manager_commission_member(db)
-    response = client.post(
-        "/api/v1/awards/categories",
-        json={"name": "Nouveau prix", "targetType": "member", "orderIndex": 0},
-        headers=auth_headers(manager),
-    )
-    assert response.status_code == 200, response.text
-    assert response.json()["data"]["editionYear"] == 2027
-    assert db.query(AwardCategory).filter_by(name="Nouveau prix").one().edition_year == 2027
-
-
-def test_reset_keeps_the_past_editions(client, db):
-    open_nominations(db)
-    past, winner = past_prize(db)
-    db.add(UserAwardWin(user_id=winner.id, award_name=past.name, year=2026))
-    db.commit()
-    AwardService(db).reset_all()
-    db.expire_all()
-    assert db.query(AwardWinner).filter_by(category_id=past.id).count() == 1
-    assert db.query(AwardCategory).filter_by(id=past.id).one().results_published_at is not None
-    assert db.query(UserAwardWin).filter_by(user_id=winner.id, year=2026).count() == 1
