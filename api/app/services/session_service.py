@@ -25,8 +25,10 @@ from app.services.bulk_email_service import BulkEmailService
 from app.services.session_status import (
     CANCELLED,
     COMPLETED,
+    ONGOING,
     SESSION_TIMEZONE,
     STATUSES,
+    UPCOMING,
     session_status,
     status_is,
 )
@@ -88,8 +90,10 @@ def rating_is_open(session, now: Optional[datetime] = None) -> bool:
         return False
     over = session_status(session, now) == COMPLETED or now >= ends_at
     return over and now <= ends_at + RATING_WINDOW
-# Guests keep access until shortly after the end of their last session.
-GUEST_ACCESS_GRACE = timedelta(hours=2)
+# EM-023: a guest reaches only the sessions they are invited to while these are upcoming
+# or ongoing (status computed in Paris time). Access closes at the end of the session and
+# opens again with a new invitation (a new registration).
+GUEST_OPEN_STATUSES = (UPCOMING, ONGOING)
 GUEST_ACCESS_ENDED_MESSAGE = (
     "Votre accès invité a pris fin après votre dernière séance. "
     "Contactez l'association pour être invité à une nouvelle séance."
@@ -106,31 +110,25 @@ class SessionService:
         dashboard_cache.invalidate_pattern("member_dashboard")
         dashboard_cache.invalidate_pattern("admin_dashboard")
     
-    def guest_has_access(self, user_id: str) -> bool:
-        """
-        A guest keeps access while at least one of their sessions is upcoming,
-        ongoing, or ended less than GUEST_ACCESS_GRACE ago. Access is derived
-        from registrations, so a new invite (or an admin adding a session)
-        restores it automatically.
-        """
-        now = datetime.now(SESSION_TIMEZONE)
-        sessions = self.db.query(Session).join(
+    def _guest_open_sessions(self, user_id: str):
+        """Sessions a guest is registered to (invited) that are upcoming or ongoing now."""
+        return self.db.query(Session.id).join(
             SessionRegistration, SessionRegistration.session_id == Session.id
         ).filter(
             SessionRegistration.user_id == user_id,
-            Session.status != "cancelled",
-            or_(Session.date.is_(None), Session.date >= (now - GUEST_ACCESS_GRACE).date())
-        ).all()
+            or_(*(status_is(status) for status in GUEST_OPEN_STATUSES)),
+        )
 
-        for session in sessions:
-            if session.date is None:
-                return True  # Not scheduled yet: still upcoming
-            # Without an end time, the session is considered to last the whole day
-            end_time = session.end_time or time(23, 59)
-            end = datetime.combine(session.date, end_time, tzinfo=SESSION_TIMEZONE)
-            if now <= end + GUEST_ACCESS_GRACE:
-                return True
-        return False
+    def guest_open_session_ids(self, user_id: str) -> list:
+        """Ids of the sessions a guest may open now (EM-023)."""
+        return [row.id for row in self._guest_open_sessions(user_id).all()]
+
+    def guest_has_access(self, user_id: str) -> bool:
+        """
+        A guest keeps access while one of their sessions is upcoming or ongoing (EM-023).
+        Derived from registrations, so a new invitation opens it again.
+        """
+        return self._guest_open_sessions(user_id).first() is not None
 
     def get_sessions(
         self,
@@ -156,15 +154,9 @@ class SessionService:
         # cancelled in the Espace Bureau must show at the next read.
         query = self.db.query(Session)
         
-        # Guests only see the sessions they were invited to (registered for)
+        # Guests only see the sessions they are invited to, while open (EM-023)
         if is_guest and user_id:
-            query = query.join(
-                SessionRegistration,
-                and_(
-                    Session.id == SessionRegistration.session_id,
-                    SessionRegistration.user_id == user_id
-                )
-            )
+            query = query.filter(Session.id.in_(self._guest_open_sessions(user_id).subquery().select()))
         
         if status and status != "all":
             # Computed status (Paris time), never the stored column (EM-016).
@@ -208,21 +200,20 @@ class SessionService:
         if not session:
             return None
         
-        # Guests can only access the sessions they were invited to (registered for)
+        # Guests only reach the session they are invited to, while open (EM-023)
+        is_guest = False
         if user_id:
             user = self.db.query(User).filter(User.id == user_id).first()
-            if user and user.role == "guest":
-                registration = self.db.query(SessionRegistration).filter(
-                    and_(
-                        SessionRegistration.session_id == session_id,
-                        SessionRegistration.user_id == user_id
-                    )
-                ).first()
-                if not registration:
-                    return None
+            is_guest = bool(user and user.role == "guest")
+            if is_guest and session.id not in self.guest_open_session_ids(user_id):
+                return None
         
         if include_details:
-            return self._session_to_dict(session, include_details=True, user_id=user_id, include_ratings=include_ratings)
+            result = self._session_to_dict(session, include_details=True, user_id=user_id, include_ratings=include_ratings)
+            if is_guest:
+                # The session and its resources only: no work groups, polls nor attendants.
+                result.workGroups, result.polls, result.attendants = [], [], []
+            return result
         return self._session_to_dict(session, user_id=user_id, include_ratings=include_ratings)
     
     def create_session(self, data: CreateSessionRequest, created_by: str) -> SessionResponse:
