@@ -4,8 +4,14 @@ from datetime import datetime
 
 
 class UserBase(BaseModel):
-    """Base user schema"""
-    email: EmailStr
+    """Base user schema.
+
+    email is a plain str here: UserResponse inherits it, and an address already stored
+    (a reserved domain such as @example.test, or a masked "t***@..." in dev) must never
+    make a response fail. The address is validated on input only (UserCreate, UserUpdate,
+    login, invitation).
+    """
+    email: str
     firstName: str = Field(..., alias="first_name")
     lastName: str = Field(..., alias="last_name")
     phone: Optional[str] = None
@@ -22,7 +28,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     """Schema for creating a user"""
-    pass
+    email: EmailStr
 
 
 class UserUpdate(BaseModel):
