@@ -121,13 +121,18 @@ public,announcement_reads,Nouvelle,reader_hash,text,Oui,,PK ; sha256(sel secret 
 public,announcement_reads,Nouvelle,first_read_at,date,Oui,current_date,,,Jour de la première lecture,Non,EM
 public,notifications,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,"EM, EB (service commun COM-013)"
 public,notifications,Nouvelle,recipient_id,uuid,Oui,,"FK, ON DELETE CASCADE",public.users.id,Destinataire,Non,"EM, EB (service commun COM-013)"
-public,notifications,Nouvelle,domain,text,Oui,,"CHECK IN ('sessions','events','announcements','commissions','taskforces','dues','integration','library','system')",,"Domaine, pour les préférences",Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,domain,text,Oui,,"CHECK IN ('sessions','events','announcements','commissions','taskforces','dues','integration','library','system','polls','awards')",,"Domaine, pour les préférences (polls et awards ajoutés par COM-013)",Non,"EM, EB (service commun COM-013)"
 public,notifications,Nouvelle,type,text,Oui,,,,Type précis (ex. session_reminder),Non,"EM, EB (service commun COM-013)"
 public,notifications,Nouvelle,title,text,Oui,,,,Titre,Non,"EM, EB (service commun COM-013)"
 public,notifications,Nouvelle,body,text,Non,,,,Texte,Non,"EM, EB (service commun COM-013)"
 public,notifications,Nouvelle,link,text,Non,,,,Lien dans l'app,Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,link_eb,text,Non,,,,"Lien dans l'EB, quand la notification s'y affiche (COM-013)",Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,target_app,text,Oui,'em',"CHECK IN ('em','eb','both')",,App où la notification s'affiche (COM-013),Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,source_app,text,Oui,'eb',"CHECK IN ('em','eb')",,App qui a écrit la notification (COM-013),Non,"EM, EB (service commun COM-013)"
 public,notifications,Nouvelle,read_at,timestamptz,Non,,,,Lecture,Non,"EM, EB (service commun COM-013)"
 public,notifications,Nouvelle,email_status,text,Oui,'none',"CHECK IN ('none','queued','sent','deferred','failed')",,Envoi par mail (garde-fou de quota COM-014),Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,email_priority,smallint,Non,,CHECK BETWEEN 2 AND 4,,"Priorité du mail sous le quota du jour (2 la plus haute, 1 réservée aux codes de connexion) ; vide si pas de mail (COM-013)",Non,"EM, EB (service commun COM-013)"
+public,notifications,Nouvelle,email_expires_at,timestamptz,Non,,,,"Au-delà, un mail qui n'a pas pu partir n'est plus envoyé (COM-013)",Non,"EM, EB (service commun COM-013)"
 public,notifications,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,"EM, EB (service commun COM-013)"
 public,notification_preferences,Nouvelle,user_id,uuid,Oui,,"PK (user_id, domain), FK",public.users.id,Membre,Non,EM
 public,notification_preferences,Nouvelle,domain,text,Oui,,PK ; mêmes valeurs que notifications.domain,,Domaine,Non,EM
@@ -141,7 +146,7 @@ public,push_subscriptions,Nouvelle,endpoint,text,Oui,,UNIQUE,,Adresse d'envoi du
 public,push_subscriptions,Nouvelle,keys,jsonb,Oui,,,,"Clés de chiffrement (p256dh, auth)",Non,"EM, EB"
 public,push_subscriptions,Nouvelle,last_used_at,timestamptz,Non,,,,Dernier envoi réussi,Non,"EM, EB"
 public,push_subscriptions,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,"EM, EB"
-public,email_daily_counters,Nouvelle,day,date,Oui,,PK,,Jour,Non,"EM, EB (service commun COM-014)"
+public,email_daily_counters,Nouvelle,day,date,Oui,,PK,,"Jour UTC (celui du quota Resend) ; écrite par public.reserve_emails() et public.release_emails() (COM-013)",Non,"EM, EB (service commun COM-014)"
 public,email_daily_counters,Nouvelle,sent,integer,Oui,0,CHECK >= 0,,Mails envoyés,Non,"EM, EB (service commun COM-014)"
 public,email_daily_counters,Nouvelle,received,integer,Oui,0,CHECK >= 0,,Mails reçus (factures),Non,"EM, EB (service commun COM-014)"
 public,calendar_feeds,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EM

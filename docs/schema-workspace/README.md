@@ -39,6 +39,13 @@ bureau gagne la table commission_showcases et les vues
 v_vitrines_commissions et v_objectifs_commissions, lues par l'EM. La
 présentation reste public.commissions.description.
 
+Mise à jour du 31/12/2026 (COM-013, notifications communes, 1re PR) :
+notifications gagne target_app, source_app, link_eb, email_priority et
+email_expires_at ; les domaines polls et awards s'ajoutent à la liste
+(notifications et notification_preferences). Deux fonctions,
+public.reserve_emails et public.release_emails, tiennent le quota de
+mails du jour dans email_daily_counters (§ 6).
+
 ## 1. Principe
 
 - Une seule base Supabase pour l'Espace Membre (EM) et l'Espace Bureau
@@ -355,8 +362,16 @@ EM, EB (service commun COM-013). Lue par : EM, EB.
 - **title** : Titre
 - **body** : Texte
 - **link** : Lien dans l'app
+- **link_eb** : Lien dans l'EB, quand la notification s'y affiche
+- **target_app** : App où elle s'affiche : em (défaut), eb ou both
+- **source_app** : App qui l'a écrite : em ou eb (défaut)
 - **read_at** : Lecture
 - **email_status** : Envoi par mail (garde-fou de quota COM-014)
+- **email_priority** : Priorité du mail sous le quota du jour, de 2 (la
+  plus haute) à 4 ; vide si pas de mail. La priorité 1 est réservée aux
+  codes de connexion, qui ne passent pas par notifications
+- **email_expires_at** : Au-delà, un mail qui n'a pas pu partir n'est
+  plus envoyé
 
 **notification_preferences** : Préférences par domaine. Écrite par : EM.
 Lue par : EM, EB.
@@ -377,10 +392,10 @@ Lue par : EM, EB.
 - **last_used_at** : Dernier envoi réussi
 
 **email_daily_counters** : Compteur de mails du jour (quota Resend
-gratuit). Écrite par : EM, EB (service commun COM-014). Lue par : EM,
-EB.
+gratuit). Écrite par : EM, EB (service commun COM-014), par les
+fonctions reserve_emails et release_emails (§ 6). Lue par : EM, EB.
 
-- **day** : Jour
+- **day** : Jour UTC (celui du quota Resend)
 - **sent** : Mails envoyés
 - **received** : Mails reçus (factures)
 
@@ -894,6 +909,19 @@ atelier du 23/12).
   commission et par mois (Bureau compris)
 - **tresorerie.v_comparaison_n_1** : Recettes et dépenses d'un mois
   comparées au même mois de l'année précédente
+
+### Fonctions
+
+- **public.reserve_emails(nombre, priorité)** : réserve des places dans
+  le quota du jour (une ligne par jour UTC d'email_daily_counters,
+  verrou de ligne) et répond combien de mails peuvent partir, de 0 au
+  nombre demandé. Quota de 100 mails par jour, reçus compris ; chaque
+  priorité remplit la journée jusqu'à son plafond : 1 (codes de
+  connexion) jusqu'à 100, 2 jusqu'à 80, 3 jusqu'à 70, 4 jusqu'à 50.
+  Exécutable par em_api et eb_api (COM-013)
+- **public.release_emails(nombre, jour)** : rend des places (mail réservé
+  mais pas parti) ; jour = aujourd'hui (UTC) par défaut, jamais
+  au-dessous de 0. Exécutable par em_api et eb_api (COM-013)
 
 ## 7. Ce que les migrations ne font pas, et que fait la mise en production
 

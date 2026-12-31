@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     Integer,
     PrimaryKeyConstraint,
+    SmallInteger,
     Text,
     UniqueConstraint,
     text,
@@ -20,7 +21,7 @@ from app.database import Base
 
 NOTIFICATION_DOMAINS = (
     "'sessions','events','announcements','commissions','taskforces',"
-    "'dues','integration','library','system'"
+    "'dues','integration','library','system','polls','awards'"
 )
 
 
@@ -36,6 +37,13 @@ class Notification(Base):
     link = Column(Text, nullable=True)
     read_at = Column(DateTime(timezone=True), nullable=True)
     email_status = Column(Text, nullable=False, server_default=text("'none'"))
+    # COM-013: where the notification is shown, who wrote it, its link in the EB, and its mail
+    # (priority 2 to 4 under the daily quota, empty if no mail; not sent after email_expires_at).
+    target_app = Column(Text, nullable=False, server_default=text("'em'"))
+    source_app = Column(Text, nullable=False, server_default=text("'eb'"))
+    link_eb = Column(Text, nullable=True)
+    email_priority = Column(SmallInteger, nullable=True)
+    email_expires_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
     __table_args__ = (
@@ -44,6 +52,9 @@ class Notification(Base):
             "email_status IN ('none','queued','sent','deferred','failed')",
             name="ck_notifications_email_status",
         ),
+        CheckConstraint("target_app IN ('em','eb','both')", name="ck_notifications_target_app"),
+        CheckConstraint("source_app IN ('em','eb')", name="ck_notifications_source_app"),
+        CheckConstraint("email_priority BETWEEN 2 AND 4", name="ck_notifications_email_priority"),
         Index("ix_notifications_recipient_created", "recipient_id", "created_at"),
     )
 
@@ -88,7 +99,8 @@ class PushSubscription(Base):
 
 
 class EmailDailyCounter(Base):
-    """Shared by the EM and the EB, to stay within the free Resend quota."""
+    """Shared by the EM and the EB, to stay within the free Resend quota. One row per UTC day;
+    written through public.reserve_emails() and public.release_emails() (COM-013)."""
 
     __tablename__ = "email_daily_counters"
 

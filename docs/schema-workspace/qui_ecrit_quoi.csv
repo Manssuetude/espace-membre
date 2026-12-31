@@ -54,7 +54,7 @@ public,announcement_reads,"Lectures des annonces, anonymes (EM-048, EB-060)",EM,
 public,notifications,Notifications dans l'app et par mail,"EM, EB (service commun COM-013)","EM, EB",Nouvelle,Alembic (dépôt EM)
 public,notification_preferences,Préférences par domaine,EM,"EM, EB",Nouvelle,Alembic (dépôt EM)
 public,push_subscriptions,Abonnements aux notifications du téléphone (apps installées),"EM, EB","EM, EB",Nouvelle,Alembic (dépôt EM)
-public,email_daily_counters,Compteur de mails du jour (quota Resend gratuit),"EM, EB (service commun COM-014)","EM, EB",Nouvelle,Alembic (dépôt EM)
+public,email_daily_counters,"Compteur de mails du jour (quota Resend gratuit), par reserve_emails() et release_emails()","EM, EB (service commun COM-014)","EM, EB",Nouvelle,Alembic (dépôt EM)
 public,calendar_feeds,Lien d'abonnement agenda personnel,EM,EM,Nouvelle,Alembic (dépôt EM)
 public,member_sessions,"Sessions de connexion, une par appareil ; le JWT porte l'id (EM-008)",EM,EM,Nouvelle (EM-008),Alembic (dépôt EM)
 public,projects,Projets de l'asso,EB,"EM, EB",Nouvelle,Alembic (dépôt EM)
