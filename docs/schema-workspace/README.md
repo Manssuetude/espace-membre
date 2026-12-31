@@ -1,5 +1,23 @@
 # Schéma de données Manssuétude Workspace
 
+**Ce dossier existe à l'identique dans les deux dépôts** (`espace-membre`
+et `Espace-Bureau`). En cas d'écart, la branche `develop` de
+l'**Espace Membre fait foi**, car il possède le schéma `public`.
+
+Comment le garder à jour :
+
+1. La PR qui change une table, une colonne, une vue ou un droit met à
+   jour ce dossier dans son propre dépôt.
+2. Le même jour, une PR recopie le dossier entier dans l'autre dépôt.
+   Avant de recopier, vérifier que l'autre dépôt n'a pas un changement
+   que celui-ci n'a pas encore : on réunit les deux, on n'écrase rien.
+3. Vérifier, avec les deux dépôts à jour sur `develop` et côte à côte.
+   Rien ne doit s'afficher :
+
+   ```bash
+   diff -r Espace-Bureau/docs/schema-workspace espace-membre/docs/schema-workspace
+   ```
+
 Version 1 du 23/12/2026. Résultat de l'atelier des tables partagées
 (COM-003), mené avec Wilfried. Le détail colonne par colonne est dans le
 [dictionnaire de
