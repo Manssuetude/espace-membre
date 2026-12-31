@@ -11,7 +11,9 @@ from app.models.user import User
 from app.core.config import settings
 from app.services.bulk_email_service import BulkEmailService
 from app.services.email_service import ResendEmailService
+from app.services.guest_limit import ensure_guest_can_be_invited
 from app.schemas.invite import InviteResponse, ValidateInviteResponse, InvitationRequestResponse
+
 
 
 class InviteService:
@@ -47,6 +49,8 @@ class InviteService:
         existing_user = self.db.query(User).filter(User.email == email).first()
         if existing_user and existing_user.role in ["member", "admin", "super_admin"]:
             raise ValueError("Un utilisateur avec cet email existe déjà en tant que membre ou administrateur")
+        # A guest has at most 3 invitations, plus the exceptions of the EB (guest_invitation_counts).
+        ensure_guest_can_be_invited(self.db, email)
         
         # Check if there's already a pending invite for this email and session
         # (a guest can be invited to several different sessions)
@@ -301,6 +305,9 @@ class InviteService:
             
         Returns:
             True if added, False if user is not a guest or session not found
+
+        Raises:
+            ValueError(GUEST_LIMIT_REACHED) if the guest has no invitation left.
         """
         # Check if user exists and is a guest
         user = self.db.query(User).filter(User.id == guest_id).first()
@@ -323,6 +330,8 @@ class InviteService:
         
         if existing:
             return False  # Already registered
+
+        ensure_guest_can_be_invited(self.db, user.email)
         
         # Register guest for session
         registration = SessionRegistration(
@@ -368,6 +377,8 @@ class InviteService:
         existing_user = self.db.query(User).filter(User.email == email).first()
         if existing_user and existing_user.role in ["member", "admin", "super_admin"]:
             raise ValueError("Un utilisateur avec cet email existe déjà en tant que membre ou administrateur")
+        # Said at once to the member: the invitation could not be sent anyway.
+        ensure_guest_can_be_invited(self.db, email)
         
         # Check if there's already a pending request for this email and session
         pending_request = self.db.query(InvitationRequest).filter(
@@ -619,6 +630,8 @@ class InviteService:
             return None
         
         if action == "approve":
+            # Before the approval is saved: a refused invitation must leave the request pending.
+            ensure_guest_can_be_invited(self.db, request.email)
             request.status = "approved"
             request.reviewed_by = reviewed_by
             request.reviewed_at = datetime.utcnow()

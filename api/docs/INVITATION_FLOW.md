@@ -393,6 +393,20 @@ Content-Type: application/json
 }
 ```
 
+### Limit of Invitations Reached
+
+A guest receives at most 3 invitations, plus the exceptions the Espace Bureau grants
+(`guest_limit_exceptions`). The count is read in the view `public.guest_invitation_counts`
+(`remaining`), the only definition of it (`app/services/guest_limit.py`). When `remaining` is 0,
+the EM refuses with **400** `limite de 3 séances atteinte, voir l'Intégration`:
+
+- `POST /api/v1/invites` (and the approval of a request, checked before it is saved, so the
+  request stays pending);
+- `POST /api/v1/invites/guests/{guest_id}/sessions` (`add_session_to_guest`);
+- `POST /api/v1/invites/requests` (the request of a member).
+
+An address that is not a guest yet (a first invitation) is never blocked.
+
 ### Duplicate Pending Invite
 **When:** Admin tries to create invite for email that already has pending invite
 **Response:**
