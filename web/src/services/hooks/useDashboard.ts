@@ -7,6 +7,8 @@ export const useMemberDashboard = () => {
     queryKey: queryKeys.memberDashboard,
     queryFn: () => dashboardApi.getMemberDashboard(),
     select: (response) => response.data,
+    // EM-025: read again each time the home page opens (no cache on the server either).
+    staleTime: 0,
   });
 };
 

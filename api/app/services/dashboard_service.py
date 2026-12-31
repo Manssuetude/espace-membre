@@ -1,18 +1,19 @@
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, and_, or_
-from typing import Dict, List, Optional
-from datetime import datetime, timedelta, timezone, date
+from typing import Dict
+from datetime import datetime, timedelta, timezone
 
-from app.models.theme import Theme, ThemeProposalWindow
+from app.models.theme import Theme
 from app.models.resource import Resource
 from app.models.feedback import Feedback
 from app.models.user import User
 from app.models.session import Session, SessionRegistration
-from app.models.poll import Poll, PollVote, PollOption, PollQuestion
-from app.models.location import Location
+from app.models.poll import Poll, PollVote
 from app.core.cache import dashboard_cache
 from app.services.award_service import AwardService
-from app.services.session_status import COMPLETED, UPCOMING, session_status, status_is
+from app.services.member_home import active_polls, recent_resources
+from app.services.resource_publication import publication_rights
+from app.services.session_status import COMPLETED, ONGOING, UPCOMING, session_status, status_is
 
 
 def _registration_counts(db, session_ids) -> Dict:
@@ -80,12 +81,12 @@ class DashboardService:
         # Global participation rate for sessions (%), computed at read time.
         participation_rate = _participation_rate(self.db)
         
-        # Upcoming sessions (next 2-3, all upcoming sessions, not just registered)
+        # Next sessions (EM-025): ongoing and upcoming, status computed in Paris time.
         # Eager load location to avoid N+1 queries
         upcoming_sessions = self.db.query(Session).options(
             joinedload(Session.location)
         ).filter(
-            status_is(UPCOMING)
+            or_(status_is(ONGOING), status_is(UPCOMING))
         ).order_by(Session.date.asc(), Session.start_time.asc()).limit(3).all()
         registered_counts = _registration_counts(self.db, [s.id for s in upcoming_sessions])
         
@@ -138,124 +139,10 @@ class DashboardService:
                 "status": session_status(session)
             })
         
-        # Active polls (status: 'active')
-        # Eager load questions, options, and votes to avoid N+1 queries
-        active_polls = self.db.query(Poll).options(
-            joinedload(Poll.questions).joinedload(PollQuestion.options),
-            joinedload(Poll.votes)
-        ).filter(
-            Poll.status == "active"
-        ).order_by(Poll.created_at.desc()).all()
-        
-        # Get all poll IDs for batch user vote lookup (keep as UUIDs for query)
-        poll_ids = [p.id for p in active_polls]
-        
-        # Batch query all user votes for these polls
-        user_votes_by_poll = {}
-        if poll_ids and user_id:
-            # Convert user_id to UUID if it's a string
-            from uuid import UUID as UUIDType
-            user_uuid = UUIDType(user_id) if isinstance(user_id, str) else user_id
-            
-            user_votes = self.db.query(PollVote).join(PollOption).filter(
-                and_(
-                    PollVote.poll_id.in_(poll_ids),
-                    PollVote.user_id == user_uuid
-                )
-            ).options(
-                joinedload(PollVote.option)
-            ).all()
-            
-            # Group votes by poll_id and question_id
-            for vote in user_votes:
-                poll_id_str = str(vote.poll_id)
-                question_id_str = str(vote.question_id)
-                if poll_id_str not in user_votes_by_poll:
-                    user_votes_by_poll[poll_id_str] = {}
-                if question_id_str not in user_votes_by_poll[poll_id_str]:
-                    user_votes_by_poll[poll_id_str][question_id_str] = []
-                user_votes_by_poll[poll_id_str][question_id_str].append({
-                    "optionId": str(vote.option_id),
-                    "optionLabel": vote.option.label if vote.option else None,
-                    "votedAt": vote.voted_at.isoformat() if vote.voted_at else None
-                })
-        
-        # Calculate total members once
-        total_members = active_members
-        
-        # Batch calculate unique voters for all polls at once
-        from sqlalchemy import distinct
-        voter_counts = self.db.query(
-            PollVote.poll_id,
-            func.count(distinct(PollVote.user_id)).label('voter_count')
-        ).filter(
-            PollVote.poll_id.in_(poll_ids)
-        ).group_by(PollVote.poll_id).all()
-        
-        voter_counts_dict = {str(poll_id): count for poll_id, count in voter_counts}
-        
-        # Build polls list
-        active_polls_list = []
-        today = date.today()
-        for poll in active_polls:
-            poll_id_str = str(poll.id)
-            
-            # Get unique voters count from batch query
-            unique_voters = voter_counts_dict.get(poll_id_str, 0)
-            
-            # Calculate participation
-            participation = None
-            if total_members > 0 and unique_voters > 0:
-                participation = float((unique_voters / total_members) * 100)
-            
-            # Get user's vote for this poll (first question only for dashboard)
-            user_vote = None
-            if poll_id_str in user_votes_by_poll and poll.questions:
-                first_question_id = str(poll.questions[0].id)
-                if first_question_id in user_votes_by_poll[poll_id_str]:
-                    votes = user_votes_by_poll[poll_id_str][first_question_id]
-                    if votes:
-                        first_question = poll.questions[0]
-                        if first_question.single_response:
-                            user_vote = votes[0] if votes else None
-                        else:
-                            user_vote = votes
-            
-            # Calculate days left
-            days_left = None
-            if poll.end_date:
-                days_left = (poll.end_date - today).days
-            
-            # Get first question text for display
-            first_question_text = poll.questions[0].question if poll.questions else None
-            
-            active_polls_list.append({
-                "id": poll_id_str,
-                "title": poll.title,
-                "question": first_question_text,
-                "status": poll.status,
-                "totalResponses": unique_voters,
-                "totalMembers": total_members,
-                "participation": participation,
-                "daysLeft": days_left,
-                "userVote": user_vote
-            })
-        
-        # Recent resources (latest 3-5 approved resources)
-        recent_resources = self.db.query(Resource).filter(
-            Resource.status == "approved"
-        ).order_by(Resource.created_at.desc()).limit(5).all()
-        
-        recent_resources_list = []
-        for resource in recent_resources:
-            recent_resources_list.append({
-                "id": str(resource.id),
-                "title": resource.title,
-                "type": resource.type,
-                "category": resource.category,
-                "createdAt": resource.created_at.isoformat() if resource.created_at else None
-            })
-        
+        # Active polls and latest resources (EM-025, app/services/member_home.py)
+        active_polls_list = active_polls(self.db, user_id, active_members)
+        recent_resources_list = recent_resources(self.db)
+
         # Theme window status
         from app.services.theme_service import ThemeService
         theme_service = ThemeService(self.db)
@@ -278,6 +165,8 @@ class DashboardService:
             "activePolls": active_polls_list,
             "recentResources": recent_resources_list,
             "themeWindow": theme_window,
+            # Quick actions that depend on the member's rights (EM-025, EM-021).
+            "quickActions": publication_rights(self.db, self.db.query(User).filter(User.id == user_id).first()),
             "awards": AwardService(self.db).get_dashboard_summary(user_id)
         }
         return result
