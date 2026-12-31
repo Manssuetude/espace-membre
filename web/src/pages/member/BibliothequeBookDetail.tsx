@@ -13,80 +13,19 @@ import {
   useUpdateLibraryBook,
   useUpdateLibraryBookAvailability,
 } from "../../services/hooks/useLibrary";
-import { LibraryBookCategory, LibraryBookRequest } from "../../types/bibliotheque";
+import { LibraryBookRequest } from "../../types/bibliotheque";
+import { getLibraryCategoryLabel, getLibraryStatusLabel } from "../../utils/libraryUtils";
+
 import {
-  LIBRARY_BOOK_CATEGORY_OPTIONS,
-  getLibraryCategoryLabel,
-  getLibraryStatusLabel,
-} from "../../utils/libraryUtils";
-import Dropdown from "../../components/Dropdown";
-
-const statusColorMap: Record<string, string> = {
-  available: "bg-green-100 text-green-700 border border-green-200",
-  loaned: "bg-amber-100 text-amber-700 border border-amber-200",
-  paused: "bg-gray-200 text-gray-700 border border-gray-300",
-  queued: "bg-blue-100 text-blue-700 border border-blue-200",
-  offered: "bg-emerald-100 text-emerald-700 border border-emerald-200",
-  accepted: "bg-indigo-100 text-indigo-700 border border-indigo-200",
-  expired: "bg-gray-200 text-gray-700 border border-gray-300",
-  cancelled: "bg-red-100 text-red-700 border border-red-200",
-  fulfilled: "bg-purple-100 text-purple-700 border border-purple-200",
-};
-
-const formatDateTime = (value?: string | null) => {
-  if (!value) return "Non défini";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("fr-FR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-const getOfferCountdown = (offerExpiresAt?: string | null) => {
-  if (!offerExpiresAt) return null;
-  const diff = new Date(offerExpiresAt).getTime() - Date.now();
-  if (diff <= 0) return "Expiré";
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  return `Expire dans ${hours}h ${minutes}m`;
-};
-
-const getBookImageUrl = (imageUrl?: string | null) => {
-  if (!imageUrl) return "/logo.png";
-  if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) return imageUrl;
-  const backend = import.meta.env.VITE_BACKEND_URL || "";
-  const normalized = imageUrl.startsWith("./") ? imageUrl.slice(1) : imageUrl;
-  return `${backend}${normalized.startsWith("/") ? normalized : `/${normalized}`}`;
-};
-
-const getMemberDisplayName = (member?: { name?: string; firstName?: string; lastName?: string; email?: string }) => {
-  return member?.name || `${member?.firstName || ""} ${member?.lastName || ""}`.trim() || member?.email || "Membre";
-};
-
-const getAvailabilityModeLabel = (mode?: string | null) => {
-  if (!mode) return null;
-  const labels: Record<string, string> = {
-    always: "Toujours disponible",
-    from_date: "Disponible à partir d’une date",
-    paused: "En pause",
-  };
-  return labels[mode] || mode;
-};
-
-interface EditBookFormState {
-  title: string;
-  author: string;
-  category: LibraryBookCategory | "";
-  description: string;
-  language: string;
-  defaultLoanDays: number;
-  pageCount: number | "";
-  image: File | null;
-}
+  EditBookFormState,
+  formatDateTime,
+  getAvailabilityModeLabel,
+  getBookImageUrl,
+  getMemberDisplayName,
+  statusColorMap,
+} from "../../components/member/library/bookDetail";
+import BookDetailEditForm from "../../components/member/library/BookDetailEditForm";
+import BookDetailRequests from "../../components/member/library/BookDetailRequests";
 
 const BibliothequeBookDetail = () => {
   const { id = "" } = useParams();
@@ -313,117 +252,13 @@ const BibliothequeBookDetail = () => {
             </div>
 
             {showEditForm && isOwner && (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  handleUpdateBook();
-                }}
-                className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-blue-900">Modifier le livre</h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowEditForm(false)}
-                    className="text-xs text-blue-700 hover:underline"
-                  >
-                    Fermer
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <input
-                    value={editBookForm.title}
-                    onChange={(event) => setEditBookForm((prev) => ({ ...prev, title: event.target.value }))}
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
-                    placeholder="Titre"
-                    required
-                  />
-                  <input
-                    value={editBookForm.author}
-                    onChange={(event) => setEditBookForm((prev) => ({ ...prev, author: event.target.value }))}
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
-                    placeholder="Auteur"
-                    required
-                  />
-                  <Dropdown
-                    options={LIBRARY_BOOK_CATEGORY_OPTIONS}
-                    value={editBookForm.category}
-                    onChange={(event) =>
-                      setEditBookForm((prev) => ({
-                        ...prev,
-                        category: (event.target.value as LibraryBookCategory | "") || "",
-                      }))
-                    }
-                    placeholder="Catégorie"
-                    className="w-full"
-                  />
-                  <input
-                    value={editBookForm.language}
-                    onChange={(event) => setEditBookForm((prev) => ({ ...prev, language: event.target.value }))}
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
-                    placeholder="Langue"
-                  />
-                  <input
-                    type="number"
-                    min={7}
-                    max={90}
-                    value={editBookForm.defaultLoanDays}
-                    onChange={(event) =>
-                      setEditBookForm((prev) => ({
-                        ...prev,
-                        defaultLoanDays: Math.max(7, Math.min(90, Number(event.target.value) || 21)),
-                      }))
-                    }
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
-                    placeholder="Durée de prêt"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    value={editBookForm.pageCount}
-                    onChange={(event) =>
-                      setEditBookForm((prev) => ({
-                        ...prev,
-                        pageCount: event.target.value === "" ? "" : Number(event.target.value),
-                      }))
-                    }
-                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white"
-                    placeholder="Nombre de pages"
-                  />
-                </div>
-
-                <textarea
-                  value={editBookForm.description}
-                  onChange={(event) => setEditBookForm((prev) => ({ ...prev, description: event.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white min-h-[96px]"
-                  placeholder="Description"
-                />
-
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(event) => setEditBookForm((prev) => ({ ...prev, image: event.target.files?.[0] || null }))}
-                  className="w-full text-sm text-gray-600"
-                />
-
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowEditForm(false)}
-                    className="px-3 py-2 rounded-lg text-sm bg-gray-100 text-gray-700"
-                  >
-                    Annuler
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-3 py-2 rounded-lg text-sm bg-blue-600 text-white disabled:opacity-60"
-                    disabled={updateBookMutation.isPending}
-                  >
-                    Enregistrer
-                  </button>
-                </div>
-              </form>
+              <BookDetailEditForm
+                editBookForm={editBookForm}
+                setEditBookForm={setEditBookForm}
+                setShowEditForm={setShowEditForm}
+                handleUpdateBook={handleUpdateBook}
+                updateBookMutation={updateBookMutation}
+              />
             )}
 
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -473,93 +308,19 @@ const BibliothequeBookDetail = () => {
           ) : visibleRequests.length === 0 ? (
             <p className="text-sm text-gray-500">Aucune demande pour ce livre.</p>
           ) : (
-            <div className="space-y-3">
-              {visibleRequests.map((request) => {
-                const countdown = getOfferCountdown(request.offerExpiresAt);
-                const requestOwnerId = request.ownerId || request.owner?.id || request.book?.ownerId;
-                const canCreateLoan = request.status === "accepted" && (isOwner || requestOwnerId === user?.id);
-                const isRequester = (request.borrowerId || request.requesterId) === user?.id;
-                const dueDays = dueDaysByRequest[request.id] || book.defaultLoanDays || 21;
-                const borrowerName = getMemberDisplayName(request.borrower || request.requester);
-
-                return (
-                  <div key={request.id} className="p-4 rounded-xl border border-gray-200 bg-gray-50">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                      <div>
-                        <p className="font-medium text-gray-900">{borrowerName}</p>
-                        <p className="text-xs text-gray-500">Demande le {formatDateTime(request.createdAt)}</p>
-                        {countdown && <p className="text-xs text-amber-700 mt-1">{countdown}</p>}
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-medium ${statusColorMap[request.status] || "bg-gray-100 text-gray-700"}`}
-                      >
-                        {getLibraryStatusLabel(request.status)}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-2 items-center">
-                      {request.status === "offered" && isRequester && (
-                        <button
-                          onClick={() => acceptRequestMutation.mutate(request.id)}
-                          className="px-3 py-1.5 rounded-lg text-xs bg-green-100 text-green-700"
-                        >
-                          Accepter l'offre
-                        </button>
-                      )}
-
-                      {(isRequester || isOwner || isAdmin) &&
-                        ["queued", "offered", "accepted"].includes(request.status) && (
-                          <button
-                            onClick={() => cancelRequestMutation.mutate(request.id)}
-                            className="px-3 py-1.5 rounded-lg text-xs bg-red-100 text-red-700"
-                          >
-                            Annuler
-                          </button>
-                        )}
-
-                      {isAdmin && ["queued", "offered"].includes(request.status) && (
-                        <button
-                          onClick={() => expireRequestMutation.mutate(request.id)}
-                          className="px-3 py-1.5 rounded-lg text-xs bg-gray-200 text-gray-700"
-                        >
-                          Forcer expiration
-                        </button>
-                      )}
-
-                      {canCreateLoan && (
-                        <>
-                          <label className="text-xs text-gray-600">Durée (échéance finalisée à l'activation)</label>
-                          <input
-                            type="number"
-                            min={7}
-                            max={90}
-                            value={dueDays}
-                            onChange={(e) =>
-                              setDueDaysByRequest((prev) => ({
-                                ...prev,
-                                [request.id]: Math.max(7, Math.min(90, Number(e.target.value) || 21)),
-                              }))
-                            }
-                            className="w-20 px-2 py-1 border border-gray-300 rounded text-xs"
-                          />
-                          <button
-                            onClick={() =>
-                              createLoanMutation.mutate({
-                                requestId: request.id,
-                                data: { plannedStartAt: new Date().toISOString(), dueDays },
-                              })
-                            }
-                            className="px-3 py-1.5 rounded-lg text-xs bg-indigo-100 text-indigo-700"
-                          >
-                            Créer prêt
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <BookDetailRequests
+              user={user}
+              isAdmin={isAdmin}
+              isOwner={isOwner}
+              book={book}
+              dueDaysByRequest={dueDaysByRequest}
+              setDueDaysByRequest={setDueDaysByRequest}
+              visibleRequests={visibleRequests}
+              acceptRequestMutation={acceptRequestMutation}
+              cancelRequestMutation={cancelRequestMutation}
+              expireRequestMutation={expireRequestMutation}
+              createLoanMutation={createLoanMutation}
+            />
           )}
         </section>
       )}
