@@ -19,7 +19,7 @@ public,otps,"Existante, modifiée",locked_until,timestamptz,Non,,,,Blocage aprè
 public,otps,"Existante, modifiée",code,varchar,Non,,Supprimée à la MEP,,Ancien code en clair (v1),Non,EM
 public,commissions,"Existante, modifiée",kind,text,Oui,'commission',"CHECK kind IN ('commission','bureau') ; une seule ligne bureau",,Le Bureau existe comme une commission pour recevoir les dépenses générales,Non,EB
 public,commissions,"Existante, modifiée",leader_id,uuid,Non,,"Plus lue ni écrite par l'EM (EB-116) : recopiée dans commission_members.role = leader, gardée pour une migration de l'EB, supprimée après la MEP",public.users.id,Ancien responsable unique,Non,EB
-public,commissions,"Existante, modifiée",applications_open,boolean,Oui,true,,,"Candidatures ouvertes (EB-010). Pas encore lue par l'EM (EM-015)",Non,EB
+public,commissions,"Existante, modifiée",applications_open,boolean,Oui,true,,,"Candidatures ouvertes (EB-010). Lue par l'EM : une candidature est refusée si false (EM-015)",Non,EB
 public,commissions,"Existante, modifiée",whatsapp_url,text,Non,,,,"Lien du groupe WhatsApp (EB-010). Jamais montré aux non-membres ; pas encore renvoyé par l'API de l'EM (EM-015)",Non,EB
 public,commissions,"Existante, modifiée",drive_url,text,Non,,,,Lien du dossier Drive de la commission (EB-010),Non,EB
 public,commissions,"Existante, modifiée",google_group_email,text,Non,,,,Adresse du groupe Google de la commission (EB-010),Non,EB
