@@ -3,9 +3,9 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.database import get_db
-from app.dependencies import get_current_user, get_current_admin, get_optional_user
-from app.schemas.poll import CreatePollRequest, UpdatePollRequest, PollResponse, VoteRequest, VoteResponse
-from app.schemas.common import APIResponse, PaginatedResponse
+from app.dependencies import get_current_user
+from app.schemas.poll import VoteRequest
+from app.schemas.common import APIResponse
 from app.services.poll_service import PollAnswerRefused, PollService
 
 router = APIRouter()
@@ -58,51 +58,6 @@ async def get_poll(
     return APIResponse(
         success=True,
         data=poll.model_dump()
-    )
-
-
-@router.post("", response_model=APIResponse)
-async def create_poll(
-    data: CreatePollRequest,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Create a new poll (Admin only).
-    """
-    service = PollService(db)
-    poll = service.create_poll(data)
-    
-    return APIResponse(
-        success=True,
-        data=poll.model_dump(),
-        message="Sondage créé avec succès"
-    )
-
-
-@router.patch("/{poll_id}", response_model=APIResponse)
-async def update_poll(
-    poll_id: str,
-    data: UpdatePollRequest,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Update poll (Admin only).
-    """
-    service = PollService(db)
-    poll = service.update_poll(poll_id, data)
-    
-    if not poll:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Poll not found"
-        )
-    
-    return APIResponse(
-        success=True,
-        data=poll.model_dump(),
-        message="Sondage mis à jour avec succès"
     )
 
 
@@ -166,82 +121,4 @@ async def vote_on_poll(
         message="Votes enregistrés avec succès"
     )
 
-
-@router.post("/{poll_id}/close", response_model=APIResponse)
-async def close_poll(
-    poll_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Close a poll by setting status to completed (Admin only).
-    This prevents further voting on the poll.
-    """
-    service = PollService(db)
-    poll = service.close_poll(poll_id)
-    
-    if not poll:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Poll not found"
-        )
-    
-    return APIResponse(
-        success=True,
-        data=poll.model_dump(),
-        message="Sondage fermé avec succès"
-    )
-
-
-@router.post("/{poll_id}/remind", response_model=APIResponse)
-async def remind_poll_voters(
-    poll_id: str,
-    sessionOnly: bool = Query(False, description="If true and poll is linked to a session, only notify registered users"),
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Send reminder emails to members who haven't voted on a poll (Admin only).
-    
-    - If sessionOnly=true and poll is linked to a session, only notifies users registered for that session
-    - Otherwise, notifies all active members who haven't voted
-    """
-    service = PollService(db)
-    try:
-        result = service.send_poll_reminders(poll_id, session_only=sessionOnly)
-        
-        return APIResponse(
-            success=True,
-            data=result,
-            message=f"Rappels envoyés : {result['emailsSent']} email(s) envoyé(s), {result['emailsFailed']} échec(s)"
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
-
-
-@router.delete("/{poll_id}", response_model=APIResponse)
-async def delete_poll(
-    poll_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Delete poll (Admin only).
-    """
-    service = PollService(db)
-    success = service.delete_poll(poll_id)
-    
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Poll not found"
-        )
-    
-    return APIResponse(
-        success=True,
-        message="Sondage supprimé avec succès"
-    )
 

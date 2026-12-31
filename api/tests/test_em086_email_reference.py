@@ -17,8 +17,6 @@ TO = {"to_email": "toto@example.com", "to_name": "Toto Exemple"}
 
 CASES = {
     "otp": ("send_otp_email", {"otp_code": "123456"}),
-    "rating_reminder": ("send_session_rating_reminder_email", {"session_title": "La liberté", "session_date": "12/01/2027", "session_id": "s-1"}),
-    "rating_reminder_no_date": ("send_session_rating_reminder_email", {"session_title": "La liberté", "session_date": None, "session_id": "s-1"}),
     "feedback": ("send_feedback_created_email", {"subject_line": "Une idée", "category": "suggestion", "feedback_type": "idea", "rating": 4}),
     "feedback_no_rating": ("send_feedback_created_email", {"subject_line": "Une idée", "category": "suggestion", "feedback_type": "idea", "rating": None}),
     "questionnaire": ("send_questionnaire_published_email", {"questionnaire_title": "Bilan", "end_date": "31/01/2027"}),
@@ -26,8 +24,6 @@ CASES = {
     "theme_window_opened": ("send_theme_window_opened_email", {"end_date": "15/01/2027"}),
     "theme_window_closed": ("send_theme_window_closed_email", {}),
     "theme_poll": ("send_theme_poll_created_email", {"poll_title": "Vote", "poll_question": "Quel thème ?"}),
-    "poll_created": ("send_poll_created_email", {"poll_title": "Sondage", "poll_question": "Quelle date ?", "end_date": "20/01/2027"}),
-    "poll_reminder": ("send_poll_reminder_email", {"poll_title": "Sondage", "poll_question": "Quelle date ?", "end_date": "20/01/2027"}),
     "award_teasing": ("send_award_teasing_started_email", {"test_mode": False, "test_note": None}),
     "award_teasing_test": ("send_award_teasing_started_email", {"test_mode": True, "test_note": "Essai"}),
     "award_nominations": ("send_award_nominations_open_email", {"nomination_end_date": "10/02/2027", "test_mode": False, "test_note": None}),

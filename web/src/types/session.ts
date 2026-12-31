@@ -87,27 +87,3 @@ export interface GroupMember {
   avatar?: string;
   isLeader?: boolean;
 }
-
-export interface CreateSessionRequest {
-  title: string;
-  description?: string;
-  theme?: string;
-  type: "workshop" | "conference" | "group" | "individual";
-  date?: string;
-  startTime?: string;
-  endTime?: string;
-  locationId?: string;
-  isOnline: boolean;
-  maxParticipants: number;
-  objectives?: string[];
-}
-
-export interface UpdateSessionRequest extends Partial<CreateSessionRequest> {
-  status?: Session["status"];
-}
-
-export interface CreateGroupRequest {
-  numberOfGroups: number;
-  isRandom?: boolean;
-  assignments?: { [memberId: string]: number };
-}

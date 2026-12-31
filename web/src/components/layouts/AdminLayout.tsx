@@ -6,11 +6,6 @@ import { usePageTitle } from "../../contexts/PageTitleContext";
 
 const pageTitles: Record<string, { title: string; subtitle: string }> = {
   "/admin": { title: "Tableau de bord administrateur", subtitle: "Gérez votre association efficacement" },
-  "/admin/sessions": {
-    title: "Gestion des Sessions",
-    subtitle: "Organisez et gérez les sessions de votre association",
-  },
-  "/admin/sondages": { title: "Gestion des Sondages", subtitle: "Créez et gérez les sondages de votre association" },
   "/admin/themes": { title: "Gestion des thèmes", subtitle: "Gérez les propositions et validez les nouveaux thèmes" },
   "/admin/ressources": { title: "Gestion des Ressources", subtitle: "Organisez et validez les ressources partagées" },
   "/admin/ressources/past": {
@@ -37,22 +32,6 @@ const getPageInfo = (pathname: string) => {
     return pageTitles[pathname];
   }
   // Check for nested routes
-  if (pathname.startsWith("/admin/sessions/") && pathname !== "/admin/sessions/create") {
-    // Return default - will be overridden by usePageTitle if set
-    return { title: "Détail de la session", subtitle: "Informations sur la session" };
-  }
-  if (pathname.startsWith("/admin/sondages/") && pathname !== "/admin/sondages/create") {
-    return {
-      title: "Sélection du thème de la prochaine session",
-      subtitle: "Sondage actif depuis le 15 novembre 2024",
-    };
-  }
-  if (pathname === "/admin/sessions/create") {
-    return { title: "Créer une session", subtitle: "Créez une nouvelle session pour votre association" };
-  }
-  if (pathname === "/admin/sondages/create") {
-    return { title: "Créer un sondage", subtitle: "Créez un nouveau sondage pour votre association" };
-  }
   if (pathname === "/admin/ressources/add") {
     return { title: "Ajouter une ressource", subtitle: "Ajoutez une nouvelle ressource à votre association" };
   }

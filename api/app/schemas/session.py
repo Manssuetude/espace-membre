@@ -123,10 +123,3 @@ class RateSessionRequest(BaseModel):
         populate_by_name = True
 
 
-class UpdateAttendanceRequest(BaseModel):
-    """Schema for marking attendance (admin)"""
-    attended: bool = Field(True, description="Mark whether the user attended the session")
-    
-    class Config:
-        populate_by_name = True
-

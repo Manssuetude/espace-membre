@@ -1,11 +1,9 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import Optional
-from datetime import datetime
 
 from app.models.location import Location
-from app.models.session import Session as SessionModel
-from app.schemas.location import CreateLocationRequest, UpdateLocationRequest, LocationResponse
+from app.schemas.location import LocationResponse
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache
 
@@ -13,10 +11,6 @@ from app.core.cache import list_cache
 class LocationService:
     def __init__(self, db: Session):
         self.db = db
-    
-    def _invalidate_cache(self):
-        """Invalidate all location-related caches"""
-        list_cache.invalidate_pattern("locations_list")
     
     def get_locations(
         self,
@@ -64,69 +58,6 @@ class LocationService:
         if not location:
             return None
         return self._location_to_dict(location)
-    
-    def create_location(self, data: CreateLocationRequest) -> LocationResponse:
-        """Create a new location (Admin only)"""
-        location = Location(
-            name=data.name,
-            address=data.address,
-            instructions=data.instructions,
-            latitude=data.latitude,
-            longitude=data.longitude,
-            google_place_id=data.googlePlaceId
-        )
-        self.db.add(location)
-        self.db.commit()
-        self.db.refresh(location)
-        self._invalidate_cache()
-        return self._location_to_dict(location)
-    
-    def update_location(
-        self,
-        location_id: str,
-        data: UpdateLocationRequest
-    ) -> Optional[LocationResponse]:
-        """Update location (Admin only)"""
-        location = self.db.query(Location).filter(Location.id == location_id).first()
-        if not location:
-            return None
-        
-        if data.name is not None:
-            location.name = data.name
-        if data.address is not None:
-            location.address = data.address
-        if data.instructions is not None:
-            location.instructions = data.instructions
-        if data.latitude is not None:
-            location.latitude = data.latitude
-        if data.longitude is not None:
-            location.longitude = data.longitude
-        if data.googlePlaceId is not None:
-            location.google_place_id = data.googlePlaceId
-        
-        location.updated_at = datetime.utcnow()
-        self.db.commit()
-        self.db.refresh(location)
-        self._invalidate_cache()
-        return self._location_to_dict(location)
-    
-    def delete_location(self, location_id: str) -> bool:
-        """Delete location (Admin only)"""
-        location = self.db.query(Location).filter(Location.id == location_id).first()
-        if not location:
-            return False
-        
-        self.db.delete(location)
-        self.db.commit()
-        self._invalidate_cache()
-        return True
-    
-    def is_location_in_use(self, location_id: str) -> bool:
-        """Check if location is used by any sessions"""
-        count = self.db.query(SessionModel).filter(
-            SessionModel.location_id == location_id
-        ).count()
-        return count > 0
     
     def _location_to_dict(self, location: Location) -> LocationResponse:
         """Convert Location model to LocationResponse"""

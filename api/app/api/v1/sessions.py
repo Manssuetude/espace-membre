@@ -4,17 +4,9 @@ from typing import Optional
 from datetime import date
 
 from app.database import get_db
-from app.dependencies import get_current_user, get_current_admin, get_optional_user, get_current_user_for_rating
-from app.schemas.session import (
-    CreateSessionRequest,
-    UpdateSessionRequest,
-    SessionResponse,
-    WorkGroupCreateRequest,
-    WorkGroupResponse,
-    RateSessionRequest,
-    UpdateAttendanceRequest,
-)
-from app.schemas.common import APIResponse, PaginatedResponse
+from app.dependencies import get_current_user, get_current_user_for_rating
+from app.schemas.session import RateSessionRequest
+from app.schemas.common import APIResponse
 from app.services.session_service import RegistrationRefused, SessionService
 from app.core.exceptions import ForbiddenException
 
@@ -91,102 +83,6 @@ async def get_session(
     )
 
 
-@router.post("", response_model=APIResponse)
-async def create_session(
-    data: CreateSessionRequest,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Create a new session (Admin only).
-    """
-    service = SessionService(db)
-    session = service.create_session(data, str(current_user.id))
-    
-    return APIResponse(
-        success=True,
-        data=session.model_dump(),
-        message="Session créée avec succès"
-    )
-
-
-@router.patch("/{session_id}", response_model=APIResponse)
-async def update_session(
-    session_id: str,
-    data: UpdateSessionRequest,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Update session (Admin only).
-    """
-    service = SessionService(db)
-    user_id = str(current_user.id) if current_user else None
-    session = service.update_session(session_id, data, user_id=user_id)
-    
-    if not session:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Session not found"
-        )
-    
-    return APIResponse(
-        success=True,
-        data=session.model_dump(),
-        message="Session mise à jour avec succès"
-    )
-
-
-@router.post("/{session_id}/cancel", response_model=APIResponse)
-async def cancel_session(
-    session_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Cancel a session by setting status to cancelled (Admin only).
-    This preserves the session data (unlike delete).
-    """
-    service = SessionService(db)
-    session = service.cancel_session(session_id)
-    
-    if not session:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Session not found"
-        )
-    
-    return APIResponse(
-        success=True,
-        data=session.model_dump(),
-        message="Session annulée avec succès"
-    )
-
-
-@router.delete("/{session_id}", response_model=APIResponse)
-async def delete_session(
-    session_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Delete session (Admin only).
-    """
-    service = SessionService(db)
-    success = service.delete_session(session_id)
-    
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Session not found"
-        )
-    
-    return APIResponse(
-        success=True,
-        message="Session supprimée avec succès"
-    )
-
-
 @router.post("/{session_id}/register", response_model=APIResponse)
 async def register_for_session(
     session_id: str,
@@ -260,55 +156,6 @@ async def rate_session(
     )
 
 
-@router.post("/{session_id}/attendance/{user_id}", response_model=APIResponse)
-async def set_session_attendance(
-    session_id: str,
-    user_id: str,
-    data: UpdateAttendanceRequest,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin),
-):
-    """
-    Mark a user's attendance for a session (Admin only).
-    - This controls whether the user is allowed to rate the session.
-    - The attendance rate is computed at read time (EM-016): nothing is written on the session.
-    - If marking present and user is not registered, creates a registration automatically.
-    """
-    service = SessionService(db)
-    success = service.set_attendance(session_id, user_id, data.attended)
-    
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot update attendance: session not found, or cannot mark absent a user who is not registered"
-        )
-    
-    return APIResponse(
-        success=True,
-        message="Présence mise à jour avec succès"
-    )
-
-
-@router.post("/{session_id}/groups", response_model=APIResponse)
-async def create_work_groups(
-    session_id: str,
-    data: WorkGroupCreateRequest,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Create work groups for a session (Admin only).
-    """
-    service = SessionService(db)
-    groups = service.create_work_groups(session_id, data)
-    
-    return APIResponse(
-        success=True,
-        data=groups,
-        message="Groupes créés avec succès"
-    )
-
-
 @router.get("/{session_id}/groups", response_model=APIResponse)
 async def get_session_groups(
     session_id: str,
@@ -330,43 +177,3 @@ async def get_session_groups(
     )
 
 
-@router.post("/{session_id}/remind-ratings", response_model=APIResponse)
-async def remind_session_ratings_for_session(
-    session_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin),
-):
-    """
-    Send rating reminder emails for a single completed session (Admin only).
-    
-    Rules:
-    - Session must exist and have status 'completed'
-    - Only attendees (attended = true) without a rating are notified
-    - Can only be called once per session (subsequent calls will fail)
-    """
-    service = SessionService(db)
-    result = service.send_session_rating_reminder_for_session(session_id)
-
-    if result is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Session not found",
-        )
-
-    if result.get("invalidStatus"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot send reminder: session must be completed",
-        )
-
-    if result.get("alreadySent"):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Rating reminder has already been sent for this session",
-        )
-
-    return APIResponse(
-        success=True,
-        data=result,
-        message="Rappels d'évaluation de session envoyés",
-    )

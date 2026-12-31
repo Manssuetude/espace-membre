@@ -1,19 +1,15 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_, func, text
-from typing import Optional, List, Dict
+from typing import Optional, List
 from datetime import datetime, date, time, timezone, timedelta
 import random
-import string
 
-from app.models.session import Session, SessionObjective, SessionRegistration
-from app.models.work_group import WorkGroup, WorkGroupMember
+from app.models.session import Session, SessionRegistration
+from app.models.work_group import WorkGroup
 from app.models.user import User
 from app.schemas.session import (
-    CreateSessionRequest,
-    UpdateSessionRequest,
     SessionResponse,
     SessionDetailResponse,
-    WorkGroupCreateRequest,
     WorkGroupResponse
 )
 from app.schemas.common import PaginatedResponse
@@ -22,7 +18,6 @@ from app.services.em_parameters import get_parameter
 from app.services.session_cancellations import cancellation_reason
 from app.services.presence import is_present, present_pairs, registration_is_present
 from app.core.audit_context import set_audit_reason
-from app.services.bulk_email_service import BulkEmailService
 from app.services.session_status import (
     CANCELLED,
     COMPLETED,
@@ -236,219 +231,6 @@ class SessionService:
             return result
         return self._session_to_dict(session, user_id=user_id, include_ratings=include_ratings)
     
-    def create_session(self, data: CreateSessionRequest, created_by: str) -> SessionResponse:
-        """Create a new session (Admin only)"""
-        # Get count of active members at creation time
-        active_members_count = self.db.query(User).filter(
-            User.status == "active",
-            User.role != "guest"
-        ).count()
-        
-        session = Session(
-            title=data.title,
-            description=data.description,
-            theme=data.theme,
-            type=data.type,
-            date=data.date,
-            start_time=data.startTime,
-            end_time=data.endTime,
-            location_id=data.locationId,
-            is_online=data.isOnline,
-            max_participants=data.maxParticipants,
-            active_members_at_creation=active_members_count,  # Store active members count at creation
-            # Stored once, never recomputed: the status is computed at read time (session_status).
-            status="upcoming"
-        )
-        
-        # Add objectives
-        if data.objectives:
-            for idx, obj in enumerate(data.objectives):
-                session.objectives.append(
-                    SessionObjective(
-                        objective=obj,
-                        order_index=idx
-                    )
-                )
-        
-        self.db.add(session)
-        self.db.commit()
-        self.db.refresh(session)
-        
-        # Invalidate caches
-        self._invalidate_cache()
-        
-        return self._session_to_dict(session, user_id=created_by)
-    
-    def update_session(
-        self,
-        session_id: str,
-        data: UpdateSessionRequest,
-        user_id: Optional[str] = None
-    ) -> Optional[SessionResponse]:
-        """Update session (Admin only)"""
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
-            return None
-        
-        if data.title is not None:
-            session.title = data.title
-        if data.description is not None:
-            session.description = data.description
-        if data.theme is not None:
-            session.theme = data.theme
-        if data.type is not None:
-            session.type = data.type
-        if data.date is not None:
-            session.date = data.date
-        if data.startTime is not None:
-            session.start_time = data.startTime
-        if data.endTime is not None:
-            session.end_time = data.endTime
-        if data.isOnline is not None:
-            session.is_online = data.isOnline
-        if data.maxParticipants is not None:
-            session.max_participants = data.maxParticipants
-        
-        # The status is computed at read time (EM-016). The only status the v1 admin still
-        # writes is the cancellation, until the sessions step of EM-026.
-        if data.status == CANCELLED:
-            session.status = CANCELLED
-        
-        # Handle location
-        if data.locationId is not None:
-            session.location_id = data.locationId
-        
-        # Update objectives
-        if data.objectives is not None:
-            # Delete existing objectives
-            self.db.query(SessionObjective).filter(
-                SessionObjective.session_id == session_id
-            ).delete()
-            # Add new objectives
-            for idx, obj in enumerate(data.objectives):
-                session.objectives.append(
-                    SessionObjective(
-                        objective=obj,
-                        order_index=idx
-                    )
-                )
-        
-        session.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(session)
-        
-        # Invalidate caches
-        self._invalidate_cache()
-        
-        return self._session_to_dict(session, user_id=user_id)
-    
-    def cancel_session(self, session_id: str) -> Optional[SessionResponse]:
-        """Cancel a session by setting status to cancelled.
-
-        The only write of public.sessions.status left in the EM (v1 admin): the Espace
-        Bureau cancels the sessions, and this goes with the sessions step of EM-026.
-        """
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
-            return None
-        
-        session.status = "cancelled"
-        session.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(session)
-        
-        # Invalidate caches
-        self._invalidate_cache()
-        
-        return self._session_to_dict(session)
-    
-    def delete_session(self, session_id: str) -> bool:
-        """Delete session (Admin only)"""
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
-            return False
-        
-        self.db.delete(session)
-        self.db.commit()
-        
-        # Invalidate caches
-        self._invalidate_cache()
-        
-        return True
-
-    def send_session_rating_reminder_for_session(self, session_id: str) -> Optional[dict]:
-        """
-        Send rating reminder emails for a single session.
-        - Only allowed once per session (uses Session.rating_reminder_sent flag).
-        - Only completed sessions (computed status, Paris time) are considered.
-        - rating_reminder_sent is the one flag the EM still writes on public.sessions, so
-          that the mail is never sent twice.
-        - Only users who attended and have not yet rated are notified.
-        """
-        from app.models.user import User
-
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
-            return None
-
-        # Only for completed sessions
-        if session_status(session) != COMPLETED:
-            return {"alreadySent": False, "invalidStatus": True}
-
-        # Ensure we only send once
-        if getattr(session, "rating_reminder_sent", False):
-            return {"alreadySent": True}
-
-        regs = self.db.query(SessionRegistration).filter(
-            and_(
-                SessionRegistration.session_id == session.id,
-                registration_is_present(),
-                SessionRegistration.rating.is_(None),
-            )
-        ).all()
-
-        if not regs:
-            # No one to notify, but mark as sent to avoid repeated calls
-            session.rating_reminder_sent = True
-            self.db.commit()
-            return {
-                "alreadySent": False,
-                "emailsSent": 0,
-                "emailsFailed": 0,
-                "attendeesWithoutRating": 0,
-            }
-
-        session_date_str = session.date.strftime("%d/%m/%Y") if session.date else ""
-
-        users = []
-        for reg in regs:
-            user = self.db.query(User).filter(User.id == reg.user_id).first()
-            if user and user.status == "active":
-                users.append(user)
-
-        sent = BulkEmailService().send_to_each(
-            "session_rating_reminder",
-            users,
-            lambda mail, user: mail.send_session_rating_reminder_email(
-                to_email=user.email,
-                to_name=f"{user.first_name} {user.last_name}".strip() or user.email,
-                session_title=session.title,
-                session_date=session_date_str,
-                session_id=str(session.id),
-            ),
-        )
-        emails_sent, emails_failed = sent.sent, sent.failed
-
-        session.rating_reminder_sent = True
-        self.db.commit()
-
-        return {
-            "alreadySent": False,
-            "emailsSent": emails_sent,
-            "emailsFailed": emails_failed,
-            "attendeesWithoutRating": len(regs),
-        }
-    
     def _registration_count(self, session_id) -> int:
         """Registered people, read on session_registrations (app and on_site). The EM never
         writes public.sessions (EB), so the v1 counter sessions.registered is not used."""
@@ -517,41 +299,6 @@ class SessionService:
         self.db.commit()
         self._invalidate_cache()
 
-    def set_attendance(self, session_id: str, user_id: str, attended: bool) -> bool:
-        """Admin: mark or unmark a user's attendance for a session.
-        If marking present and user is not registered, creates a registration automatically."""
-        registration = self.db.query(SessionRegistration).filter(
-            and_(
-                SessionRegistration.session_id == session_id,
-                SessionRegistration.user_id == user_id
-            )
-        ).first()
-        
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
-            return False
-        
-        # If no registration exists and we're marking as attended, create one
-        if not registration:
-            if attended:
-                # Create new registration with attended=True
-                registration = SessionRegistration(
-                    session_id=session_id,
-                    user_id=user_id,
-                    attended=True
-                )
-                self.db.add(registration)
-            else:
-                # Can't mark absent someone who didn't register
-                return False
-        else:
-            # Update existing registration
-            registration.attended = attended
-        
-        self.db.commit()
-        self._invalidate_cache()
-        return True
-    
     def rate_session(self, session_id: str, user_id: str, rating: int, comment: Optional[str] = None) -> None:
         """Give one's opinion on a session (EM-020): optional, anonymous, once.
 
@@ -587,68 +334,6 @@ class SessionService:
         ).scalar()
         return round(float(value), 2) if value is not None else None
 
-    def create_work_groups(
-        self,
-        session_id: str,
-        data: WorkGroupCreateRequest
-    ) -> List[WorkGroupResponse]:
-        """Create work groups for a session"""
-        # Get registered users
-        registrations = self.db.query(SessionRegistration).filter(
-            SessionRegistration.session_id == session_id
-        ).all()
-        
-        if not registrations:
-            return []
-        
-        user_ids = [reg.user_id for reg in registrations]
-        
-        # Delete existing groups
-        self.db.query(WorkGroup).filter(
-            WorkGroup.session_id == session_id
-        ).delete()
-        self.db.commit()
-        
-        # Create groups
-        colors = ["primary", "accent", "secondary", "success"]
-        groups = []
-        
-        for i in range(data.numberOfGroups):
-            letter = string.ascii_uppercase[i]
-            color = colors[i % len(colors)]
-            
-            group = WorkGroup(
-                session_id=session_id,
-                name=f"Groupe {letter}",
-                letter=letter,
-                color=color
-            )
-            self.db.add(group)
-            groups.append(group)
-        
-        self.db.flush()  # Get group IDs
-        
-        # Assign users to groups
-        if data.isRandom:
-            random.shuffle(user_ids)
-        
-        for idx, user_id in enumerate(user_ids):
-            group_index = idx % data.numberOfGroups
-            if data.assignments and str(user_id) in data.assignments:
-                group_index = data.assignments[str(user_id)]
-            
-            member = WorkGroupMember(
-                work_group_id=groups[group_index].id,
-                user_id=user_id,
-                is_leader=(idx % data.numberOfGroups == 0)  # First user in group is leader
-            )
-            self.db.add(member)
-        
-        self.db.commit()
-        
-        # Return groups with members
-        return self.get_session_groups(session_id)
-    
     def get_session_groups(self, session_id: str) -> List[WorkGroupResponse]:
         """Get work groups for a session"""
         groups = self.db.query(WorkGroup).filter(
