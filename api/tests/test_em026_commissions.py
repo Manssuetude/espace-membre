@@ -95,7 +95,8 @@ def test_admin_routes_are_gone(client, db, caller_kind, method, path, body):
 def test_new_application_mail_links_to_the_member_page(client, db, resend):
     leader = make_user(db, role="member")
     applicant = make_user(db, role="member")
-    commission = make_commission(db, leader=leader)
+    commission = make_commission(db)
+    add_row(db, commission, leader, datetime.utcnow(), role="leader")
 
     response = client.post(
         f"/api/v1/commissions/{commission.id}/apply",

@@ -150,9 +150,8 @@ def test_former_member_can_apply_again_and_be_approved(client, db, setup, resend
 
 
 def test_leader_set_by_the_eb_is_seen_by_the_member(client, db, setup):
-    """The EB writes commissions.leader_id and opens a row with role leader."""
+    """The EB opens a row with role leader (EB-116: commissions.leader_id is not read)."""
     _, current, former, commission, former_row = setup
-    db.query(Commission).filter(Commission.id == commission.id).update({"leader_id": former.id})
     add_row(db, commission, former).role = "leader"
     db.commit()
 
@@ -217,11 +216,21 @@ def test_access_kept_after_renaming(client, db):
     assert can_manage_awards(db, manager)
 
 
-def test_leader_with_capability_has_access_without_membership_row(db):
+def test_leader_with_capability_has_access_through_its_leader_row(db):
+    leader = make_user(db, role="member")
+    commission = make_commission(db, name="Animation")
+    add_row(db, commission, leader).role = "leader"
+    db.commit()
+    grant(db, commission)
+    assert can_manage_awards(db, leader)
+
+
+def test_leader_id_alone_no_longer_gives_access(db):
+    """EB-116: commissions.leader_id is not read any more, only the active rows."""
     leader = make_user(db, role="member")
     commission = make_commission(db, name="Animation", leader=leader)
     grant(db, commission)
-    assert can_manage_awards(db, leader)
+    assert not can_manage_awards(db, leader)
 
 
 def test_vie_asso_name_without_capability_has_no_access(client, db):

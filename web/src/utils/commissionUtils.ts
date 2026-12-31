@@ -1,4 +1,8 @@
-import { MyCommissionApplication, MyCommissionApplicationWithSnakeCaseFallback } from "../types/commission";
+import {
+  CommissionUserSummary,
+  MyCommissionApplication,
+  MyCommissionApplicationWithSnakeCaseFallback,
+} from "../types/commission";
 
 /**
  * GET /commissions/me/applications sends its keys in snake_case (aliases of the v1 API):
@@ -45,3 +49,14 @@ export const lastRejectedApplication = (
   const last = mine.reduce((latest, app) => (app.createdAt > latest.createdAt ? app : latest));
   return last.status === "rejected" ? last : null;
 };
+
+/** Names of the active leaders (up to two, EB-116), seat 1 first: « Toto Durand et Titi Martin ». */
+type LeaderEntry = CommissionUserSummary & { first_name?: string; last_name?: string };
+
+export const leaderNames = (commission: { leaders?: LeaderEntry[] }): string =>
+  (commission.leaders ?? [])
+    .map((leader) =>
+      `${leader.firstName || leader.first_name || ""} ${leader.lastName || leader.last_name || ""}`.trim(),
+    )
+    .filter(Boolean)
+    .join(" et ");

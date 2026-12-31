@@ -10,7 +10,7 @@ import {
 import CommissionShowcaseSection from "../../components/member/CommissionShowcaseSection";
 import { useCommissionAwardWins } from "../../services/hooks/useUserAwards";
 import { CommissionDetailWithSnakeCaseFallback, FlexibleMemberEntry } from "../../types/commission";
-import { lastRejectedApplication } from "../../utils/commissionUtils";
+import { lastRejectedApplication, leaderNames } from "../../utils/commissionUtils";
 
 const CommissionDetail = () => {
   const { id } = useParams();
@@ -93,8 +93,8 @@ const CommissionDetail = () => {
   const pendingApp = commissionFallback.myPendingApplication ?? commissionFallback.my_pending_application;
   const isMember = commissionFallback.isMember ?? commissionFallback.is_member ?? false;
   const isLeader = commissionFallback.isLeader ?? commissionFallback.is_leader ?? false;
-  const leaderFirstName = commissionFallback.leader?.firstName || commissionFallback.leader?.first_name || "";
-  const leaderLastName = commissionFallback.leader?.lastName || commissionFallback.leader?.last_name || "";
+  const leaders = commissionFallback.leaders ?? [];
+  const leadersLabel = leaderNames(commissionFallback);
   const createdAt = commissionFallback.createdAt || commissionFallback.created_at || "";
   const updatedAt = commissionFallback.updatedAt || commissionFallback.updated_at || "";
   const isFull = maxMembers !== null && maxMembers !== undefined && memberCount >= maxMembers;
@@ -227,12 +227,12 @@ const CommissionDetail = () => {
             <div className="w-8 h-8 sm:w-10 sm:h-10 bg-yellow-100 rounded-lg flex items-center justify-center flex-shrink-0">
               <i className="fa-solid fa-crown text-yellow-600 text-sm sm:text-base"></i>
             </div>
-            <span className="text-xs sm:text-sm font-medium text-gray-500">Leader</span>
+            <span className="text-xs sm:text-sm font-medium text-gray-500">
+              {leaders.length > 1 ? "Leaders" : "Leader"}
+            </span>
           </div>
-          {commission.leader ? (
-            <p className="font-semibold text-gray-900 text-sm sm:text-base truncate">
-              {leaderFirstName} {leaderLastName}
-            </p>
+          {leadersLabel ? (
+            <p className="font-semibold text-gray-900 text-sm sm:text-base truncate">{leadersLabel}</p>
           ) : (
             <p className="text-gray-400 italic text-sm sm:text-base">Aucun leader assigné</p>
           )}
@@ -317,7 +317,7 @@ const CommissionDetail = () => {
               const lastName = userData.lastName || userData.last_name || "";
               const email = userData.email || "";
               const joinedAt = member.joinedAt || member.joined_at || "";
-              const isLeaderMember = commission.leader?.id === memberId;
+              const isLeaderMember = leaders.some((leader) => leader.id === memberId);
 
               return (
                 <div key={member.id} className="flex items-center gap-3 p-3 sm:p-4 bg-gray-50 rounded-xl">

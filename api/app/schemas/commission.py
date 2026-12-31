@@ -101,7 +101,8 @@ class CommissionSummaryResponse(BaseModel):
     maxMembers: Optional[int] = Field(None, alias="max_members")
     memberCount: int = Field(0, alias="member_count")
     pendingApplicationsCount: int = Field(0, alias="pending_applications_count")
-    leader: Optional[CommissionUserSummary] = None
+    # Active leaders, up to two, seat 1 first (EB-116)
+    leaders: List[CommissionUserSummary] = []
     createdAt: str = Field(..., alias="created_at")
     updatedAt: str = Field(..., alias="updated_at")
     
@@ -117,7 +118,7 @@ class CommissionDetailResponse(CommissionSummaryResponse):
     applications: Optional[List[ApplicationResponse]] = None
     # Whether current user is a member
     isMember: bool = Field(False, alias="is_member")
-    # Whether current user is the leader
+    # Whether current user is one of the leaders
     isLeader: bool = Field(False, alias="is_leader")
     # Current user's pending application (if any)
     myPendingApplication: Optional[ApplicationResponse] = Field(None, alias="my_pending_application")

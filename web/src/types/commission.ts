@@ -58,7 +58,8 @@ export interface Commission {
   maxMembers: number | null;
   memberCount: number;
   pendingApplicationsCount: number;
-  leader: CommissionUserSummary | null;
+  // Active leaders, up to two, seat 1 first (EB-116)
+  leaders: CommissionUserSummary[];
   createdAt: string;
   updatedAt: string;
 }
@@ -112,7 +113,7 @@ export type CommissionWithSnakeCaseFallback = Commission & {
   member_count?: number;
   max_members?: number | null;
   pending_applications_count?: number;
-  leader?: (CommissionUserSummary & { first_name?: string; last_name?: string }) | null;
+  leaders?: (CommissionUserSummary & { first_name?: string; last_name?: string })[];
   created_at?: string;
   updated_at?: string;
 };
