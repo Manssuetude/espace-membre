@@ -8,19 +8,22 @@ import time
 import pytest
 
 from app.services.bulk_email_service import MAX_PER_BATCH, BulkEmailService
-from tests.conftest import auth_headers, make_user
+from tests.conftest import make_user
 
 RESEND_LATENCY = 0.05  # seconds for one simulated call to Resend
 MEMBERS = 40
 
 
-# A grouped mail of the EM sent by a route: the opening of a theme proposal window, to every
-# active member (the poll creation that the first version used left the EM with EM-026).
-GROUPED_ROUTE = "/api/v1/themes/window/open"
+def send_grouped(db):
+    """A grouped mail of the EM with its own choice of recipients: the Awards vote opening, to every
+    active member except guests (the theme window and poll creations used before left with EM-026)."""
+    from app.services.award_service import AwardService
+    from tests.test_awards import get_settings
 
-
-def window_payload():
-    return {"duration": 7}
+    settings = get_settings(db)
+    settings.email_mode = "on"
+    db.commit()
+    return AwardService(db)._send_award_phase_email("vote_open", settings)
 
 
 @pytest.fixture
@@ -30,28 +33,27 @@ def admin_and_members(db):
     return admin, members
 
 
-def test_a_grouped_mail_answers_without_waiting_for_each_mail(client, db, resend, admin_and_members):
+def test_a_grouped_mail_answers_without_waiting_for_each_mail(db, resend, admin_and_members):
     admin, members = admin_and_members
     resend.latency = RESEND_LATENCY
 
     started = time.perf_counter()
-    response = client.post(GROUPED_ROUTE, json=window_payload(), headers=auth_headers(admin))
+    result = send_grouped(db)
     elapsed = time.perf_counter() - started
 
-    assert response.status_code == 200, response.text
+    assert result["sent"] == MEMBERS + 1
     # One call for the whole list, not one per recipient (41 calls = 2 s before EM-012).
     assert len(resend.calls) == 1
     assert len(resend.batch_calls) == 1
     assert elapsed < (MEMBERS + 1) * RESEND_LATENCY / 4
 
 
-def test_each_recipient_is_handled_once(client, db, resend, admin_and_members):
+def test_each_recipient_is_handled_once(db, resend, admin_and_members):
     admin, members = admin_and_members
     guest = make_user(db, role="guest")
     suspended = make_user(db, role="member", status="suspended")
 
-    response = client.post(GROUPED_ROUTE, json=window_payload(), headers=auth_headers(admin))
-    assert response.status_code == 200
+    send_grouped(db)
 
     expected = {admin.email} | {m.email for m in members}
     assert sorted(resend.recipients) == sorted(expected)  # each once
@@ -68,9 +70,7 @@ def test_batches_hold_at_most_100_messages(db, resend):
     result = BulkEmailService().send_to_each(
         "test",
         users,
-        lambda mail, user: mail.send_theme_poll_created_email(
-            to_email=user.email, to_name="Toto Durand", poll_title="T", poll_question="Q"
-        ),
+        lambda mail, user: mail.send_award_vote_open_email(to_email=user.email, to_name="Toto Durand"),
     )
 
     assert [len(call["json"]) for call in resend.batch_calls] == [100, 100, 5]
@@ -81,18 +81,17 @@ def test_batches_hold_at_most_100_messages(db, resend):
     assert all(call["headers"]["x-batch-validation"] == "permissive" for call in resend.batch_calls)
 
 
-def test_a_refused_mail_does_not_stop_the_others(client, db, resend, admin_and_members, caplog):
+def test_a_refused_mail_does_not_stop_the_others(db, resend, admin_and_members, caplog):
     admin, members = admin_and_members
     refused = members[3]
     resend.refused = {refused.email}
 
     with caplog.at_level(logging.INFO):
-        response = client.post(GROUPED_ROUTE, json=window_payload(), headers=auth_headers(admin))
-    assert response.status_code == 200
+        send_grouped(db)
     assert len(resend.recipients) == MEMBERS + 1  # every message was handed over
 
     logs = caplog.text
-    assert "Grouped e-mail theme_window_opened: refused for" in logs  # the failure is logged...
+    assert "Grouped e-mail award_vote_open: refused for" in logs  # the failure is logged...
     assert refused.email not in logs  # ...without the full address
 
     # The counts: one refused, the others sent.
@@ -100,8 +99,8 @@ def test_a_refused_mail_does_not_stop_the_others(client, db, resend, admin_and_m
     result = BulkEmailService().send_to_each(
         "test",
         [admin, *members],
-        lambda mail, user: mail.send_theme_poll_created_email(
-            to_email=user.email, to_name="Toto Durand", poll_title="T", poll_question="Quelle date ?"
+        lambda mail, user: mail.send_award_vote_open_email(
+            to_email=user.email, to_name="Toto Durand", vote_end_date="Quelle date ?"
         ),
     )
     assert (result.failed, result.sent) == (1, MEMBERS)
@@ -115,9 +114,7 @@ def test_a_failed_batch_is_retried_once_with_the_same_key(db, resend):
     result = BulkEmailService().send_to_each(
         "test",
         users,
-        lambda mail, user: mail.send_theme_poll_created_email(
-            to_email=user.email, to_name="Toto Durand", poll_title="T", poll_question="Q"
-        ),
+        lambda mail, user: mail.send_award_vote_open_email(to_email=user.email, to_name="Toto Durand"),
     )
 
     assert len(resend.batch_calls) == 2
@@ -134,9 +131,7 @@ def test_a_batch_down_twice_does_not_stop_the_next_batches(db, resend, caplog):
         result = BulkEmailService().send_to_each(
             "test",
             users,
-            lambda mail, user: mail.send_theme_poll_created_email(
-                to_email=user.email, to_name="Toto Durand", poll_title="T", poll_question="Q"
-            ),
+            lambda mail, user: mail.send_award_vote_open_email(to_email=user.email, to_name="Toto Durand"),
         )
 
     assert [len(call["json"]) for call in resend.batch_calls] == [100, 100, 2]
@@ -151,7 +146,7 @@ def test_a_template_error_skips_only_that_recipient(db, resend):
     def compose(mail, user):
         if user is users[1]:
             raise RuntimeError("broken template")
-        mail.send_theme_poll_created_email(to_email=user.email, to_name="T", poll_title="T", poll_question="Q")
+        mail.send_award_vote_open_email(to_email=user.email, to_name="T")
 
     result = BulkEmailService().send_to_each("test", users, compose)
 
@@ -168,9 +163,7 @@ def test_no_call_without_api_key(db, resend, monkeypatch):
     result = BulkEmailService().send_to_each(
         "test",
         users,
-        lambda mail, user: mail.send_theme_poll_created_email(
-            to_email=user.email, to_name="T", poll_title="T", poll_question="Q"
-        ),
+        lambda mail, user: mail.send_award_vote_open_email(to_email=user.email, to_name="T"),
     )
 
     assert resend.calls == []
@@ -220,16 +213,15 @@ def allow_only(monkeypatch):
     return set_domains
 
 
-def test_grouped_mail_skips_addresses_outside_the_list(client, db, resend, allow_only, caplog):
+def test_grouped_mail_skips_addresses_outside_the_list(db, resend, allow_only, caplog):
     allow_only("manssuetude.com, resend.dev")
     admin = make_user(db, role="admin", email="dev@manssuetude.com")
     tester = make_user(db, role="member", email="delivered@resend.dev")
     others = [make_user(db, role="member") for _ in range(5)]  # @example.com
 
     with caplog.at_level(logging.INFO):
-        response = client.post(GROUPED_ROUTE, json=window_payload(), headers=auth_headers(admin))
+        send_grouped(db)
 
-    assert response.status_code == 200, response.text
     assert sorted(resend.recipients) == sorted([admin.email, tester.email])
     assert "5 skipped" in caplog.text
     assert not any(o.email in caplog.text for o in others)  # skipped, masked
@@ -277,9 +269,7 @@ def test_production_ignores_the_variable(db, resend, allow_only, environment):
     result = BulkEmailService().send_to_each(
         "test",
         users,
-        lambda mail, user: mail.send_theme_poll_created_email(
-            to_email=user.email, to_name="T", poll_title="T", poll_question="Q"
-        ),
+        lambda mail, user: mail.send_award_vote_open_email(to_email=user.email, to_name="T"),
     )
     assert (result.sent, result.skipped) == (3, 0)
     assert len(resend.recipients) == 4

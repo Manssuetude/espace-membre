@@ -13,7 +13,6 @@ from app.services.email.feedback_questionnaires import FeedbackQuestionnaireEmai
 from app.services.email.library import LibraryEmails
 from app.services.email.sender import EmailSender, strip_tags
 from app.services.email.templates import NotificationTemplate
-from app.services.email.themes_polls import ThemePollEmails
 
 __all__ = ["EmailService", "ResendEmailService", "strip_tags"]
 
@@ -21,7 +20,6 @@ __all__ = ["EmailService", "ResendEmailService", "strip_tags"]
 class ResendEmailService(
     AuthEmails,
     FeedbackQuestionnaireEmails,
-    ThemePollEmails,
     AwardEmails,
     LibraryEmails,
     AccountEmails,

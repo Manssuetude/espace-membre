@@ -6,7 +6,6 @@ import { usePageTitle } from "../../contexts/PageTitleContext";
 
 const pageTitles: Record<string, { title: string; subtitle: string }> = {
   "/admin": { title: "Tableau de bord administrateur", subtitle: "Gérez votre association efficacement" },
-  "/admin/themes": { title: "Gestion des thèmes", subtitle: "Gérez les propositions et validez les nouveaux thèmes" },
   "/admin/ressources": { title: "Gestion des Ressources", subtitle: "Organisez et validez les ressources partagées" },
   "/admin/ressources/past": {
     title: "Ressources des sessions passées",

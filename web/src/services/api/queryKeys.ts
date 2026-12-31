@@ -11,10 +11,6 @@ export const queryKeys = {
 
   // Themes
   themes: ["themes"] as const,
-  theme: (id: string) => ["themes", id] as const,
-  pendingThemes: ["themes", "pending"] as const,
-  linkedThemes: ["themes", "linked"] as const,
-  unlinkedThemes: ["themes", "unlinked"] as const,
   themeWindowStatus: ["themes", "window", "status"] as const,
 
   // Resources

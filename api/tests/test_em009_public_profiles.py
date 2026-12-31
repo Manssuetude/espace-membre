@@ -202,8 +202,6 @@ MEMBER_ROUTES = [
     "/api/v1/sessions/{session}",
     "/api/v1/sessions/{session}/groups",
     "/api/v1/themes",
-    "/api/v1/themes/linked",
-    "/api/v1/themes/unlinked",
     "/api/v1/themes/{theme}",
     "/api/v1/library/books",
     "/api/v1/library/books/{book}",
