@@ -224,22 +224,8 @@ def _scenario(client, db):
     r.call("users admin", "GET", u, admin, unordered=True)
     r.call("users admin role", "GET", u, admin, params={"role": "guest"}, unordered=True)
     r.call("users guest", "GET", u, guest)
+    # EM-026: the detail, creation, update and upgrade of the v1 admin left the EM.
     r.call("user detail member", "GET", f"{u}/{toto.id}", titi)
-    r.call("user detail admin", "GET", f"{u}/{toto.id}", admin)
-    r.call("user missing", "GET", f"{u}/{uuid.uuid4()}", admin)
-    created = r.call("user create", "POST", u, admin, json={
-        "email": "nouveau@example.com", "firstName": "Nouveau", "lastName": "Membre", "role": "member",
-    })
-    r.call("user create twice", "POST", u, admin, json={
-        "email": "nouveau@example.com", "firstName": "Nouveau", "lastName": "Membre",
-    })
-    r.call("user create not admin", "POST", u, toto, json={
-        "email": "autre@example.com", "firstName": "Autre", "lastName": "Membre",
-    })
-    if created:
-        r.call("user update", "PATCH", f"{u}/{created['id']}", admin, json={"city": "Lille"})
-    r.call("user upgrade", "POST", f"{u}/{guest.id}/upgrade", admin)
-    r.call("user upgrade not guest", "POST", f"{u}/{toto.id}/upgrade", admin)
 
     # Dashboards.
     r.call("dashboard member", "GET", f"{d}/member", toto)

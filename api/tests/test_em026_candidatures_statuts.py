@@ -106,7 +106,9 @@ def test_status_routes_are_gone(client, db):
     assert still.status == "active"
 
 
-def test_admin_update_no_longer_writes_the_status(client, db):
+def test_the_v1_admin_can_no_longer_update_a_member(client, db):
+    """EM-026: the Espace Bureau suspends and reactivates (EB-022); the coordinates of a member
+    are changed by the member only (EB-021)."""
     super_admin = make_user(db, role="super_admin")
     member = make_user(db, role="member")
     response = client.patch(
@@ -114,10 +116,10 @@ def test_admin_update_no_longer_writes_the_status(client, db):
         json={"status": "suspended", "bio": "Nouvelle bio"},
         headers=auth_headers(super_admin),
     )
-    assert response.status_code == 200, response.text
+    assert response.status_code in (404, 405)
     db.expire_all()
     still = db.query(User).filter(User.id == member.id).one()
-    assert still.status == "active" and still.bio == "Nouvelle bio"
+    assert still.status == "active" and still.bio != "Nouvelle bio"
 
 
 def test_member_suspended_by_the_eb_cannot_log_in_nor_appear_in_the_directory(client, db, sent_codes):

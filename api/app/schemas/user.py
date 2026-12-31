@@ -1,6 +1,5 @@
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from typing import Optional, List, Dict
-from datetime import datetime
 
 
 class UserBase(BaseModel):
@@ -8,8 +7,7 @@ class UserBase(BaseModel):
 
     email is a plain str here: UserResponse inherits it, and an address already stored
     (a reserved domain such as @example.test, or a masked "t***@..." in dev) must never
-    make a response fail. The address is validated on input only (UserCreate, UserUpdate,
-    login, invitation).
+    make a response fail. The address is validated on input only (login, invitation).
     """
     email: str
     firstName: str = Field(..., alias="first_name")
@@ -22,29 +20,6 @@ class UserBase(BaseModel):
     avatar: Optional[str] = Field(None, alias="avatar_url")
     role: str = "member"
     
-    class Config:
-        populate_by_name = True
-
-
-class UserCreate(UserBase):
-    """Schema for creating a user"""
-    email: EmailStr
-
-
-class UserUpdate(BaseModel):
-    """Schema for updating a user"""
-    firstName: Optional[str] = Field(None, alias="first_name")
-    lastName: Optional[str] = Field(None, alias="last_name")
-    email: Optional[EmailStr] = None
-    phone: Optional[str] = None
-    address: Optional[str] = None
-    postalCode: Optional[str] = Field(None, alias="postal_code")
-    city: Optional[str] = None
-    bio: Optional[str] = None
-    avatar: Optional[str] = Field(None, alias="avatar_url")
-    role: Optional[str] = None
-    # No status: the Espace Bureau suspends and reactivates a member (EB-022, EM-026).
-
     class Config:
         populate_by_name = True
 

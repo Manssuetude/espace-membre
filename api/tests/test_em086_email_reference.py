@@ -34,12 +34,6 @@ CASES = {
     "library_loan_borrower": ("send_library_loan_created_email", {"book_title": "Le Banquet", "due_at": "06/01/2027", "role": "borrower"}),
     "library_loan_owner": ("send_library_loan_created_email", {"book_title": "Le Banquet", "due_at": "06/01/2027", "role": "owner"}),
     "library_owner_request": ("send_library_owner_request_ready_email", {"book_title": "Le Banquet", "requester_name": "Titi Exemple"}),
-    "welcome": ("send_welcome_email", {"temporary_password": None}),
-    "welcome_password": ("send_welcome_email", {"temporary_password": "provisoire"}),
-    "guest_promoted": ("send_guest_promoted_to_member_email", {}),
-    "email_changed": ("send_email_changed_notification", {"old_email": "ancien@example.com", "new_email": "toto@example.com"}),
-    "account_suspended": ("send_account_suspended_email", {}),
-    "account_unsuspended": ("send_account_unsuspended_email", {}),
     "commission_application": ("send_commission_application_created_email", {"applicant_name": "Titi Exemple", "commission_name": "Communication", "commission_id": "c-1"}),
 }
 
