@@ -43,6 +43,11 @@ AWARDS_CAPABILITY = "manage_awards"
 REMINDER_HOURS_BEFORE_VOTE_END = 30
 
 
+EDITION_YEAR_READ_ONLY = (
+    "L'année de l'édition ne se change plus ici : le changement d'édition se fait dans l'Espace Bureau."
+)
+
+
 def can_manage_awards(db: Session, user: User) -> bool:
     """admin, super_admin, or a current member (left_at empty) or the leader of an active
     commission that holds the manage_awards capability, not revoked (EB-010)."""
@@ -990,6 +995,10 @@ class AwardService:
 
     def update_settings(self, data: UpdateAwardSettingsRequest) -> AwardSettingsResponse:
         settings_row = self._get_settings()
+        # Since EB-036 the edition changes in the Espace Bureau only: the year is read-only here.
+        # The same year is accepted (the v1 screen may still send it), any other is refused.
+        if data.editionYear is not None and data.editionYear != settings_row.edition_year:
+            raise BadRequestException(EDITION_YEAR_READ_ONLY)
 
         teasing = data.teasingStartAt if data.teasingStartAt is not None else settings_row.teasing_start_at
         nom_start = data.nominationStartAt if data.nominationStartAt is not None else settings_row.nomination_start_at
@@ -1019,8 +1028,6 @@ class AwardService:
         check(vote_start, vote_end, "Début du vote", "Fin du vote")
         check(vote_end, session_date, "Fin du vote", "Séance de la cérémonie")
 
-        if data.editionYear is not None:
-            settings_row.edition_year = data.editionYear
         settings_row.teasing_start_at = teasing
         settings_row.nomination_start_at = nom_start
         settings_row.nomination_end_at = nom_end
