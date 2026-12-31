@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from typing import Optional, Any
@@ -112,21 +112,6 @@ def get_current_admin(
     """
     if current_user.role not in ["admin", "super_admin"]:
         raise ForbiddenException("Admin access required")
-    
-    return current_user
-
-
-def get_current_super_admin(
-    current_user = Depends(get_current_user)
-):
-    """
-    Dependency to ensure the current user is a super admin.
-    
-    Raises:
-        ForbiddenException: If user is not a super admin
-    """
-    if current_user.role != "super_admin":
-        raise ForbiddenException("Super admin access required")
     
     return current_user
 

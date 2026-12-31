@@ -6,10 +6,7 @@ from app.database import get_db
 from app.dependencies import get_current_member_session, get_current_user
 from app.schemas.auth import (
     SendOTPRequest,
-    SendOTPResponse,
     VerifyOTPRequest,
-    VerifyOTPResponse,
-    LogoutResponse,
     UserInfo,
     SendOTPForInviteRequest,
     GuestRegisterRequest

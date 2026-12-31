@@ -27,12 +27,6 @@ export const resourcesApi = {
     return response.data;
   },
 
-  // Get resource by ID
-  getResource: async (id: string): Promise<ApiResponse<Resource>> => {
-    const response = await apiClient.get<ApiResponse<Resource>>(`/api/v1/resources/${id}`);
-    return response.data;
-  },
-
   // Create resource (with optional file upload)
   createResource: async (
     data: CreateResourceRequest & { file?: File; kind?: ResourceKind },

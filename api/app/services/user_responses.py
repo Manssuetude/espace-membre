@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
-from sqlalchemy import and_, func
+from sqlalchemy import and_
 from sqlalchemy.orm import Session as DbSession, joinedload
 
 from app.models.feedback import Feedback
@@ -90,18 +90,6 @@ def _completed_attended(db: DbSession):
 
 def sessions_count(db: DbSession, user_id) -> int:
     return _completed_attended(db).filter(SessionRegistration.user_id == user_id).count()
-
-
-def sessions_counts(db: DbSession, user_ids) -> Dict[str, int]:
-    """sessions_count for several users, in one query."""
-    if not user_ids:
-        return {}
-    rows = db.query(SessionRegistration.user_id, func.count(SessionRegistration.id)).join(
-        Session, SessionRegistration.session_id == Session.id
-    ).filter(
-        and_(SessionRegistration.user_id.in_(user_ids), status_is(COMPLETED), registration_is_present())
-    ).group_by(SessionRegistration.user_id).all()
-    return {str(user_id): count for user_id, count in rows}
 
 
 # ---------------------------------------------------------------- histories

@@ -100,6 +100,9 @@ const CommissionDetail = () => {
   const createdAt = commissionFallback.createdAt || commissionFallback.created_at || "";
   const updatedAt = commissionFallback.updatedAt || commissionFallback.updated_at || "";
   const isFull = maxMembers !== null && maxMembers !== undefined && memberCount >= maxMembers;
+  // Applications closed in the Espace Bureau (EB-010): the API refuses them too
+  const applicationsOpen = commissionFallback.applicationsOpen ?? commissionFallback.applications_open ?? true;
+  const canApply = commission.status === "active" && !isFull && applicationsOpen;
   // EM-015: the reason the Espace Bureau gave, until the member applies again.
   const rejectedApp = !isMember && !pendingApp ? lastRejectedApplication(myApplications, commission.id) : null;
 
@@ -159,7 +162,7 @@ const CommissionDetail = () => {
                   <i className="fa-solid fa-xmark"></i>
                 </button>
               </div>
-            ) : !isGuest && commission.status === "active" && !isFull ? (
+            ) : !isGuest && canApply ? (
               <button
                 onClick={() => setShowApplyModal(true)}
                 className="px-5 py-2.5 bg-primary text-white text-sm font-medium rounded-xl hover:bg-primary/90 transition-colors flex items-center gap-2"
@@ -186,9 +189,7 @@ const CommissionDetail = () => {
               {rejectedApp.rejectionReason}
             </p>
           )}
-          {commission.status === "active" && !isFull && (
-            <p className="text-sm text-gray-600 mt-2">Vous pouvez candidater de nouveau.</p>
-          )}
+          {canApply && <p className="text-sm text-gray-600 mt-2">Vous pouvez candidater de nouveau.</p>}
         </div>
       )}
 
@@ -284,6 +285,13 @@ const CommissionDetail = () => {
         <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex items-center gap-3">
           <i className="fa-solid fa-archive text-gray-500"></i>
           <p className="text-gray-600">Cette commission est archivée et n'accepte plus de candidatures.</p>
+        </div>
+      )}
+
+      {!applicationsOpen && commission.status === "active" && !isMember && (
+        <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex items-center gap-3">
+          <i className="fa-solid fa-lock text-gray-500"></i>
+          <p className="text-gray-600">Les candidatures à cette commission sont fermées pour le moment.</p>
         </div>
       )}
 

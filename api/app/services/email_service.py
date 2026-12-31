@@ -5,7 +5,6 @@ Entry point kept for the callers (EM-086): the code is in app/services/email/, o
 for the sending (sender.py), one for the common template (templates.py) and one mixin per
 domain. Grouped mails go through app/services/bulk_email_service.py.
 """
-from app.services.email.account import AccountEmails
 from app.services.email.auth import AuthEmails
 from app.services.email.awards import AwardEmails
 from app.services.email.commissions import CommissionEmails
@@ -22,7 +21,6 @@ class ResendEmailService(
     FeedbackQuestionnaireEmails,
     AwardEmails,
     LibraryEmails,
-    AccountEmails,
     CommissionEmails,
     NotificationTemplate,
     EmailSender,

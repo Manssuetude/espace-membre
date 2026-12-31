@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field
 from typing import Optional, List
-from datetime import datetime
 
 
 class ActivityTemplateBase(BaseModel):
@@ -16,7 +15,6 @@ class ActivityTemplateBase(BaseModel):
 
 class CreateActivityTemplateRequest(ActivityTemplateBase):
     """Schema for creating an activity template"""
-    pass
 
 
 class UpdateActivityTemplateRequest(BaseModel):

@@ -20,31 +20,11 @@ Architecture de la v2 (rôle de l'EM, environnements, qui écrit quoi) : [`ARCHI
 
 ## Démarrer
 
-### Backend (`api/`)
-
-```bash
-cp .env.dev.example .env          # puis remplir les valeurs <...> (transmises à part)
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-alembic upgrade head              # applique les migrations sur la base dev
-uvicorn app.main:app --reload     # http://localhost:8000/docs
-```
-
-Tests, sur une base Postgres locale dédiée (jamais la base dev ou prod) :
-
-```bash
-createdb manssu_test
-pytest
-```
-
-### Frontend (`web/`)
-
-```bash
-cp .env.example .env              # VITE_BACKEND_URL=http://127.0.0.1:8000
-npm install
-npm run dev                       # http://localhost:5173
-npm run build && npm run lint     # ce que vérifie la CI
-```
+Installation de zéro, lancement, tests et données de test : README,
+[« Installation locale (de zéro) »](../README.md#installation-locale-de-zéro). Les valeurs du
+`.env` sont à demander à Wilfried (`api/.env.example` et `web/.env.example` les listent, sans
+valeurs). Ne pas lancer `alembic upgrade` sur la base de dev : les migrations sont appliquées par
+Wilfried.
 
 ## Migrations
 

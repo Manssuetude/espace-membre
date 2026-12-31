@@ -281,7 +281,6 @@ class AlertMixin:
         created = 0
         emails = []
         for loan in loans:
-            borrower = self.db.query(User).filter(User.id == loan.borrower_id).first()
             book = self.db.query(Book).filter(Book.id == loan.book_id).first()
             payload = {
                 "loanId": str(loan.id),

@@ -1,6 +1,16 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Point d'entrée de **toute IA de code** (Claude Code, Copilot, Cursor, Codex, Gemini, etc.) et de tout nouveau développeur dans ce dépôt : `AGENTS.md` et `GEMINI.md` y renvoient. Lire ensuite [`CONTRIBUTING.md`](CONTRIBUTING.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) et [`docs/schema-workspace/`](docs/schema-workspace/README.md).
+
+## Comment travailler (mêmes règles que l'EB)
+
+- **Une tâche = un identifiant** du [backlog](https://docs.google.com/spreadsheets/d/1Tetfd3cV0ZIY6Fl_vH0OW929VuKNFaqWArpgcHeF3aI/edit) : `EM-xxx`, `EB-xxx` ou `COM-xxx`. Le Sheet est la seule source ; vérifier les dépendances d'une tâche avant de commencer, et le tenir à jour (CONTRIBUTING, section 3).
+- **Ne rien inventer** : une règle, une colonne ou un comportement non documenté se demande à Wilfried, l'IA ne le tranche pas seule.
+- **Plan avant le code** : pour une tâche du backlog, présenter le plan (fichiers, migration oui ou non, tests) et le faire valider avant d'écrire le code.
+- **Migrations** : l'IA n'en applique aucune, même en dev, et ne touche jamais à la production. Elle donne la commande ; Wilfried l'applique, et la PR attend son application.
+- **Jamais de secret ni de donnée réelle** dans le code, les tests, les docs ou la conversation.
+- **Journal** : une action importante (fonctionnalité, décision d'architecture, migration, configuration) s'ajoute à `HISTORY.md` : date `AAAA-MM-JJ`, résumé et raison, fichiers touchés.
+- **Langue** : documentation, messages d'erreur et textes d'écran en français ; le code en anglais.
 
 ## Project Overview
 
@@ -15,7 +25,7 @@ Le frontend consomme exclusivement l'API backend via axios. Aucune logique méti
 
 L'architecture v2 est décrite dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) : la lire avant de coder une fonction. L'EM est l'application des membres et des invités ; toute l'administration est dans l'Espace Bureau (dépôt `Espace-Bureau`).
 
-- **Ne créer aucun écran ni aucune route d'administration dans l'EM.** L'admin v1 existant (`src/pages/admin/`, routes sous `get_current_admin` / `get_current_super_admin`) reste en place jusqu'à EM-026, mais on n'y ajoute rien et on ne l'étend pas.
+- **Ne créer aucun écran ni aucune route d'administration dans l'EM.** L'admin v1 existant (`src/pages/admin/`, routes sous `get_current_admin`) reste en place jusqu'à EM-026, mais on n'y ajoute rien et on ne l'étend pas.
 - **Respecter [`docs/schema-workspace/qui_ecrit_quoi.csv`](docs/schema-workspace/qui_ecrit_quoi.csv).** Avant de coder une écriture, vérifier que la table (ou la partie de table) est écrite par l'EM. Une action n'est codée que dans une seule application : si c'est l'EB qui écrit, l'écran et la route vont dans l'EB.
 - **Toute modification de schéma passe par une migration**, selon [`CONTRIBUTING.md`](CONTRIBUTING.md) et la section « Migrations » du README : Alembic pour `public`, avec l'accord des deux équipes pour une table partagée et la mise à jour de `docs/schema-workspace/` dans la même PR. Ne jamais toucher aux schémas `bureau` et `tresorerie` (propriété de l'EB), ni modifier une base à la main.
 - **Déploiement** : un seul projet Vercel en Services décrit par le `vercel.json` de la racine (EM-066, [`docs/decisions/0001-un-projet-vercel-services.md`](docs/decisions/0001-un-projet-vercel-services.md)). Jamais d'`ignoreCommand` dans un `vercel.json` (il casse l'installation de l'API) ; ne pas supprimer `api/vercel.json` ni `web/vercel.json` avant la mise en production (projets v1).
@@ -95,7 +105,7 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 
 ### Backend
 - **Python + FastAPI**, SQLAlchemy 2.0, Pydantic v2. Validation à la frontière via schemas Pydantic.
-- **Auth** — OTP e-mail (6 chiffres, expiration 10 min) → JWT (`HS256`, 7 jours) lié à une session `public.member_sessions` (claim `sid`, EM-008) : refusé après déconnexion, suspension ou 24 h sans activité. Dépendances : `get_current_user`, `get_current_admin`, `get_current_super_admin`, `get_optional_user`.
+- **Auth** — OTP e-mail (6 chiffres, expiration 10 min) → JWT (`HS256`, 7 jours) lié à une session `public.member_sessions` (claim `sid`, EM-008) : refusé après déconnexion, suspension ou 24 h sans activité. Dépendances : `get_current_user`, `get_current_admin`, `get_optional_user`.
 - **Rôles** — aujourd'hui (v1), `role` sur `User` : `super_admin` > `admin` > membre, et `guest` pour les invités. Cible v2 : `role` vaut `guest` ou `member`, et les droits d'administration viennent des rôles de l'Espace Bureau (`bureau.role_assignments`, `commission_permissions`). Statut : `active` ou `suspended`, seul `active` est authentifié. **Ne pas réintroduire d'accès admin par défaut, ni de nouvelle vérification `admin` / `super_admin`.**
 - **Exceptions** — utiliser les exceptions custom de `app/core/exceptions.py` (`UnauthorizedException`, `ForbiddenException`, …).
 - **Migrations** — toute évolution de schéma passe par une révision Alembic (`app/models/` → `alembic revision --autogenerate`). Ne jamais modifier la DB à la main.
@@ -140,4 +150,4 @@ PostgreSQL. Modèles dans `app/models/`, migrations versionnées dans `alembic/v
 
 Never include `Co-Authored-By` or any Claude attribution in commit messages. Commits must only show the human author (the CI `commit-messages` job rejects them).
 
-Conventions in [`CONTRIBUTING.md`](CONTRIBUTING.md): commits `type(ID): message` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`; ID = backlog ID such as `EM-016`), branches `feature/<ID>-court` / `fix/<ID>-court` from `develop`, PRs always to `develop`. Migrations: README, section « Migrations » (never run a write command against production; `alembic/env.py` refuses it without `ALLOW_PROD_MIGRATION=oui`).
+Conventions in [`CONTRIBUTING.md`](CONTRIBUTING.md): commits `type(ID): message` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`; ID = backlog ID such as `EM-016`), a series has its branch `serie/<nom-court>` from `develop`; each task has `feature/<ID>-court` / `fix/<ID>-court`, merged by PR into the series (one PR per task); at the end, one PR from the series to `develop` with `[deploy]` in its title. `main` only receives PRs from `develop`. Migrations: README, section « Migrations » (never run a write command against production; `alembic/env.py` refuses it without `ALLOW_PROD_MIGRATION=oui`).

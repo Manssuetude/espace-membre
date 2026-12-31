@@ -4,8 +4,8 @@ from typing import Optional
 
 from app.database import get_db
 from app.dependencies import get_current_user, get_current_admin
-from app.schemas.feedback import CreateFeedbackRequest, UpdateFeedbackRequest, FeedbackResponse
-from app.schemas.common import APIResponse, PaginatedResponse
+from app.schemas.feedback import CreateFeedbackRequest, UpdateFeedbackRequest
+from app.schemas.common import APIResponse
 from app.services.feedback_service import FeedbackService
 
 router = APIRouter()

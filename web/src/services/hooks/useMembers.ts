@@ -1,55 +1,11 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { membersApi } from "../api/members";
 import { queryKeys } from "../api/queryKeys";
-import { UpdateMemberRequest, CreateMemberRequest } from "../../types/member";
-import { toast } from "sonner";
-import { getErrorMessage } from "../../utils/errorUtils";
 
 export const useMembers = (params?: { search?: string; status?: string; page?: number; limit?: number }) => {
   return useQuery({
     queryKey: [...queryKeys.members, params],
     queryFn: () => membersApi.getMembers(params),
     select: (response) => response.data,
-  });
-};
-
-export const useMember = (id: string) => {
-  return useQuery({
-    queryKey: queryKeys.member(id),
-    queryFn: () => membersApi.getMember(id),
-    select: (response) => response.data,
-    enabled: !!id,
-  });
-};
-
-export const useUpdateMember = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateMemberRequest }) => membersApi.updateMember(id, data),
-    onSuccess: (response, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.members });
-      queryClient.invalidateQueries({ queryKey: queryKeys.member(variables.id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.profile });
-      toast.success(response.message || "Membre mis à jour avec succès");
-    },
-    onError: (error) => {
-      toast.error(getErrorMessage(error, "Erreur lors de la mise à jour du membre"));
-    },
-  });
-};
-
-export const useCreateMember = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (data: CreateMemberRequest) => membersApi.createMember(data),
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.members });
-      toast.success(response.message || "Membre créé avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la création du membre");
-    },
   });
 };

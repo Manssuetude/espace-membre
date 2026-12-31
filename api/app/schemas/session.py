@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional, List, Union
+from typing import Optional, List
 from datetime import date as date_type, time as time_type
 
 
@@ -23,7 +23,6 @@ class SessionBase(BaseModel):
 
 class CreateSessionRequest(SessionBase):
     """Schema for creating a session"""
-    pass
 
 
 class UpdateSessionRequest(BaseModel):

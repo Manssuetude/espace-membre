@@ -18,12 +18,6 @@ export const activityTemplatesApi = {
     return response.data;
   },
 
-  // Get activity template by ID
-  getActivityTemplate: async (id: string): Promise<ApiResponse<ActivityTemplate>> => {
-    const response = await apiClient.get<ApiResponse<ActivityTemplate>>(`/api/v1/activity-templates/${id}`);
-    return response.data;
-  },
-
   // Create activity template
   createActivityTemplate: async (data: CreateActivityTemplateRequest): Promise<ApiResponse<ActivityTemplate>> => {
     const response = await apiClient.post<ApiResponse<ActivityTemplate>>("/api/v1/activity-templates", data);

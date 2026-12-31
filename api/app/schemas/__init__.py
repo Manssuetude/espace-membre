@@ -20,8 +20,6 @@ from app.schemas.auth import (
 # User schemas
 from app.schemas.user import (
     UserBase,
-    UserCreate,
-    UserUpdate,
     UserResponse,
     UserSummary,
 )
@@ -118,8 +116,6 @@ __all__ = [
     "LogoutResponse",
     # User
     "UserBase",
-    "UserCreate",
-    "UserUpdate",
     "UserResponse",
     "UserSummary",
     # Session

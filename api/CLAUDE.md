@@ -23,7 +23,7 @@ Docs auto : http://localhost:8000/docs (Swagger) · `/redoc`. Root : `/` · Sant
 
 ```
 API Route (app/api/v1/<domaine>.py)        ← Route Handlers FastAPI, montés sous /api/v1/<domaine>
-  → Dependencies (app/dependencies.py)     ← get_current_user / _admin / _super_admin / _optional_user
+  → Dependencies (app/dependencies.py)     ← get_current_user / _admin / _optional_user
   → Schema (app/schemas/<domaine>.py)      ← validation & sérialisation Pydantic
   → Service (app/services/<domaine>_service.py)  ← logique métier
       → Model (app/models/<entité>.py)     ← SQLAlchemy ORM
@@ -43,7 +43,7 @@ Domaines : auth, users, sessions (+ session_invites), themes, resources (+ feedb
 
 - **FastAPI / SQLAlchemy 2.0 / Pydantic v2.** Validation à la frontière via schemas ; ne jamais accepter de dict brut non validé.
 - **Auth** — OTP e-mail (6 chiffres, exp. 10 min) → JWT `HS256` valable 7 jours au plus (`ACCESS_TOKEN_EXPIRE_MINUTES=10080`). Payload : `sub` (user id) + `email` + `sid` (id de la session `public.member_sessions`, EM-008). Un jeton est refusé dès que sa session est terminée (déconnexion de l'appareil, suspension, 24 h sans activité) ; une connexion passe toujours par `MemberSessionService.open()`. Récupérer l'utilisateur via les dépendances, jamais en décodant le token à la main.
-- **Rôles & statut** — aujourd'hui (v1), `User.role` : `super_admin` > `admin` > membre, plus `guest` ; garde-fous `get_current_admin` / `get_current_super_admin`, à ne plus utiliser pour de nouvelles routes (cible v2 : `guest` ou `member`, l'administration est dans l'Espace Bureau). Seul `User.status == "active"` est authentifié. **Ne pas réintroduire d'accès admin par défaut.** Restrictions invités : voir `docs/GUEST_USER_RESTRICTIONS.md`.
+- **Rôles & statut** — aujourd'hui (v1), `User.role` : `super_admin` > `admin` > membre, plus `guest` ; garde-fou `get_current_admin`, à ne plus utiliser pour de nouvelles routes (cible v2 : `guest` ou `member`, l'administration est dans l'Espace Bureau). Seul `User.status == "active"` est authentifié. **Ne pas réintroduire d'accès admin par défaut.** Restrictions invités : voir `docs/GUEST_USER_RESTRICTIONS.md`.
 - **Données d'un autre membre** — toujours `MemberPublicProfile`, construit par `app/services/member_directory.py` (`public_profiles()`, `listable_members_filter()`) selon `users.directory_visibility` (EM-009). Une réponse imbriquée (participant, auteur, membre d'une commission…) ne porte que l'id, le nom et la photo. Jamais le mail de connexion, l'adresse, le code postal ni le contact d'urgence. Le schéma complet (`UserResponse`) ne sert qu'à `/me` et à l'admin v1.
 - **Commissions (EB-010)** — un membre de commission est une ligne de `commission_members` où `left_at` est vide : lire `Commission.active_members` (lecture seule), jamais `Commission.members` (toutes les lignes, historique compris, avec la cascade). Un droit ne dépend jamais du nom d'une commission : il passe par une capacité non révoquée de `commission_permissions` (`has_commission_capability()`, par exemple pour la publication des ressources, EM-021). Les Awards s'organisent dans l'EB (EM-026) : l'EM n'en garde que le côté membre.
 - **Journal de l'EB (EM-084)** — chaque transaction d'une `Session` reçoit `app.name = em`, l'auteur et la raison (`app/core/audit_context.py`, événement `after_begin`), lus par le trigger `bureau.audit_row()`. L'auteur est posé par l'authentification (`_authenticate`) ; une action qui a une raison appelle `set_audit_reason(db, ...)`. Toujours `set_config(..., true)`, jamais `SET` sans `LOCAL` : la valeur ne doit pas survivre à la transaction (transaction pooler).
@@ -64,10 +64,6 @@ Domaines : auth, users, sessions (+ session_invites), themes, resources (+ feedb
 - `CORS_ORIGINS` (CSV), `CORS_ALLOW_LOCAL_NETWORK`.
 - R2 : `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT_URL`, `R2_BUCKET_NAME`, `R2_PUBLIC_BASE_URL`, `R2_SIGNED_URL_EXPIRATION`.
 - `FRONTEND_BASE_URL` (liens d'invitation), `GOOGLE_PLACES_API_KEY`.
-
-## Scripts utiles
-
-`scripts/create_super_admin.py` (bootstrap admin).
 
 ## Documentation
 
