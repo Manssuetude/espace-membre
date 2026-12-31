@@ -43,9 +43,12 @@ l'EB :
 - **Ignored Build Step** : avec `services`, un `ignoreCommand` dans `vercel.json` a fait sauter
   l'installation des dépendances de l'API dans l'EB (« No module named 'fastapi' », PR #10 de
   l'EB). Un test (`api/tests/test_vercel_services.py`) refuse toute réapparition.
-- **Repli SPA** : il passe par une règle des `rewrites` de la racine, et non par une réécriture
-  dans `services.web`. Cette dernière était ignorée en déploiement dans l'EB, et en local elle
-  renvoyait aussi les vrais fichiers (images) vers `index.html`.
+- **Repli SPA** : il passe par une règle de `services.web.rewrites`, et non plus par les
+  `rewrites` de la racine, qui ne font que choisir le service (`/api/(.*)` vers `api` en premier,
+  puis `/(.*)` vers `web`). En mode Services, le repli de la racine vers `index.html` ne servait
+  pas les adresses profondes (404 de Vercel sur `/auth/login`, constaté le 30/12). La règle du
+  service ne réécrit que les adresses sans extension : un fichier absent (`/assets/inexistant.js`)
+  renvoie un vrai 404, pas du HTML. Détails et vérification : README, « Repli SPA ».
 
 ## La v1 ne change pas
 
