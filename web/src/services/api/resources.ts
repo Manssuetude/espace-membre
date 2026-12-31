@@ -6,7 +6,6 @@ import {
   ResourcePublicationRights,
   CreateResourceRequest,
   UpdateResourceRequest,
-  UpdateResourceStatusRequest,
 } from "../../types/resource";
 import { Session } from "../../types/session";
 
@@ -80,50 +79,6 @@ export const resourcesApi = {
   // Delete resource
   deleteResource: async (id: string): Promise<ApiResponse<{ message: string }>> => {
     const response = await apiClient.delete<ApiResponse<{ message: string }>>(`/api/v1/resources/${id}`);
-    return response.data;
-  },
-
-  // Get pending resources (Admin only)
-  getPendingResources: async (): Promise<ApiResponse<Resource[]>> => {
-    const response = await apiClient.get<ApiResponse<Resource[]>>("/api/v1/resources/pending");
-    return response.data;
-  },
-
-  // Create resource directly as approved (Admin only)
-  createResourceAsAdmin: async (data: CreateResourceRequest & { file?: File }): Promise<ApiResponse<Resource>> => {
-    const formData = new FormData();
-
-    // Add all text fields
-    formData.append("title", data.title);
-    formData.append("description", data.description);
-    formData.append("type", data.type);
-    formData.append("link", data.link);
-    formData.append("sessionId", data.sessionId); // Required field
-
-    if (data.folderDescription) {
-      formData.append("folderDescription", data.folderDescription);
-    }
-
-    if (data.addToSession !== undefined) {
-      formData.append("addToSession", String(data.addToSession));
-    }
-
-    // Add file if provided
-    if (data.file) {
-      formData.append("file", data.file);
-    }
-
-    const response = await apiClient.post<ApiResponse<Resource>>("/api/v1/resources/admin/create", formData, {
-      headers: {
-        "Content-Type": undefined,
-      },
-    });
-    return response.data;
-  },
-
-  // Update resource status (Admin only)
-  updateResourceStatus: async (id: string, data: UpdateResourceStatusRequest): Promise<ApiResponse<Resource>> => {
-    const response = await apiClient.patch<ApiResponse<Resource>>(`/api/v1/resources/${id}/status`, data);
     return response.data;
   },
 

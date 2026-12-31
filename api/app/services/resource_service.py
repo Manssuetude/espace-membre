@@ -2,13 +2,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from typing import Optional
 from datetime import datetime, timezone
+from uuid import UUID
 
 from app.models.resource import Resource
 from app.models.session import Session as SessionModel
 from app.schemas.resource import (
     CreateResourceRequest,
     UpdateResourceRequest,
-    UpdateResourceStatusRequest,
     ResourceResponse,
     SessionResourceGroupResponse,
 )
@@ -35,16 +35,12 @@ class ResourceService:
         a published resource is visible at once, on every instance."""
         return list_resources(self.db, **filters)
 
-    def get_pending_resources(self) -> list[ResourceResponse]:
-        """Get pending resources (Admin only)"""
-        resources = self.db.query(Resource).filter(
-            Resource.status == "pending"
-        ).order_by(Resource.created_at.desc()).all()
-        
-        return [self._resource_to_dict(r) for r in resources]
-    
     def get_resource_by_id(self, resource_id: str, user_id: Optional[str] = None) -> Optional[ResourceResponse]:
-        """Get resource by ID"""
+        """Get resource by ID. An id that is not a UUID is unknown (404, not a database error)."""
+        try:
+            UUID(str(resource_id))
+        except ValueError:
+            return None
         resource = self.db.query(Resource).filter(Resource.id == resource_id).first()
         if not resource:
             return None
@@ -104,41 +100,6 @@ class ResourceService:
         self._invalidate_cache()
         return self._resource_to_dict(resource)
     
-    def create_resource_directly(
-        self,
-        data: CreateResourceRequest,
-        created_by: str,
-        file_path: Optional[str] = None,
-        file_size: Optional[int] = None,
-        status: str = "approved"  # Default to approved for admins
-    ) -> ResourceResponse:
-        """Create a resource directly (Admin only - bypasses approval, status: approved)"""
-        # Validate that session exists
-        session = self.db.query(SessionModel).filter(SessionModel.id == data.sessionId).first()
-        if not session:
-            raise ValueError(f"Session with ID {data.sessionId} not found")
-        
-        resource = Resource(
-            title=data.title,
-            description=data.description,
-            type=data.type,
-            link=data.link,
-            folder_description=data.folderDescription,
-            category=data.category,
-            session_id=data.sessionId,
-            file_path=file_path,
-            file_size=file_size,
-            created_by=created_by,
-            status=status,
-            reviewed_by=created_by,  # Admin who creates it is the reviewer
-            reviewed_at=datetime.now(timezone.utc)  # Auto-approved
-        )
-        self.db.add(resource)
-        self.db.commit()
-        self.db.refresh(resource)
-        self._invalidate_cache()
-        return self._resource_to_dict(resource)
-    
     def update_resource(
         self,
         resource_id: str,
@@ -164,29 +125,6 @@ class ResourceService:
         if data.sessionId is not None:
             self._require_session(data.sessionId)
             resource.session_id = data.sessionId
-        
-        resource.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(resource)
-        self._invalidate_cache()
-        return self._resource_to_dict(resource)
-    
-    def update_resource_status(
-        self,
-        resource_id: str,
-        data: UpdateResourceStatusRequest,
-        reviewed_by: str
-    ) -> Optional[ResourceResponse]:
-        """Update resource status (Admin only - Approve/Reject)"""
-        resource = self.db.query(Resource).filter(Resource.id == resource_id).first()
-        if not resource:
-            return None
-        
-        resource.status = data.status
-        resource.reviewed_at = datetime.now(timezone.utc)
-        resource.reviewed_by = reviewed_by
-        if data.reviewNotes:
-            resource.review_notes = data.reviewNotes
         
         resource.updated_at = datetime.now(timezone.utc)
         self.db.commit()

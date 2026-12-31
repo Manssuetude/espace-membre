@@ -69,15 +69,19 @@ def test_author_without_capability_can_no_longer_update(client, db):
 
 
 @pytest.mark.parametrize("role", ["admin", "super_admin"])
-def test_v1_admin_keeps_update_rights(client, db, role):
+def test_a_v1_admin_without_the_capability_can_no_longer_update(client, db, role):
+    """EM-026: the v1 admin of the resources left the EM; only the commissions with the
+    capability edit (EM-021)."""
     resource = make_resource(db, make_user(db))
-    assert patch_title(client, resource, make_user(db, role=role)).status_code == 200
+    assert patch_title(client, resource, make_user(db, role=role)).status_code == 403
+    db.refresh(resource)
+    assert resource.title == "Ressource"
 
 
-def test_resource_without_author_is_admin_only(client, db):
+def test_resource_without_author_is_refused_too(client, db):
     resource = make_resource(db, None)
     assert patch_title(client, resource, make_user(db)).status_code == 403
-    assert patch_title(client, resource, make_user(db, role="admin")).status_code == 200
+    assert patch_title(client, resource, make_user(db, role="admin")).status_code == 403
 
 
 def test_unknown_resource_is_404(client, db):

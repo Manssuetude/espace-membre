@@ -38,8 +38,3 @@ export interface CreateResourceRequest {
 }
 
 export interface UpdateResourceRequest extends Partial<CreateResourceRequest> {}
-
-export interface UpdateResourceStatusRequest {
-  status: "approved" | "rejected";
-  reviewNotes?: string;
-}

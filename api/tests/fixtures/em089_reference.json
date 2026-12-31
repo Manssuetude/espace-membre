@@ -29,13 +29,6 @@
    "name": "get_resource_themes"
   },
   {
-   "path": "/api/v1/resources/pending",
-   "methods": [
-    "GET"
-   ],
-   "name": "get_pending_resources"
-  },
-  {
    "path": "/api/v1/resources/{resource_id}",
    "methods": [
     "GET"
@@ -55,20 +48,6 @@
     "PATCH"
    ],
    "name": "update_resource"
-  },
-  {
-   "path": "/api/v1/resources/admin/create",
-   "methods": [
-    "POST"
-   ],
-   "name": "create_resource_admin"
-  },
-  {
-   "path": "/api/v1/resources/{resource_id}/status",
-   "methods": [
-    "PATCH"
-   ],
-   "name": "update_resource_status"
   },
   {
    "path": "/api/v1/resources/{resource_id}",

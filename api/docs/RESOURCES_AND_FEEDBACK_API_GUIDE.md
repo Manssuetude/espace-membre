@@ -30,11 +30,16 @@ Complete documentation for resource management and feedback submission endpoints
 >   `kind=minutes` (comptes rendus). 403 otherwise. `sessionId` is required and must exist (400).
 >   The resource is stored `approved` and visible at once; reads have no cache.
 > - `PATCH` and `DELETE /api/v1/resources/{id}`: the same capability, for the kind of the resource
->   (any member of such a commission, not only the author). The v1 admin keeps its access until EM-026.
+>   (any member of such a commission, not only the author). Since EM-026 the v1 admin has no bypass:
+>   an `admin` or `super_admin` without the capability gets 403 like any member.
 > - `GET /api/v1/resources/permissions` → `{canPublishResources, canPublishMinutes}` for the buttons.
 > - Browse by theme: `theme` on `GET /api/v1/resources` and `/sessions/history`, list of themes on
 >   `GET /api/v1/resources/themes`; `kind` filter on `GET /api/v1/resources`; `kind` in every resource.
-> - The sections below describe the v1 circuit (pending, approve, reject) still used by the v1 admin.
+> - **EM-026: the v1 admin of resources is removed.** `GET /resources/pending`,
+>   `POST /resources/admin/create` and `PATCH /resources/{id}/status` no longer exist, and the
+>   approve and reject buttons of the v1 dashboard are gone. Lists (`GET /resources`,
+>   `/sessions/history`) only return `approved` resources, whatever `status` or `resourceStatus`
+>   is sent (both parameters are kept for compatibility and ignored).
 
 The Resources and Feedback APIs provide functionality for:
 - **Resources**: Managing files, videos, audio, links, and folders that can be linked to sessions
@@ -44,11 +49,10 @@ The Resources and Feedback APIs provide functionality for:
 
 **Resources**:
 - **Types**: `file`, `video`, `audio`, `folder`
-- **Status**: `pending`, `approved`, `rejected` - Resources require admin approval (except when created by admins)
+- **Status**: always `approved` since EM-021 (`pending` and `rejected` are old v1 values, never listed)
 - **File Uploads**: Support for uploading files with size validation
 - **Session Linking**: Resources can be associated with specific sessions
 - **Categories**: Optional categorization for better organization
-- **Approval Workflow**: Normal users create resources with `pending` status; admins can create directly with `approved` status or approve/reject pending resources
 
 **Feedback**:
 - **Categories**: `Session`, `Général`, etc.
@@ -60,8 +64,8 @@ The Resources and Feedback APIs provide functionality for:
 ### Access Levels
 
 **Resources**:
-- **Authenticated Users**: Create resources (status: pending, requires approval), view approved resources, update their own resources, access history listings.
-- **Admin/Super Admin**: Create resources directly (status: approved, bypasses approval), view all resources (including pending/rejected), approve/reject resources, delete resources, access historical/grouped listings with any status.
+- **Authenticated Users**: view approved resources and the history listings.
+- **Members of a commission with the capability** (`publish_session_resources` or `publish_minutes`): create, update and delete resources of that kind. No admin bypass.
 
 **Feedback**:
 - **Authenticated Users**: Submit feedback (can be anonymous), view own feedbacks via `/me` endpoint
@@ -79,13 +83,13 @@ Base URL: `/api/v1/resources`
 
 Get a paginated list of all resources with filtering options.
 
-**Access**: Authenticated (JWT required). Non-admin members always see approved resources by default; admins can request other statuses or `status=all`.
+**Access**: Authenticated (JWT required). Everyone sees approved resources only (EM-026).
 
 **Query Parameters**:
 - `sessionId` (optional): Filter by session ID
 - `type` (optional): Filter by resource type - `file`, `video`, `audio`, `folder`
 - `search` (optional): Search in title/description
-- `status` (optional): Filter by status - `all`, `pending`, `approved`, `rejected` (default: `approved` for members, `all` for admins)
+- `status` (optional): ignored since EM-026, always `approved`
 - `page` (optional): Page number (default: 1, minimum: 1)
 - `limit` (optional): Items per page (default: 10, minimum: 1, maximum: 100)
 
@@ -142,13 +146,13 @@ Get a paginated list of all resources with filtering options.
 
 Retrieve paginated sessions (typically past/completed) along with their approved resources, allowing time-based filtering and grouping.
 
-**Access**: Authenticated (JWT required). Admins can include other resource statuses or future sessions via query parameters.
+**Access**: Authenticated (JWT required).
 
 **Query Parameters**:
 - `startDate` (optional, ISO date): Include sessions on/after this date
 - `endDate` (optional, ISO date): Include sessions on/before this date
 - `sessionStatus` (optional): Filter by session status (`completed`, `cancelled`, etc.). Use `past` to automatically target sessions whose date is before today.
-- `resourceStatus` (optional): Filter resources by status (`approved`, `pending`, `rejected`, `all`). Default: `approved`
+- `resourceStatus` (optional): ignored since EM-026, always `approved`
 - `onlyPastSessions` (optional, boolean): When `true` (default), limits results to completed/cancelled or already-dated sessions
 - `page` / `limit`: Pagination controls (default `page=1`, `limit=10`, max `limit=100`)
 
@@ -240,9 +244,9 @@ Get detailed information about a specific resource.
 
 **POST** `/api/v1/resources`
 
-Create a new resource with optional file upload. Normal users create resources with `status="pending"` that require admin approval.
+Create a new resource with optional file upload. It is stored `approved` and visible at once.
 
-**Access**: Authenticated Users (normal users - creates pending resources)
+**Access**: member of a commission with the capability for the `kind` (EM-021)
 
 **Request Body** (multipart/form-data):
 - `title` (required, string): Resource title
@@ -294,125 +298,13 @@ curl -X POST "http://localhost:8000/api/v1/resources" \
   -F "file=@/path/to/presentation.pdf"
 ```
 
-**Note**: Resources created by normal users have `status: "pending"` and require admin approval before they appear in public listings.
-
-### 5. Get Pending Resources (Admin Only)
-
-**GET** `/api/v1/resources/pending`
-
-Get all pending resources that require admin approval.
-
-**Access**: Admin/Super Admin only
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "550e8400-e29b-41d4-a716-446655440000",
-      "title": "Présentation PowerPoint",
-      "description": "Slides de la session sur l'IA",
-      "type": "file",
-      "link": "https://example.com/presentation.pdf",
-      "status": "pending",
-      "sessionId": "session-uuid-1",
-      "createdAt": "2024-12-10T10:00:00Z"
-    }
-  ]
-}
-```
-
-### 6. Create Resource Directly (Admin Only)
-
-**POST** `/api/v1/resources/admin/create`
-
-Create a resource directly with `status="approved"` (bypasses approval workflow).
-
-**Access**: Admin/Super Admin only
-
-**Request Body** (multipart/form-data): Same as normal create resource endpoint.
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "message": "Ressource créée avec succès",
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "title": "Présentation PowerPoint",
-    "description": "Slides de la session sur l'IA",
-    "type": "file",
-    "link": "https://example.com/presentation.pdf",
-    "status": "approved",
-    "reviewedBy": "admin-uuid-1",
-    "reviewedAt": "2024-12-10T10:00:00Z",
-    "createdAt": "2024-12-10T10:00:00Z"
-  }
-}
-```
-
-**Note**: Resources created via this endpoint are automatically approved and immediately visible to all users.
-
-### 7. Update Resource Status (Admin Only)
-
-**PATCH** `/api/v1/resources/{resource_id}/status`
-
-Approve or reject a pending resource.
-
-**Access**: Admin/Super Admin only
-
-**Path Parameters**:
-- `resource_id` (required): UUID of the resource
-
-**Request Body** (JSON):
-```json
-{
-  "status": "approved",
-  "reviewNotes": "Excellent resource, approved for publication"
-}
-```
-
-or
-
-```json
-{
-  "status": "rejected",
-  "reviewNotes": "Content does not meet our quality standards"
-}
-```
-
-**Request Fields**:
-- `status` (required, string): `approved` or `rejected`
-- `reviewNotes` (optional, string): Notes from the reviewer
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "message": "Ressource approuvée avec succès",
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "title": "Présentation PowerPoint",
-    "description": "Slides de la session sur l'IA",
-    "type": "file",
-    "status": "approved",
-    "reviewedBy": "admin-uuid-1",
-    "reviewedAt": "2024-12-10T14:30:00Z",
-    "reviewNotes": "Excellent resource, approved for publication",
-    "createdAt": "2024-12-10T10:00:00Z",
-    "updatedAt": "2024-12-10T14:30:00Z"
-  }
-}
-```
-
-### 8. Update Resource
+### 5. Update Resource
 
 **PATCH** `/api/v1/resources/{resource_id}`
 
 Update an existing resource.
 
-**Access**: Authenticated Users (can update their own resources)
+**Access**: member of a commission with the capability for the kind of the resource. The member screen « Modifier » on a resource card sends title, description and link (EM-021).
 
 **Path Parameters**:
 - `resource_id` (required): UUID of the resource
@@ -452,13 +344,13 @@ All fields are optional - only provided fields will be updated.
 }
 ```
 
-### 9. Delete Resource (Admin Only)
+### 6. Delete Resource
 
 **DELETE** `/api/v1/resources/{resource_id}`
 
 Delete a resource. If the resource has an uploaded file, the file is also deleted from the server.
 
-**Access**: Admin/Super Admin only
+**Access**: member of a commission with the capability for the kind of the resource
 
 **Path Parameters**:
 - `resource_id` (required): UUID of the resource
@@ -794,14 +686,6 @@ Delete a feedback (Admin only).
 }
 ```
 
-#### UpdateResourceStatusRequest
-```typescript
-{
-  status: "approved" | "rejected";   // Required
-  reviewNotes?: string;                // Optional
-}
-```
-
 #### SessionResourceGroupResponse
 ```typescript
 {
@@ -865,24 +749,11 @@ Delete a feedback (Admin only).
 
 ### Resources
 
-1. **Resource Creation**:
-   - **Normal Users**: 
-     - User provides resource details (title, description, type, link, **sessionId**)
-     - `sessionId` is **required** - resources must be linked to a session
-     - Session is validated to ensure it exists
-     - Optional file upload (for type="file")
-     - File is validated for size (must not exceed `MAX_UPLOAD_SIZE`)
-     - File is saved to `UPLOAD_DIR` with naming: `{user_id}_{filename}`
-     - Resource is created with `status="pending"` and `created_by` set to authenticated user
-     - Resource requires admin approval before appearing in public listings
-   - **Admins**:
-     - Can use `/admin/create` endpoint to create resources directly
-     - `sessionId` is **required** - resources must be linked to a session
-     - Session is validated to ensure it exists
-     - Resource is created with `status="approved"` (bypasses approval)
-     - `reviewed_by` is set to admin who created it
-     - `reviewed_at` is set to current timestamp
-     - Resource is immediately visible to all users
+1. **Resource Creation** (EM-021):
+   - Only a member of a commission that holds the capability for the `kind` can create
+   - `sessionId` is **required** and validated
+   - Optional file upload (for type="file"), size checked against `MAX_UPLOAD_SIZE`
+   - The resource is created with `status="approved"` and is visible at once
 
 2. **Resource Types**:
    - **file**: Uploaded file resource (requires file upload)
@@ -895,15 +766,7 @@ Delete a feedback (Admin only).
    - When `addToSession` is `true`, the resource is automatically linked
    - Linked resources appear in session detail responses
 
-4. **Resource Approval Workflow**:
-   - Normal users create resources with `status="pending"`
-   - Admins can view pending resources via `GET /api/v1/resources/pending`
-   - Admins can approve or reject resources via `PATCH /api/v1/resources/{id}/status`
-   - When approved: `status` set to `"approved"`, `reviewed_by` and `reviewed_at` are set
-   - When rejected: `status` set to `"rejected"`, `reviewed_by`, `reviewed_at`, and `review_notes` are set
-   - Only approved resources appear in public listings (default behavior)
-
-5. **Resource Deletion**:
+4. **Resource Deletion**:
    - When a resource with an uploaded file is deleted, the file is also removed from the server
    - File deletion happens before database record deletion
 
@@ -1215,13 +1078,8 @@ or
 
 ### Resources
 
-- **View Resources**: Public access (approved resources only by default). Admins can view all resources.
-- **Create Resources**: Requires authentication (normal users create pending resources)
-- **Create Resources Directly**: Admin/Super Admin only (creates approved resources, bypasses approval)
-- **View Pending Resources**: Admin/Super Admin only
-- **Approve/Reject Resources**: Admin/Super Admin only
-- **Update Resources**: Requires authentication (users can update their own resources)
-- **Delete Resources**: Requires authentication (users can delete their own resources)
+- **View Resources**: authenticated, approved resources only (EM-026)
+- **Create, Update, Delete Resources**: member of a commission holding the capability for the kind (`publish_session_resources`, `publish_minutes`), no admin bypass (EM-021, EM-026)
 
 ### Feedback
 

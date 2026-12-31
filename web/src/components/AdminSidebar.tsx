@@ -81,24 +81,6 @@ const AdminSidebar = ({ isOpen, onClose }: AdminSidebarProps) => {
               </NavLink>
             </CollapsibleSection>
 
-            {/* Contenus - section repliable */}
-            <CollapsibleSection title="Contenus" icon="fa-folder-open">
-              <NavLink
-                to="/admin/ressources"
-                onClick={onClose}
-                className={({ isActive }) =>
-                  `flex items-center px-4 py-2 rounded-lg transition-all text-sm ${
-                    isActive
-                      ? "text-white bg-gradient-to-r from-primary to-red-500 font-medium shadow-lg shadow-red-500/30"
-                      : "text-gray-300 hover:text-white hover:bg-gray-700/50"
-                  }`
-                }
-              >
-                <i className="fa-solid fa-file w-4 mr-2"></i>
-                Ressources
-              </NavLink>
-            </CollapsibleSection>
-
             {/* Association - section repliable */}
             <CollapsibleSection title="Association" icon="fa-users">
               <NavLink

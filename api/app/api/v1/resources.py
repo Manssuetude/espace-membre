@@ -5,11 +5,10 @@ from datetime import date as date_type
 
 from app.database import get_db
 from app.core.exceptions import ForbiddenException
-from app.dependencies import get_current_user, get_current_admin
+from app.dependencies import get_current_user
 from app.schemas.resource import (
     CreateResourceRequest,
     UpdateResourceRequest,
-    UpdateResourceStatusRequest,
     SessionResourceGroupResponse,
 )
 from app.schemas.common import APIResponse, PaginatedResponse
@@ -34,12 +33,10 @@ def _upload(file: Optional[UploadFile], owner_id: str) -> tuple[Optional[str], O
 
 def _ensure_can_edit(db: Session, current_user, resource_id: str) -> None:
     """Update or removal (EM-021): a member of a commission with the capability of the
-    resource's kind. The v1 admin keeps the access of its screens until EM-026."""
+    resource's kind, nobody else (the v1 admin left with EM-026)."""
     kind = ResourceService(db).get_resource_kind(resource_id)
     if kind is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
-    if current_user.role in ("admin", "super_admin"):
-        return
     if not can_publish(db, current_user, kind):
         raise ForbiddenException(NOT_PUBLISHER)
 
@@ -58,14 +55,12 @@ async def get_resources(
     current_user = Depends(get_current_user)
 ):
     """
-    Get all resources with filtering and pagination.
-    Public users see only approved resources by default.
-    Admins can see all resources by setting status=all.
+    Get the published resources with filtering and pagination.
+    Only approved resources, whatever `status` says: the v1 admin that listed the others left
+    with EM-026, and nothing is pending since EM-021 (`status` is kept for older clients).
     """
     service = ResourceService(db)
-    
-    # If user is admin and status is "all", show all. Otherwise default to approved for public
-    status_filter = status if (current_user and current_user.role in ["admin", "super_admin"] and status == "all") else (status if status != "approved" else "approved")
+    status_filter = "approved"
     
     # Pass user_id for guest filtering
     user_id = str(current_user.id) if current_user else None
@@ -110,7 +105,7 @@ async def get_resources_grouped_by_session(
         start_date=startDate,
         end_date=endDate,
         session_status=sessionStatus,
-        resource_status=resourceStatus,
+        resource_status="approved",  # only the published ones (EM-026), resourceStatus is ignored
         only_past_sessions=onlyPastSessions,
         page=page,
         limit=limit,
@@ -134,23 +129,6 @@ async def get_publication_rights(db: Session = Depends(get_db), current_user=Dep
 async def get_resource_themes(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
     """Themes of the sessions that have resources, to browse by theme (EM-021)."""
     return APIResponse(success=True, data=ResourceService(db).list_themes())
-
-
-@router.get("/pending", response_model=APIResponse)
-async def get_pending_resources(
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Get all pending resources (Admin only).
-    """
-    service = ResourceService(db)
-    resources = service.get_pending_resources()
-    
-    return APIResponse(
-        success=True,
-        data=resources
-    )
 
 
 @router.get("/{resource_id}", response_model=APIResponse)
@@ -263,87 +241,6 @@ async def update_resource(
         success=True,
         data=resource.model_dump(),
         message="Ressource mise à jour avec succès"
-    )
-
-
-@router.post("/admin/create", response_model=APIResponse)
-async def create_resource_admin(
-    title: str = Form(...),
-    description: str = Form(...),
-    type: str = Form(...),
-    link: str = Form(...),
-    folderDescription: Optional[str] = Form(None),
-    category: Optional[str] = Form(None),
-    sessionId: str = Form(..., description="Session ID (required)"),
-    addToSession: Optional[bool] = Form(False),
-    file: Optional[UploadFile] = File(None),
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Create a resource directly (Admin only - bypasses approval, status: approved).
-    """
-    service = ResourceService(db)
-    file_path, file_size = _upload(file, str(current_user.id))
-    
-    # Create resource
-    data = CreateResourceRequest(
-        title=title,
-        description=description,
-        type=type,
-        link=link,
-        folderDescription=folderDescription,
-        category=category,
-        sessionId=sessionId,
-        addToSession=addToSession
-    )
-    
-    # Admins create resources with status="approved" (bypasses approval)
-    try:
-        resource = service.create_resource_directly(
-            data,
-            str(current_user.id),
-            file_path=file_path,
-            file_size=file_size,
-            status="approved"
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
-    
-    return APIResponse(
-        success=True,
-        data=resource.model_dump(),
-        message="Ressource créée avec succès"
-    )
-
-
-@router.patch("/{resource_id}/status", response_model=APIResponse)
-async def update_resource_status(
-    resource_id: str,
-    data: UpdateResourceStatusRequest,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Update resource status (Admin only - Approve/Reject).
-    """
-    service = ResourceService(db)
-    resource = service.update_resource_status(resource_id, data, str(current_user.id))
-    
-    if not resource:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Resource not found"
-        )
-    
-    status_message = "approuvée" if data.status == "approved" else "rejetée"
-    return APIResponse(
-        success=True,
-        data=resource.model_dump(),
-        message=f"Ressource {status_message} avec succès"
     )
 
 
