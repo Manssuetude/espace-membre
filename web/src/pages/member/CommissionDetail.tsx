@@ -8,6 +8,8 @@ import {
   useWithdrawApplication,
 } from "../../services/hooks/useCommissions";
 import CommissionShowcaseSection from "../../components/member/CommissionShowcaseSection";
+import CommissionApplyModal from "../../components/member/commissions/CommissionApplyModal";
+import WithdrawApplicationModal from "../../components/member/commissions/WithdrawApplicationModal";
 import { useCommissionAwardWins } from "../../services/hooks/useUserAwards";
 import { CommissionDetailWithSnakeCaseFallback, FlexibleMemberEntry } from "../../types/commission";
 import { lastRejectedApplication, leaderNames } from "../../utils/commissionUtils";
@@ -354,123 +356,28 @@ const CommissionDetail = () => {
         )}
       </section>
 
-      {/* Apply Modal */}
       {showApplyModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xl font-bold text-gray-900">Candidater à cette commission</h3>
-                <button
-                  onClick={() => {
-                    setShowApplyModal(false);
-                    setApplyReason("");
-                  }}
-                  className="text-gray-400 hover:text-gray-600 transition-colors"
-                >
-                  <i className="fa-solid fa-xmark text-xl"></i>
-                </button>
-              </div>
-            </div>
-
-            <div className="p-6">
-              <div className="bg-gradient-to-br from-primary/5 to-red-50 rounded-xl p-4 mb-6">
-                <h4 className="font-semibold text-gray-900 mb-1">{commission.name}</h4>
-                {commission.description && (
-                  <p className="text-sm text-gray-600 whitespace-pre-line">{commission.description}</p>
-                )}
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Motivation <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={applyReason}
-                    onChange={(e) => setApplyReason(e.target.value)}
-                    rows={5}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all resize-none"
-                    placeholder="Expliquez pourquoi vous souhaitez rejoindre cette commission et ce que vous pouvez y apporter (minimum 10 caractères)..."
-                  />
-                  <p className="text-xs text-gray-500 mt-1">{applyReason.length} / 2000 caractères (minimum 10)</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-6 border-t border-gray-200 flex items-center justify-end gap-3">
-              <button
-                onClick={() => {
-                  setShowApplyModal(false);
-                  setApplyReason("");
-                }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={handleApply}
-                disabled={applyReason.trim().length < 10 || applyMutation.isPending}
-                className="px-6 py-2 bg-primary text-white font-medium rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-              >
-                {applyMutation.isPending ? (
-                  <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
-                    Envoi...
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-solid fa-paper-plane"></i>
-                    Envoyer ma candidature
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <CommissionApplyModal
+          commission={commission}
+          reason={applyReason}
+          pending={applyMutation.isPending}
+          onReasonChange={setApplyReason}
+          onClose={() => {
+            setShowApplyModal(false);
+            setApplyReason("");
+          }}
+          onSubmit={handleApply}
+          title="Candidater à cette commission"
+          showLeaders={false}
+        />
       )}
 
-      {/* Withdraw Modal */}
       {showWithdrawModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="p-6">
-              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i className="fa-solid fa-triangle-exclamation text-red-500 text-2xl"></i>
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 text-center mb-2">Retirer votre candidature ?</h3>
-              <p className="text-gray-600 text-center">
-                Êtes-vous sûr de vouloir retirer votre candidature ? Cette action est irréversible.
-              </p>
-            </div>
-
-            <div className="p-6 border-t border-gray-200 flex items-center justify-center gap-3">
-              <button
-                onClick={() => setShowWithdrawModal(false)}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={handleWithdraw}
-                disabled={withdrawMutation.isPending}
-                className="px-6 py-2 bg-red-500 text-white font-medium rounded-xl hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center gap-2"
-              >
-                {withdrawMutation.isPending ? (
-                  <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
-                    Retrait...
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-solid fa-xmark"></i>
-                    Retirer
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <WithdrawApplicationModal
+          pending={withdrawMutation.isPending}
+          onClose={() => setShowWithdrawModal(false)}
+          onConfirm={handleWithdraw}
+        />
       )}
     </div>
   );

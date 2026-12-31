@@ -1,17 +1,9 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuestionnaireForMe, useSaveMyQuestionnaireAnswers } from "../../services/hooks/useQuestionnaires";
-import {
-  QuestionnaireAnswerPayload,
-  SingleChoiceAnswer,
-  MultipleChoiceAnswer,
-  TextAnswer,
-  RatingAnswer,
-  NumberAnswer,
-  DateAnswer,
-} from "../../types/questionnaire";
+import { QuestionnaireAnswerPayload, MultipleChoiceAnswer } from "../../types/questionnaire";
 import { toast } from "sonner";
-import FormInput from "../../components/FormInput";
+import QuestionAnswerField from "../../components/member/questionnaires/QuestionAnswerField";
 import { Banner } from "../../components/common";
 
 const QuestionnaireDetail = () => {
@@ -250,129 +242,13 @@ const QuestionnaireDetail = () => {
                   {question.description && <p className="text-sm text-gray-600 mb-4">{question.description}</p>}
                 </div>
 
-                {/* Render input based on question type */}
-                {question.type === "single_choice" && question.options && (
-                  <div className="space-y-3">
-                    {question.options
-                      .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0))
-                      .map((option) => {
-                        const isSelected =
-                          (questionAnswer as SingleChoiceAnswer | undefined)?.answer?.optionId === option.id;
-                        return (
-                          <div
-                            key={option.id}
-                            onClick={() => handleAnswerChange(question.id, "single_choice", option.id)}
-                            className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                              isSelected
-                                ? "border-primary bg-primary/10"
-                                : "border-gray-200 hover:border-primary/50 hover:bg-gray-50"
-                            }`}
-                          >
-                            <div className="flex items-center">
-                              <div
-                                className={`w-5 h-5 rounded-full border-2 mr-3 flex items-center justify-center ${
-                                  isSelected ? "border-primary bg-primary" : "border-gray-300"
-                                }`}
-                              >
-                                {isSelected && <div className="w-3 h-3 rounded-full bg-white"></div>}
-                              </div>
-                              <span className="text-gray-900 font-medium">{option.label}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                )}
-
-                {question.type === "multiple_choice" && question.options && (
-                  <div className="space-y-3">
-                    {question.options
-                      .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0))
-                      .map((option) => {
-                        const selectedOptionIds =
-                          (questionAnswer as MultipleChoiceAnswer | undefined)?.answer?.optionIds || [];
-                        const isSelected = selectedOptionIds.includes(option.id);
-                        return (
-                          <div
-                            key={option.id}
-                            onClick={() => handleToggleMultipleChoice(question.id, option.id)}
-                            className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                              isSelected
-                                ? "border-primary bg-primary/10"
-                                : "border-gray-200 hover:border-primary/50 hover:bg-gray-50"
-                            }`}
-                          >
-                            <div className="flex items-center">
-                              <div
-                                className={`w-5 h-5 rounded border-2 mr-3 flex items-center justify-center ${
-                                  isSelected ? "border-primary bg-primary" : "border-gray-300"
-                                }`}
-                              >
-                                {isSelected && <i className="fa-solid fa-check text-white text-xs"></i>}
-                              </div>
-                              <span className="text-gray-900 font-medium">{option.label}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                )}
-
-                {question.type === "text" && (
-                  <FormInput
-                    label=""
-                    type="textarea"
-                    value={(questionAnswer as TextAnswer | undefined)?.answer?.text || ""}
-                    onChange={(e) => handleAnswerChange(question.id, "text", e.target.value)}
-                    placeholder="Votre réponse..."
-                    rows={5}
-                    readOnly={!canEdit}
-                  />
-                )}
-
-                {question.type === "rating" && (
-                  <div className="flex items-center space-x-2">
-                    {[1, 2, 3, 4, 5].map((rating) => {
-                      const currentRating = (questionAnswer as RatingAnswer | undefined)?.answer?.rating;
-                      const isSelected = currentRating === rating;
-                      return (
-                        <button
-                          key={rating}
-                          onClick={() => handleAnswerChange(question.id, "rating", rating)}
-                          className={`w-12 h-12 rounded-lg border-2 font-semibold transition-all ${
-                            isSelected
-                              ? "border-primary bg-primary text-white"
-                              : "border-gray-300 text-gray-600 hover:border-primary/50"
-                          }`}
-                          disabled={!canEdit}
-                        >
-                          {rating}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {question.type === "number" && (
-                  <FormInput
-                    label=""
-                    type="number"
-                    value={String((questionAnswer as NumberAnswer | undefined)?.answer?.number ?? "")}
-                    onChange={(e) => handleAnswerChange(question.id, "number", parseFloat(e.target.value) || 0)}
-                    placeholder="Entrez un nombre"
-                    readOnly={!canEdit}
-                  />
-                )}
-
-                {question.type === "date" && (
-                  <FormInput
-                    label=""
-                    type="date"
-                    value={(questionAnswer as DateAnswer | undefined)?.answer?.date || ""}
-                    onChange={(e) => handleAnswerChange(question.id, "date", e.target.value)}
-                    readOnly={!canEdit}
-                  />
-                )}
+                <QuestionAnswerField
+                  question={question}
+                  answer={questionAnswer}
+                  canEdit={canEdit}
+                  onChange={(type, value) => handleAnswerChange(question.id, type, value)}
+                  onToggle={(optionId) => handleToggleMultipleChoice(question.id, optionId)}
+                />
               </div>
             );
           })}
