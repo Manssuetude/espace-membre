@@ -22,7 +22,7 @@ do $$
 declare
   r record;
   n int;
-  -- Droits attendus, repris des migrations 27ec4af28567 et 534af3be8470 (et du tableau qui_ecrit_quoi.csv).
+  -- Droits attendus, repris des migrations 27ec4af28567, 534af3be8470 et 9e1f3a5c7b20 (et du tableau qui_ecrit_quoi.csv).
   expected_write text[] := array[
     -- v2
     'activity_templates','session_objectives','work_groups','work_group_members',
@@ -36,8 +36,9 @@ declare
     'taskforces','taskforce_members','taskforce_tasks',
     -- EM-008 (migration 534af3be8470)
     'member_sessions',
-    -- admin v1, jusqu'à EM-026
-    'sessions','session_invites','locations','commissions','commission_members',
+    -- admin v1, jusqu'à la fin d'EM-026 (sessions, locations, commissions et
+    -- commission_members retirés par 9e1f3a5c7b20)
+    'session_invites',
     'polls','poll_questions','poll_options',
     'questionnaires','questionnaire_questions','questionnaire_options',
     'theme_proposal_windows','award_categories','award_candidates','award_settings',
@@ -47,13 +48,15 @@ declare
     'otps','session_registrations','poll_votes','award_nominations','books','book_wishlist_items',
     -- EM-008 : purge des sessions terminées (cron)
     'member_sessions',
-    -- admin v1, jusqu'à EM-026
-    'themes','sessions','session_objectives','work_groups','work_group_members',
-    'polls','poll_questions','poll_options',
+    -- le membre retire sa candidature
+    'commission_applications',
+    -- admin v1, jusqu'à la fin d'EM-026 (séances, objectifs, groupes, sondages, commissions,
+    -- membres de commission, salles et membres retirés par 9e1f3a5c7b20) ; resources sert
+    -- aussi au membre d'une commission qui retire une ressource (EM-021)
+    'themes',
     'questionnaires','questionnaire_questions','questionnaire_options',
     'questionnaire_responses','questionnaire_answers',
-    'commissions','commission_members','commission_applications',
-    'locations','activity_templates','resources','users','feedbacks',
+    'activity_templates','resources','feedbacks',
     'award_categories','award_candidates','award_winners','award_votes','user_award_wins'];
   -- Seul objet de public auquel em_api n'a aucun droit.
   no_access text[] := array['guest_decisions'];
