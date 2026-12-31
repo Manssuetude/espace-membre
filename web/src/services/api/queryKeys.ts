@@ -97,4 +97,7 @@ export const queryKeys = {
   myAwardWins: ["award-wins", "me"] as const,
   userAwardWins: (userId: string) => ["award-wins", "user", userId] as const,
   commissionAwardWins: (commissionId: string) => ["award-wins", "commission", commissionId] as const,
+
+  // Bell (COM-013)
+  notifications: ["notifications"] as const,
 };
