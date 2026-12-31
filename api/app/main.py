@@ -102,69 +102,6 @@ def _route_of(request: Request) -> str:
 
 
 # CORS Configuration - MUST be added FIRST (innermost) to handle OPTIONS before route matching
-# Custom CORS origin validator to allow local network IPs
-def is_origin_allowed(origin: str) -> bool:
-    """Check if origin is allowed, including local network IPs"""
-    if not origin:
-        return False
-    
-    # Check exact matches first
-    if origin in settings.CORS_ORIGINS:
-        return True
-    
-    # If local network IPs are allowed, check for localhost/local network patterns
-    if settings.CORS_ALLOW_LOCAL_NETWORK:
-        # Extract port and protocol from origin
-        try:
-            from urllib.parse import urlparse
-            parsed = urlparse(origin)
-            port = parsed.port or (443 if parsed.scheme == 'https' else 80)
-            
-            # Check if it's a local network IP (192.168.x.x, 10.x.x.x, 172.16-31.x.x, 127.x.x.x)
-            host = parsed.hostname or ""
-            if host:
-                # Check if any allowed origin has the same port and is localhost
-                for allowed in settings.CORS_ORIGINS:
-                    allowed_parsed = urlparse(allowed)
-                    allowed_port = allowed_parsed.port or (443 if allowed_parsed.scheme == 'https' else 80)
-                    allowed_host = allowed_parsed.hostname or ""
-                    
-                    # If allowed origin is localhost and ports match, allow local network IPs
-                    if allowed_host in ["localhost", "127.0.0.1"] and port == allowed_port:
-                        # Allow local network IPs
-                        if (host.startswith("192.168.") or 
-                            host.startswith("10.") or 
-                            host.startswith("172.16.") or 
-                            host.startswith("172.17.") or
-                            host.startswith("172.18.") or
-                            host.startswith("172.19.") or
-                            host.startswith("172.20.") or
-                            host.startswith("172.21.") or
-                            host.startswith("172.22.") or
-                            host.startswith("172.23.") or
-                            host.startswith("172.24.") or
-                            host.startswith("172.25.") or
-                            host.startswith("172.26.") or
-                            host.startswith("172.27.") or
-                            host.startswith("172.28.") or
-                            host.startswith("172.29.") or
-                            host.startswith("172.30.") or
-                            host.startswith("172.31.") or
-                            host.startswith("127.")):
-                            return True
-        except Exception:
-            pass
-    
-    return False
-
-# Custom CORS middleware wrapper
-from starlette.middleware.cors import CORSMiddleware as BaseCORSMiddleware
-
-class CustomCORSMiddleware(BaseCORSMiddleware):
-    def is_allowed_origin(self, origin: str) -> bool:
-        """Override to use custom origin validation"""
-        return is_origin_allowed(origin)
-
 logger.info(f"Configuring CORS with origins: {settings.CORS_ORIGINS}")
 logger.info(f"Local network IPs allowed: {settings.CORS_ALLOW_LOCAL_NETWORK}")
 

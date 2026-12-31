@@ -9,21 +9,3 @@ export interface Location {
   createdAt: string | null;
   updatedAt: string | null;
 }
-
-export interface CreateLocationRequest {
-  name?: string;
-  address: string;
-  instructions?: string;
-  googlePlaceId: string;
-  longitude: number;
-  latitude: number;
-}
-
-export interface UpdateLocationRequest {
-  name?: string;
-  address?: string;
-  instructions?: string;
-  googlePlaceId?: string;
-  longitude?: number;
-  latitude?: number;
-}
