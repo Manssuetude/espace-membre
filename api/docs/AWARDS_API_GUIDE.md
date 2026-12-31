@@ -121,6 +121,18 @@ par édition, grâce à un horodatage dédié (`teasing_email_sent_at`,
 `nominations_open_email_sent_at`, `vote_open_email_sent_at`, `reminder_sent_at`)
 vérifié par `POST /cron/tick`, appelé une fois par jour par le cron Vercel.
 
+**Depuis EM-024, le cron de l'EM n'envoie plus ces mails automatiques** (annonces des phases et
+rappel J-1) : l'Espace Bureau gère le calendrier des Awards (EB-036). Ils ne partent que si
+`AWARDS_CRON_EMAILS_ENABLED=true`, désactivé par défaut ; sinon `/cron/tick` répond
+`{"skipped": "awards cron emails disabled"}` sans rien écrire dans `award_settings`, et purge
+toujours les sessions terminées (EM-008). Les envois manuels de l'admin v1 ne changent pas.
+
+### Décompte des votes
+
+Un vote est une ligne de `award_votes` (écrite par l'EM). Les voix, les pourcentages, les
+égalités de la préparation et la cérémonie se comptent sur `award_votes` (EM-024). La colonne
+`award_candidates.votes` (table de l'EB) n'est plus ni lue ni écrite par l'EM.
+
 ### Data Models
 
 - **Par édition (`reset-all` ne vide que l'édition en cours)** : `AwardCategory` (`edition_year`), `AwardNomination`,
@@ -146,4 +158,5 @@ champs en teasing, validation du calendrier, top 3 + égalité au seuil des
 nominations, absence de fuite des votes avant publication, préparation de la
 cérémonie (résolution auto si pas d'égalité, blocage si égalité non tranchée),
 publication (co-lauréats, idempotence, année), e-mails (3 modes, cron envoyé
-une seule fois par jalon).
+une seule fois par jalon). `tests/test_em024_awards_cron_votes.py` : interrupteur des mails du
+cron et décompte sur `award_votes`.

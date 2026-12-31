@@ -5,6 +5,8 @@ Runs against a dedicated local Postgres test database - see tests/conftest.py.
 import uuid
 from datetime import datetime, timedelta
 
+import pytest
+
 from tests.conftest import make_user, make_award_manager_commission_member, auth_headers
 
 from app.models.award import AwardCategory, AwardCandidate, AwardNomination, AwardVote, AwardWinner, AwardSettings
@@ -39,11 +41,24 @@ def get_settings(db) -> AwardSettings:
 
 
 def make_candidate(db, category, nominee, votes=0):
-    candidate = AwardCandidate(id=uuid.uuid4(), category_id=category.id, nominated_user_id=nominee.id, votes=votes)
+    """A candidate with `votes` rows in award_votes, one per voter. Its votes column stays at 0:
+    the EM counts votes on award_votes only (the column belongs to the EB)."""
+    candidate = AwardCandidate(id=uuid.uuid4(), category_id=category.id, nominated_user_id=nominee.id, votes=0)
     db.add(candidate)
+    db.commit()
+    for _ in range(votes):
+        db.add(AwardVote(category_id=category.id, candidate_id=candidate.id, voter_user_id=make_user(db).id))
     db.commit()
     db.refresh(candidate)
     return candidate
+
+
+@pytest.fixture(autouse=True)
+def _cron_emails_on(mocker):
+    """These tests cover the automatic e-mails themselves: the switch is on (off by default)."""
+    from app.core.config import settings as app_settings
+
+    mocker.patch.object(app_settings, "AWARDS_CRON_EMAILS_ENABLED", True)
 
 
 # ----------------------------------------------------------------------
@@ -245,7 +260,7 @@ def test_participation_counts_distinct_people(client, db):
     for proposer, cat in [(alice, cat_a), (alice, cat_b), (bob, cat_a)]:
         db.add(AwardNomination(id=uuid.uuid4(), category_id=cat.id, nominated_user_id=nominee.id,
                                proposed_by_user_id=proposer.id))
-    candidate = make_candidate(db, cat_b, nominee, votes=1)
+    candidate = make_candidate(db, cat_b, nominee)
     db.add(AwardVote(id=uuid.uuid4(), category_id=cat_b.id, candidate_id=candidate.id, voter_user_id=bob.id))
     db.commit()
 

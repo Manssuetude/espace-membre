@@ -4,6 +4,7 @@ from typing import Optional, List, Dict
 from datetime import datetime, timedelta
 
 from app.models.award import AwardCategory, AwardNomination, AwardCandidate, AwardVote, AwardWinner, AwardSettings
+from app.core.config import settings as app_settings
 from app.models.user_award import UserAwardWin
 from app.models.user import User
 from app.models.commission import Commission
@@ -276,7 +277,8 @@ class AwardService:
         candidates_out = None
         finalists_out = None
         if candidates_query:
-            total_votes = sum(c.votes for c in candidates_query) or 0
+            counts = self._vote_counts(category.id)
+            total_votes = sum(counts.values())
             full_list = []
             stripped_list = []
             for c in candidates_query:
@@ -288,8 +290,8 @@ class AwardService:
                     name=name,
                     avatarUrl=avatar,
                     nominationCount=c.nomination_count,
-                    votes=c.votes if show_results else None,
-                    percentage=round((c.votes / total_votes) * 100, 1) if (show_results and total_votes > 0) else None,
+                    votes=counts.get(c.id, 0) if show_results else None,
+                    percentage=round((counts.get(c.id, 0) / total_votes) * 100, 1) if (show_results and total_votes > 0) else None,
                 ))
                 stripped_list.append(CandidateResponse(
                     id=str(c.id),
@@ -697,6 +699,15 @@ class AwardService:
     # Vote phase
     # ------------------------------------------------------------------
 
+    def _vote_counts(self, category_id) -> Dict:
+        """Votes of each candidate of a category, counted on award_votes (one row per vote)."""
+        return dict(
+            self.db.query(AwardVote.candidate_id, func.count(AwardVote.id))
+            .filter(AwardVote.category_id == category_id)
+            .group_by(AwardVote.candidate_id)
+            .all()
+        )
+
     def vote(self, category_id: str, data: VoteRequest, user_id: str) -> CategoryResponse:
         category = self._get_category_or_404(category_id)
         settings = self._get_settings()
@@ -718,8 +729,9 @@ class AwardService:
         if existing:
             raise ConflictException("Vous avez déjà voté dans cette catégorie")
 
+        # The vote is the row of award_votes: award_candidates belongs to the EB and its votes
+        # column is no longer written nor read (votes are counted on award_votes).
         self.db.add(AwardVote(category_id=category_id, candidate_id=candidate.id, voter_user_id=user_id))
-        candidate.votes += 1
         self.db.commit()
         self.db.refresh(category)
         return self._category_to_response(category, user_id=user_id)
@@ -746,8 +758,9 @@ class AwardService:
                 joinedload(AwardCandidate.nominated_user),
                 joinedload(AwardCandidate.nominated_commission),
             ).filter(AwardCandidate.category_id == category.id).all()
-            max_votes = max((c.votes for c in candidates), default=0)
-            tied = [c for c in candidates if c.votes == max_votes]
+            counts = self._vote_counts(category.id)
+            max_votes = max((counts.get(c.id, 0) for c in candidates), default=0)
+            tied = [c for c in candidates if counts.get(c.id, 0) == max_votes]
             tie = len(tied) > 1
 
             existing_winners = self.db.query(AwardWinner).filter(AwardWinner.category_id == category.id).all()
@@ -761,7 +774,7 @@ class AwardService:
             prep_candidates = []
             for c in candidates:
                 name, avatar = self._nominee_display(c.nominated_user, c.nominated_commission)
-                prep_candidates.append(PreparationCandidate(id=str(c.id), name=name, avatarUrl=avatar, votes=c.votes))
+                prep_candidates.append(PreparationCandidate(id=str(c.id), name=name, avatarUrl=avatar, votes=counts.get(c.id, 0)))
 
             items.append(PreparationCategoryItem(
                 id=str(category.id),
@@ -792,8 +805,9 @@ class AwardService:
             candidates = self.db.query(AwardCandidate).filter(AwardCandidate.category_id == category.id).all()
             if not candidates:
                 continue
-            max_votes = max(c.votes for c in candidates)
-            tied = [c for c in candidates if c.votes == max_votes]
+            counts = self._vote_counts(category.id)
+            max_votes = max(counts.get(c.id, 0) for c in candidates)
+            tied = [c for c in candidates if counts.get(c.id, 0) == max_votes]
             tie = len(tied) > 1
 
             # Rewritten from scratch each save - idempotent.
@@ -835,15 +849,16 @@ class AwardService:
                 joinedload(AwardCandidate.nominated_user),
                 joinedload(AwardCandidate.nominated_commission),
             ).filter(AwardCandidate.category_id == category.id).all()
+            counts = self._vote_counts(category.id)
             finalists = []
             for c in candidates:
                 name, avatar = self._nominee_display(c.nominated_user, c.nominated_commission)
-                finalists.append(PreparationCandidate(id=str(c.id), name=name, avatarUrl=avatar, votes=c.votes))
+                finalists.append(PreparationCandidate(id=str(c.id), name=name, avatarUrl=avatar, votes=counts.get(c.id, 0)))
 
             winner_items = []
             for w in winners:
                 name, avatar = self._nominee_display(w.candidate.nominated_user, w.candidate.nominated_commission)
-                winner_items.append(PreparationCandidate(id=str(w.candidate.id), name=name, avatarUrl=avatar, votes=w.candidate.votes))
+                winner_items.append(PreparationCandidate(id=str(w.candidate.id), name=name, avatarUrl=avatar, votes=counts.get(w.candidate.id, 0)))
 
             items.append(CeremonyCategoryItem(
                 id=str(category.id),
@@ -1164,6 +1179,10 @@ class AwardService:
     # ------------------------------------------------------------------
 
     def run_cron_tick(self) -> dict:
+        # The EB runs the Awards calendar: its automatic e-mails no longer leave from the EM,
+        # unless the switch is on. Nothing is written either (no *_email_sent_at).
+        if not app_settings.AWARDS_CRON_EMAILS_ENABLED:
+            return {"skipped": "awards cron emails disabled"}
         settings = self._get_settings()
         now = datetime.utcnow()
         results: dict = {}

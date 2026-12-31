@@ -123,6 +123,11 @@ class Settings(BaseSettings):
 
     # Secret used to authenticate Vercel Cron requests (awards vote reminder)
     CRON_SECRET: str = ""
+
+    # Automatic Awards e-mails of the cron (teasing, openings, J-1 reminder). Off by default:
+    # the Espace Bureau runs the Awards calendar and sends them (EB-036). The manual sends of the
+    # v1 admin are not affected.
+    AWARDS_CRON_EMAILS_ENABLED: bool = False
     
     class Config:
         env_file = ".env"
