@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from typing import Optional, Dict
 from datetime import datetime, timezone
 import logging
@@ -7,6 +8,7 @@ import logging
 from app.models.user import User
 from app.schemas.user import DIRECTORY_VISIBILITY_KEYS, DirectoryVisibilityUpdate, MyProfileUpdate, UserCreate, UserUpdate, UserResponse
 from app.core.audit_context import set_audit_reason
+from app.core.exceptions import ConflictException
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService, EmailService
@@ -15,6 +17,8 @@ from app.services.user_responses import full_user_response, sessions_counts, use
 
 logger = logging.getLogger(__name__)
 
+
+EMAIL_TAKEN = "Un utilisateur existe déjà avec cette adresse e-mail."
 
 class UserService:
     def __init__(self, db: Session):
@@ -73,7 +77,8 @@ class UserService:
         
         query = self._users_query(status, search, member_only)
         total = query.count()
-        users = query.offset((page - 1) * limit).limit(limit).all()
+        # Fixed order, so that pages never overlap: last name, first name, then id.
+        users = query.order_by(User.last_name, User.first_name, User.id).offset((page - 1) * limit).limit(limit).all()
         stats = self._member_stats() if member_only else self._admin_stats()
 
         # Members read other members: public profile only (EM-009). The full schema
@@ -154,7 +159,9 @@ class UserService:
         return full_user_response(self.db, user, include_history=include_history)
     
     def create_user(self, data: UserCreate) -> UserResponse:
-        """Create a new user"""
+        """Create a new user. An e-mail already taken is a 409, not a 500."""
+        if self.db.query(User.id).filter(User.email == data.email).first():
+            raise ConflictException(EMAIL_TAKEN)
         user = User(
             email=data.email,
             first_name=data.firstName,
@@ -167,7 +174,11 @@ class UserService:
             member_since=datetime.now(timezone.utc)
         )
         self.db.add(user)
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError:  # the same e-mail created at the same moment
+            self.db.rollback()
+            raise ConflictException(EMAIL_TAKEN)
         self.db.refresh(user)
         self._invalidate_cache()
         

@@ -3997,11 +3997,9 @@
   },
   {
    "step": "user create twice",
-   "status": 500,
+   "status": 409,
    "body": {
-    "success": false,
-    "message": "Internal server error",
-    "request_id": "<request>"
+    "detail": "Un utilisateur existe déjà avec cette adresse e-mail."
    }
   },
   {
