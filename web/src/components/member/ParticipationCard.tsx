@@ -6,12 +6,19 @@ interface ParticipationCardProps {
   isMobile?: boolean;
   isRegistered?: boolean;
   isPastSession?: boolean;
+  // EM-016: closed when the session starts; when full, the message set in the EB.
+  registrationOpen?: boolean;
+  isFull?: boolean;
+  fullMessage?: string | null;
 }
 
 const ParticipationCard = ({
   isMobile = false,
   isRegistered = false,
   isPastSession = false,
+  registrationOpen = true,
+  isFull = false,
+  fullMessage,
 }: ParticipationCardProps) => {
   const { id } = useParams();
   const { user } = useAuth();
@@ -23,12 +30,12 @@ const ParticipationCard = ({
   const displayClasses = isMobile ? "lg:hidden mb-6" : "hidden lg:block";
 
   const handleRegister = () => {
-    if (!id || isPastSession) return;
+    if (!id || isPastSession || !registrationOpen || isFull) return;
     registerForSession.mutate(id);
   };
 
   const handleUnregister = () => {
-    if (!id || isPastSession) return;
+    if (!id || isPastSession || !registrationOpen) return;
     unregisterFromSession.mutate(id);
   };
 
@@ -52,7 +59,7 @@ const ParticipationCard = ({
           </div>
           <button
             onClick={handleUnregister}
-            disabled={unregisterFromSession.isPending || isPastSession}
+            disabled={unregisterFromSession.isPending || isPastSession || !registrationOpen}
             className="w-full px-4 py-3 bg-white/10 backdrop-blur-xl border border-white/30 text-white rounded-xl font-medium hover:bg-white/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {unregisterFromSession.isPending ? (
@@ -73,6 +80,14 @@ const ParticipationCard = ({
           <p className="text-sm text-white/90">
             L'inscription aux séances est réservée aux membres. Pour participer, une invitation est nécessaire.
           </p>
+        </div>
+      ) : !isPastSession && !registrationOpen ? (
+        <div className="bg-white/20 backdrop-blur-xl rounded-xl p-4">
+          <p className="text-sm text-white/90">Les inscriptions sont fermées : la séance a commencé.</p>
+        </div>
+      ) : !isPastSession && isFull ? (
+        <div className="bg-white/20 backdrop-blur-xl rounded-xl p-4">
+          <p className="text-sm text-white/90">{fullMessage || "Cette séance est complète."}</p>
         </div>
       ) : (
         <>

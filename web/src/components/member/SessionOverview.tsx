@@ -8,6 +8,7 @@ interface SessionOverviewProps {
   endTime?: string;
   registered: number;
   maxParticipants: number;
+  placesRemaining?: number;
   isRegistered?: boolean;
   status?: "upcoming" | "ongoing" | "completed" | "cancelled";
 }
@@ -20,6 +21,7 @@ const SessionOverview = ({
   endTime,
   registered,
   maxParticipants,
+  placesRemaining,
   isRegistered,
   status = "upcoming",
 }: SessionOverviewProps) => {
@@ -105,6 +107,13 @@ const SessionOverview = ({
           <p className="font-semibold text-lg text-gray-900">
             {registered}/{maxParticipants}
           </p>
+          {placesRemaining !== undefined && (
+            <p className="text-xs text-gray-500">
+              {placesRemaining > 0
+                ? `${placesRemaining} place${placesRemaining > 1 ? "s" : ""} restante${placesRemaining > 1 ? "s" : ""}`
+                : "Complet"}
+            </p>
+          )}
         </div>
       </div>
     </div>

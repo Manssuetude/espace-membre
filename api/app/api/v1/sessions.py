@@ -15,7 +15,7 @@ from app.schemas.session import (
     UpdateAttendanceRequest,
 )
 from app.schemas.common import APIResponse, PaginatedResponse
-from app.services.session_service import SessionService
+from app.services.session_service import RegistrationRefused, SessionService
 from app.core.exceptions import ForbiddenException
 
 router = APIRouter()
@@ -200,14 +200,10 @@ async def register_for_session(
     if current_user.role == "guest":
         raise ForbiddenException("Les invités ne peuvent pas s'inscrire eux-mêmes à une séance")
     
-    service = SessionService(db)
-    success = service.register_for_session(session_id, str(current_user.id))
-    
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot register: session full or already registered"
-        )
+    try:
+        SessionService(db).register_for_session(session_id, str(current_user.id))
+    except RegistrationRefused as refused:
+        raise HTTPException(status_code=refused.status_code, detail=refused.message)
     
     return APIResponse(
         success=True,
@@ -224,14 +220,10 @@ async def unregister_from_session(
     """
     Unregister from a session.
     """
-    service = SessionService(db)
-    success = service.unregister_from_session(session_id, str(current_user.id))
-    
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot unregister: not registered for this session"
-        )
+    try:
+        SessionService(db).unregister_from_session(session_id, str(current_user.id))
+    except RegistrationRefused as refused:
+        raise HTTPException(status_code=refused.status_code, detail=refused.message)
     
     return APIResponse(
         success=True,

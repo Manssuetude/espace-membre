@@ -56,6 +56,12 @@ class SessionResponse(SessionBase):
     averageGrade: Optional[float] = Field(None, alias="average_grade")
     duration: Optional[str] = None
     isRegistered: bool = Field(False, alias="is_registered")
+    # EM-016: seats left, registrations open until the start, and the message set in the
+    # EB (seances.message_seance_complete) when the session is full.
+    placesRemaining: int = 0
+    registrationOpen: bool = True
+    isFull: bool = False
+    fullMessage: Optional[str] = None
     objectives: List[str] = []  # Always return a list, never None
     createdAt: Optional[str] = Field(None, alias="created_at")
     updatedAt: Optional[str] = Field(None, alias="updated_at")
