@@ -4,6 +4,7 @@ import { AxiosError } from "axios";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { getErrorMessage } from "../../utils/errorUtils";
+import { guestRatingPath } from "../../utils/guestRating";
 
 const VerifyOTP = () => {
   const navigate = useNavigate();
@@ -92,8 +93,14 @@ const VerifyOTP = () => {
     setBlockedMessage(null);
 
     try {
-      await login(email, otpString);
+      const ratingSession = await login(email, otpString);
       toast.success("Connexion réussie !");
+
+      // EM-023: a guest whose session is over only comes back to give their opinion.
+      if (ratingSession) {
+        navigate(guestRatingPath(ratingSession.id), { replace: true, state: { title: ratingSession.title } });
+        return;
+      }
 
       // Navigate based on user role
       const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;

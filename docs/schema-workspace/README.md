@@ -246,7 +246,9 @@ par : EB. Lue par : EM (API seulement).
 - **closed_at** : Fermeture réelle
 
 **session_attendances** : Présences aux séances. Écrite par : EM (scan
-qr), EB (manual, on_site). Lue par : EM, EB.
+qr), EB (manual, on_site). Lue par : EM, EB. L'EB supprime la ligne d'une
+présence enregistrée à tort (qr, manual ou on_site), avec une raison ; la
+ligne supprimée reste dans bureau.audit_log.
 
 - **session_id** : Séance
 - **user_id** : Présent (membre ou invité)

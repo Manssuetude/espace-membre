@@ -12,7 +12,7 @@ from app.models.session import SessionRegistration
 from app.core.config import settings
 from app.core.log_privacy import mask_email
 from app.core.security import create_access_token
-from app.schemas.auth import SendOTPResponse, VerifyOTPResponse, UserInfo
+from app.schemas.auth import SendOTPResponse, VerifyOTPResponse, UserInfo, GuestRatingSession
 from app.core.audit_context import set_audit_actor, set_audit_reason
 from app.services.email_service import ResendEmailService
 from app.services.invite_service import InviteService
@@ -96,8 +96,14 @@ class AuthService:
             return None
         if user.status != "active":
             raise AccountUnavailableError(ACCOUNT_SUSPENDED_MESSAGE)
+        rating_session = None
         if user.role == "guest" and not SessionService(self.db).guest_has_access(str(user.id)):
-            raise AccountUnavailableError(GUEST_ACCESS_ENDED_MESSAGE)
+            # EM-023: after their session, a guest still logs in for one thing only,
+            # giving their opinion during the following week.
+            to_rate = SessionService(self.db).guest_rating_sessions(str(user.id))
+            if not to_rate:
+                raise AccountUnavailableError(GUEST_ACCESS_ENDED_MESSAGE)
+            rating_session = GuestRatingSession(id=str(to_rate[0].id), title=to_rate[0].title)
 
         # EM-084: the login is signed with the member who logs in.
         set_audit_actor(self.db, user.id)
@@ -117,7 +123,8 @@ class AuthService:
         return VerifyOTPResponse(
             accessToken=access_token,
             refreshToken=None,  # Can implement refresh tokens later
-            user=user_info
+            user=user_info,
+            guestRatingSession=rating_session,
         )
 
     def send_otp_for_invite(self, code: str) -> tuple[SendOTPResponse, Optional[OTPDelivery]]:
