@@ -103,8 +103,10 @@ Guest users have **limited access** compared to regular members. They can only a
 > This section supersedes the per-domain notes below: guests no longer create resources,
 > vote on polls or browse resources/commissions/members.
 
-A guest only sees **the sessions they were invited to** (list + detail page, with the
-resources/polls embedded in the session detail) and can rate them. Everything else is closed:
+A guest only sees **the session they are invited to** while it is upcoming or ongoing (EM-023):
+list + detail page, with the **resources** embedded in the session detail. The detail gives a
+guest no work groups, polls nor attendants, and `GET /sessions/{id}/groups` answers 403.
+Everything else is closed (`tests/test_em023_acces_invite.py` walks every GET route):
 
 - **API** — every router except `auth`, `sessions`, `invites` (invite validation) and `users/me`
   is mounted with `Depends(block_guests)` (`app/main.py`, `app/dependencies.py`) and answers
@@ -118,9 +120,11 @@ resources/polls embedded in the session detail) and can rate them. Everything el
 
 ## End of Guest Access
 
-A guest keeps access while at least one of their (non-cancelled) sessions is upcoming,
-ongoing, or ended less than **2 hours** ago (`GUEST_ACCESS_GRACE`, times in Europe/Paris;
-a session without end time counts until the end of its day). After that:
+A guest keeps access while at least one of their sessions is **upcoming or ongoing**, status
+computed in Europe/Paris (`app/services/session_status.py`; a cancelled session never counts,
+a session without end time counts until the end of its day). Access closes **at the end of the
+session**, without grace period (EM-023; the former 2-hour `GUEST_ACCESS_GRACE` is gone), so a
+guest cannot give an opinion after the session. After that:
 
 - Every authenticated request returns **401** with a message explaining that guest access ended
   (`get_current_user` in `app/dependencies.py`).

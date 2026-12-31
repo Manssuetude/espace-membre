@@ -319,6 +319,8 @@ async def get_session_groups(
     Get work groups for a session. Authenticated only (EM-009): the groups list
     members by name and photo, which only members may see.
     """
+    if current_user.role == "guest":
+        raise ForbiddenException("Espace réservé aux membres")
     service = SessionService(db)
     groups = service.get_session_groups(session_id)
     

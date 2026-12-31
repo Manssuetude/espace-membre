@@ -1,12 +1,12 @@
 """Guest access: guests only reach the sessions they were invited to, and lose access
-shortly after their last session ends. A new invite restores it."""
+at the end of their last session (EM-023). A new invite restores it."""
 import uuid
 from datetime import datetime, timedelta
 
 from app.models.session import Session as SessionModel, SessionRegistration
 from app.models.session_invite import SessionInvite
 from app.services.invite_service import InviteService
-from app.services.session_service import SESSION_TIMEZONE, GUEST_ACCESS_GRACE
+from app.services.session_service import SESSION_TIMEZONE
 from tests.conftest import make_user, auth_headers
 
 
@@ -37,17 +37,16 @@ def now_paris():
     return datetime.now(SESSION_TIMEZONE).replace(tzinfo=None)
 
 
-def test_guest_keeps_access_during_grace_then_loses_it(client, db):
+def test_guest_keeps_access_until_the_end_then_loses_it(client, db):
+    """EM-023: no grace period any more, access closes at the end of the session."""
     guest = make_user(db, role="guest")
-    # Ended within the grace period: still allowed
-    end = now_paris() - GUEST_ACCESS_GRACE + timedelta(minutes=30)
+    end = now_paris() + timedelta(minutes=30)  # ongoing
     session = make_session(db, end - timedelta(hours=2), end)
     register(db, session, guest)
     assert client.get("/api/v1/sessions", headers=auth_headers(guest)).status_code == 200
 
-    # Ended more than the grace period ago: access revoked
-    end = now_paris() - GUEST_ACCESS_GRACE - timedelta(minutes=30)
-    session.date, session.end_time = end.date(), end.time()
+    end = now_paris() - timedelta(minutes=5)  # just ended
+    session.date, session.start_time, session.end_time = end.date(), (end - timedelta(hours=2)).time(), end.time()
     db.commit()
     assert client.get("/api/v1/sessions", headers=auth_headers(guest)).status_code == 401
 
