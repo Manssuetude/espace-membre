@@ -6,11 +6,6 @@ import { usePageTitle } from "../../contexts/PageTitleContext";
 
 const pageTitles: Record<string, { title: string; subtitle: string }> = {
   "/admin": { title: "Tableau de bord administrateur", subtitle: "Gérez votre association efficacement" },
-  "/admin/ressources": { title: "Gestion des Ressources", subtitle: "Organisez et validez les ressources partagées" },
-  "/admin/ressources/past": {
-    title: "Ressources des sessions passées",
-    subtitle: "Consultez les ressources utilisées lors des sessions précédentes",
-  },
   "/admin/membres": { title: "Gestion des Membres", subtitle: "Gérez les membres de votre association" },
   "/admin/feedbacks": { title: "Gestion des Feedbacks", subtitle: "Consultez et analysez les retours des membres" },
   "/admin/activites/formats": {
@@ -24,10 +19,6 @@ const getPageInfo = (pathname: string) => {
   // Check exact match first
   if (pageTitles[pathname]) {
     return pageTitles[pathname];
-  }
-  // Check for nested routes
-  if (pathname === "/admin/ressources/add") {
-    return { title: "Ajouter une ressource", subtitle: "Ajoutez une nouvelle ressource à votre association" };
   }
   // Default
   return { title: "Manssuétude", subtitle: "Tableau admin" };

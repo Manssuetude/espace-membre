@@ -1,43 +1,10 @@
 import { Link } from "react-router-dom";
 import { useAdminDashboard } from "../../services/hooks/useDashboard";
-import { useUpdateResourceStatus } from "../../services/hooks/useResources";
-import { useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "../../services/api/queryKeys";
 import { translateResourceType } from "../../utils/resourceUtils";
 import { formatDate } from "../../utils/dateUtils";
 
 const Dashboard = () => {
   const { data: dashboardData, isLoading } = useAdminDashboard();
-  const updateResourceStatus = useUpdateResourceStatus();
-  const queryClient = useQueryClient();
-
-  const handleApproveResource = (resourceId: string) => {
-    updateResourceStatus.mutate(
-      {
-        id: resourceId,
-        data: { status: "approved" },
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: queryKeys.adminDashboard });
-        },
-      },
-    );
-  };
-
-  const handleRejectResource = (resourceId: string) => {
-    updateResourceStatus.mutate(
-      {
-        id: resourceId,
-        data: { status: "rejected" },
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: queryKeys.adminDashboard });
-        },
-      },
-    );
-  };
 
   // Format time ago
   const formatTimeAgo = (dateStr: string | null) => {
@@ -287,30 +254,7 @@ const Dashboard = () => {
                         )}
                       </div>
                     </div>
-                    <div className="flex space-x-2">
-                      <button
-                        onClick={() => handleApproveResource(resource.id)}
-                        disabled={updateResourceStatus.isPending}
-                        className="px-2 py-1 bg-gradient-to-r from-success to-emerald-500 text-white text-xs rounded hover:shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {updateResourceStatus.isPending ? (
-                          <i className="fa-solid fa-spinner fa-spin"></i>
-                        ) : (
-                          <i className="fa-solid fa-check"></i>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => handleRejectResource(resource.id)}
-                        disabled={updateResourceStatus.isPending}
-                        className="px-2 py-1 bg-gradient-to-r from-gray-400 to-gray-500 text-white text-xs rounded hover:shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {updateResourceStatus.isPending ? (
-                          <i className="fa-solid fa-spinner fa-spin"></i>
-                        ) : (
-                          <i className="fa-solid fa-times"></i>
-                        )}
-                      </button>
-                    </div>
+                    <p className="text-xs text-gray-500">Publiée par sa commission (EM-021)</p>
                   </div>
                 ))
               )}

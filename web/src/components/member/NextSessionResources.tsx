@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useSessions } from "../../services/hooks/useSessions";
 import { useResources } from "../../services/hooks/useResources";
 import { ResourcePublicationRights } from "../../types/resource";
+import EditResourceButton from "./EditResourceButton";
 import RemoveResourceButton from "./RemoveResourceButton";
 import { translateResourceType } from "../../utils/resourceUtils";
 
@@ -74,6 +75,7 @@ const NextSessionResources = ({ rights }: { rights?: ResourcePublicationRights }
       return {
         id: resource.id,
         kind: resource.kind,
+        resourceType: resource.type,
         icon: getIcon(resource.type),
         title: resource.title,
         description: resource.description,
@@ -227,6 +229,7 @@ const NextSessionResources = ({ rights }: { rights?: ResourcePublicationRights }
                         ? "Accéder"
                         : "Télécharger"}
                 </a>
+                <EditResourceButton resource={resource} rights={rights} />
                 <RemoveResourceButton resourceId={resource.id} kind={resource.kind} rights={rights} />
               </div>
             );
