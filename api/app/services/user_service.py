@@ -15,6 +15,7 @@ from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService, EmailService
 from app.services.member_directory import listable_members_filter, public_profiles
+from app.services.presence import present_pairs, registration_is_present
 from app.services.session_status import COMPLETED, session_status, status_is
 
 logger = logging.getLogger(__name__)
@@ -176,7 +177,7 @@ class UserService:
                 and_(
                     SessionRegistration.user_id.in_(user_ids),
                     status_is(COMPLETED),
-                    SessionRegistration.attended == True
+                    registration_is_present(),
                 )
             ).group_by(SessionRegistration.user_id).all()
             
@@ -445,7 +446,7 @@ class UserService:
             and_(
                 SessionRegistration.user_id == user.id,
                 status_is(COMPLETED),
-                SessionRegistration.attended == True
+                registration_is_present(),
             )
         ).count()
         
@@ -593,6 +594,7 @@ class UserService:
             
             if registrations:
                 session_attendance_history = []
+                present = present_pairs(self.db, [(r.session_id, r.user_id) for r in registrations])
                 for reg in registrations:
                     session = reg.session  # Already eager loaded
                     if session:
@@ -604,7 +606,7 @@ class UserService:
                             "endTime": session.end_time.strftime("%H:%M:%S") if session.end_time else None,
                             "status": session_status(session),
                             "registeredAt": reg.registered_at.isoformat() if reg.registered_at else None,
-                            "attended": reg.attended,
+                            "attended": (str(reg.session_id), str(reg.user_id)) in present,
                             "rating": reg.rating,
                             "comment": reg.comment
                         })

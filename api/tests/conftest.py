@@ -255,3 +255,14 @@ def open_session_token(user) -> str:
 
 def auth_headers(user) -> dict:
     return {"Authorization": f"Bearer {open_session_token(user)}"}
+
+
+def record_attendance(session, user, method="manual"):
+    """A presence in public.session_attendances (EM-017), the source of truth, written by the
+    schema owner as the EB does (manual, on_site); the QR scan of the EM writes qr."""
+    from app.models.attendance import SessionAttendance
+
+    with test_engine.begin() as connection:
+        connection.execute(
+            SessionAttendance.__table__.insert().values(session_id=session.id, user_id=user.id, method=method)
+        )

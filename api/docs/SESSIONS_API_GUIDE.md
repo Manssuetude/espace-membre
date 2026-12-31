@@ -1200,3 +1200,13 @@ For issues or questions:
 - Work groups management
 - Location integration via foreign key
 
+### Qui était présent (EM-017)
+
+Les présences se lisent dans `public.session_attendances`, source de vérité (scan du QR par l'EM,
+saisie `manual` ou `on_site` par l'EB) : droit à l'avis, taux de présence, champ `attended` du
+détail d'une séance et de l'historique, nombre de séances suivies, taux de participation du
+tableau de bord (`app/services/presence.py`). `session_registrations.attended` (v1) n'est plus
+lu ; il est recopié dans `session_attendances` à la mise en production.
+
+La saisie des présences de l'admin v1 (`POST /sessions/{id}/attendance/{user_id}`) écrit encore
+`attended` : elle n'a donc plus d'effet. Les présences se saisissent dans l'EB.

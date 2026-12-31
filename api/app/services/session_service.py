@@ -20,6 +20,7 @@ from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.em_parameters import get_parameter
 from app.services.session_cancellations import cancellation_reason
+from app.services.presence import is_present, present_pairs, registration_is_present
 from app.core.audit_context import set_audit_reason
 from app.services.bulk_email_service import BulkEmailService
 from app.services.session_status import (
@@ -138,7 +139,7 @@ class SessionService:
             SessionRegistration, SessionRegistration.session_id == Session.id
         ).filter(
             SessionRegistration.user_id == user_id,
-            SessionRegistration.attended.is_(True),
+            registration_is_present(),
             SessionRegistration.rating.is_(None),
         ).all()
         open_ = [session for session in rows if rating_is_open(session, now)]
@@ -401,7 +402,7 @@ class SessionService:
         regs = self.db.query(SessionRegistration).filter(
             and_(
                 SessionRegistration.session_id == session.id,
-                SessionRegistration.attended.is_(True),
+                registration_is_present(),
                 SessionRegistration.rating.is_(None),
             )
         ).all()
@@ -459,7 +460,7 @@ class SessionService:
         if registered == 0:
             return None
         attended = self.db.query(SessionRegistration).filter(
-            SessionRegistration.session_id == session_id, SessionRegistration.attended.is_(True)
+            SessionRegistration.session_id == session_id, registration_is_present()
         ).count()
         return round(attended / registered * 100, 2) if attended else None
 
@@ -566,7 +567,7 @@ class SessionService:
             SessionRegistration.session_id == session.id,
             SessionRegistration.user_id == user_id,
         ).first()
-        if not registration or not registration.attended:
+        if not registration or not is_present(self.db, session.id, user_id):
             raise RegistrationRefused("Seuls les participants présents peuvent donner leur avis sur la séance.", 403)
         if not rating_is_open(session):
             raise RegistrationRefused("Le délai pour donner votre avis sur cette séance est passé.")
@@ -772,11 +773,12 @@ class SessionService:
                     (reg for reg in registrations if str(reg.user_id) == user_id),
                     None
                 )
+            present = present_pairs(self.db, [(r.session_id, r.user_id) for r in registrations])
             if user_registration and user_registration.rating is not None:
                 user_rating = {
                     "rating": user_registration.rating,
                     "comment": user_registration.comment,
-                    "attended": user_registration.attended
+                    "attended": (str(session.id), str(user_registration.user_id)) in present,
                 }
             
             for registration in registrations:
@@ -788,7 +790,7 @@ class SessionService:
                         "lastName": user.last_name,
                         "name": f"{user.first_name} {user.last_name}",
                         "avatar": user.avatar_url,
-                        "attended": registration.attended
+                        "attended": (str(session.id), str(registration.user_id)) in present,
                     }
                     attendants.append(attendant_data)
             
@@ -821,7 +823,7 @@ class SessionService:
             
             # Add attended field for the current user (if registered)
             if user_registration:
-                result_dict["attended"] = user_registration.attended
+                result_dict["attended"] = is_present(self.db, session.id, user_registration.user_id)
             else:
                 result_dict["attended"] = None
             

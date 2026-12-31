@@ -14,7 +14,7 @@ from app.core.cache import dashboard_cache, list_cache
 from app.models.session import Session as SessionModel, SessionRegistration
 from app.services.invite_service import InviteService
 from app.services.session_status import SESSION_TIMEZONE, session_status, status_expression
-from tests.conftest import auth_headers, make_user
+from tests.conftest import auth_headers, make_user, record_attendance
 
 PARIS = SESSION_TIMEZONE
 
@@ -238,4 +238,9 @@ def test_attendance_and_guest_paths_no_longer_write_the_counters(client, db):
 
     detail = client.get(f"/api/v1/sessions/{session.id}", headers=auth_headers(admin)).json()["data"]
     assert detail["registered"] == 2
+    # EM-017: presences are read in session_attendances; the v1 admin still writes
+    # session_registrations.attended, which no longer counts.
+    assert detail["attendanceRate"] is None
+    record_attendance(session, member)  # as the EB or the QR scan does
+    detail = client.get(f"/api/v1/sessions/{session.id}", headers=auth_headers(admin)).json()["data"]
     assert detail["attendanceRate"] == 50.0  # 1 present out of 2, computed at read time
