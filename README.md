@@ -200,6 +200,36 @@ a fait sauter l'installation des dépendances de l'API (« No module named 'fast
 Build Step se règle dans le tableau de bord (étape 5 ci-dessous). Un test le vérifie
 (`api/tests/test_vercel_services.py`).
 
+### Déployer la dev (Deploy Hook)
+
+La limite de Vercel est de 100 déploiements par jour pour tout le compte. Le `vercel.json` ne
+déploie donc plus aucune branche à chaque push, sauf `main` :
+`"git": { "deploymentEnabled": { "**": false, "develop": false, "main": true } }`.
+
+**Déployer la dev : mettre `[deploy]` dans le titre de la PR fusionnée dans `develop`, ou
+`gh workflow run deploy-dev.yml --ref develop`**, puis `gh run watch` pour le suivre. Le workflow
+[`deploy-dev.yml`](.github/workflows/deploy-dev.yml) fait un `POST` sur le Deploy Hook de
+`develop`. Il tourne à chaque push sur `develop`, mais n'appelle le hook que si le message du
+commit contient `[deploy]` : le commit de fusion d'une PR reprend son titre. Lancé à la main
+(`workflow_dispatch`), il appelle toujours le hook.
+L'URL du hook est un secret, qui ne s'affiche jamais. Si le secret manque, le workflow échoue avec
+un message clair.
+
+Mise en place, une fois :
+
+1. Vercel, projet `espace-membre` > Settings > Git > **Deploy Hooks** > nom `develop`, branche
+   `develop` > Create Hook. Celui qui connaît l'URL peut déployer : elle va dans **Bitwarden**
+   (entrée « EM dev · Deploy Hook ») et nulle part ailleurs.
+2. GitHub, dépôt > Settings > Secrets and variables > Actions > New repository secret :
+   **`VERCEL_DEPLOY_HOOK_DEV`** = l'URL du hook. Jamais dans le code, ni dans un fichier du dépôt,
+   ni dans `api/.env` (`api/app/core/config.py` refuse toute variable inconnue de son `.env`, et
+   l'API ne démarrerait plus).
+
+**Règle :** seule la PR de fin de série (`serie/<nom>` vers `develop`) porte `[deploy]` dans son
+titre. À la main, seulement à la demande de Wilfried. Jamais après chaque PR de tâche. Voir
+[CONTRIBUTING.md](CONTRIBUTING.md) pour les branches de série. Après le déploiement, faire les
+vérifications de l'étape 8 ci-dessous.
+
 ### Variables d'environnement du projet `espace-membre` (Preview, branche `develop`)
 
 Toutes les variables que l'API (`api/app/core/config.py`) et le front (`import.meta.env`) lisent.
@@ -286,7 +316,7 @@ Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de 
    « Canceled » dans Deployments.
 6. Settings > **Deployment Protection** > Vercel Authentication : **désactivé**. Sinon l'adresse de
    dev demande une connexion Vercel, et `/api/v1/health` ne répond pas.
-7. Deployments > dernier déploiement de `develop` > **Redeploy** (ou pousser sur `develop`).
+7. Deployments > dernier déploiement de `develop` > **Redeploy**, ou le workflow `deploy-dev.yml` (voir « Déployer la dev » ci-dessous). Un push sur `develop` ne déploie plus.
 
    **Pour mettre à jour la dev** (après un changement de variable, par exemple) : redéployer le
    **déploiement le plus récent de `develop`**, celui du dernier commit, en haut de la liste
@@ -376,6 +406,7 @@ groupés ne partent plus de l'EM.
 | Thèmes : fenêtre de propositions fermée | Membres actifs | Retiré avec l'admin des thèmes (EM-026) : à envoyer depuis l'EB |
 | Thèmes : vote de thèmes créé | Membres actifs | Retiré avec l'admin des thèmes (EM-026) : à envoyer depuis l'EB |
 | Nouveau questionnaire | Membres actifs | Retiré avec la publication de l'admin des questionnaires (EM-026) : à envoyer depuis l'EB |
+| Nouvelle demande d'invitation | Admins v1 | Retiré avec l'admin des demandes (EM-026) : le Bureau voit les demandes dans l'EB (EB-112), à notifier depuis l'EB si besoin |
 
 Les autres mails automatiques des Awards (annonces des phases, rappel J-1) sont coupés par
 `AWARDS_CRON_EMAILS_ENABLED` (faux par défaut, EM-024). Côté EB, la liste est dans son README,

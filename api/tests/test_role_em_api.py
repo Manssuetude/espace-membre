@@ -50,15 +50,20 @@ LATER = [load_migration(path) for path in LATER_MIGRATION_PATHS]
 EM_WRITE = set(migration.V2_WRITE).union(*(m.EM_WRITE for m in LATER))
 EM_DELETE = set(migration.V2_DELETE).union(*(m.EM_DELETE for m in LATER))
 CSV = csv_public()
+# Tables the EM writes only in part, with a right that is not in V2_WRITE: they stay in V2_READ.
+# session_invites: the EB creates and cancels the invitations, the guest registration of the EM
+# marks one as used (UPDATE kept by b3d5f7a9c1e2, « EB (création, annulation), EM (lien utilisé) »).
+PARTIAL_EM_WRITE = {"session_invites"}
 
 
 def test_v2_write_is_what_the_em_writes_in_the_table():
-    expected = {name for name, (written, _) in CSV.items() if written} - {"alembic_version"}
+    expected = {name for name, (written, _) in CSV.items() if written} - {"alembic_version"} - PARTIAL_EM_WRITE
     assert EM_WRITE == expected
 
 
 def test_v2_read_is_what_the_em_only_reads():
-    expected = {name for name, (written, read) in CSV.items() if read and not written} | {"alembic_version"}
+    expected = {name for name, (written, read) in CSV.items() if read and (not written or name in PARTIAL_EM_WRITE)}
+    expected |= {"alembic_version"}
     assert set(migration.V2_READ) == expected
 
 
@@ -179,3 +184,10 @@ def test_read_only_commands_are_allowed_with_em_api(command):
 
 def test_migrations_run_as_postgres():
     check_migration_role("upgrade", f"postgresql://postgres.{DEV_REF}:pw@pooler.example.com:5432/postgres")
+
+
+def test_the_partial_writes_are_marked_in_the_table():
+    """A partial write of the EM is named in « Écrite par » (qui_ecrit_quoi.csv)."""
+    with open(CSV_PATH, newline="", encoding="utf-8") as handle:
+        rows = {row["Table ou vue"]: row["Écrite par"] for row in csv.DictReader(handle) if row["Schéma"] == "public"}
+    assert rows["session_invites"] == "EB (création, annulation), EM (lien utilisé)"

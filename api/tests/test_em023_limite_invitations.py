@@ -9,7 +9,6 @@ from sqlalchemy import text
 
 from app.models.guest import GuestLimitException
 from app.models.invitation_request import InvitationRequest
-from app.models.session import SessionRegistration
 from app.models.session_invite import SessionInvite
 from app.services.guest_limit import GUEST_LIMIT_REACHED, invitations_remaining
 from tests.conftest import auth_headers, make_user, test_engine
@@ -62,55 +61,6 @@ def test_the_remaining_comes_from_the_view(db):
     assert invitations_remaining(db, "nouveau@example.com") is None
 
 
-def test_a_fourth_invitation_is_refused(client, db):
-    guest = guest_with_invitations(db, 3)
-    admin = make_user(db, role="super_admin")
-    session = make_session(db, now_paris() + timedelta(days=5))
-    response = client.post(
-        "/api/v1/invites", json={"email": guest.email, "sessionId": str(session.id)}, headers=auth_headers(admin)
-    )
-    assert response.status_code == 400
-    assert response.json()["detail"] == GUEST_LIMIT_REACHED
-    assert db.query(SessionInvite).filter(SessionInvite.session_id == session.id).count() == 0
-
-
-def test_a_third_invitation_still_goes(client, db):
-    guest = guest_with_invitations(db, 2)
-    admin = make_user(db, role="super_admin")
-    session = make_session(db, now_paris() + timedelta(days=5))
-    response = client.post(
-        "/api/v1/invites", json={"email": guest.email, "sessionId": str(session.id)}, headers=auth_headers(admin)
-    )
-    assert response.status_code == 200, response.text
-
-
-def test_add_session_to_guest_is_refused_too(client, db):
-    guest = guest_with_invitations(db, 3)
-    admin = make_user(db, role="super_admin")
-    session = make_session(db, now_paris() + timedelta(days=5))
-    response = client.post(
-        f"/api/v1/invites/guests/{guest.id}/sessions", json={"sessionId": str(session.id)}, headers=auth_headers(admin)
-    )
-    assert response.status_code == 400
-    assert response.json()["detail"] == GUEST_LIMIT_REACHED
-    assert db.query(SessionRegistration).filter(SessionRegistration.session_id == session.id).count() == 0
-
-
-def test_an_exception_of_the_eb_opens_one_more(client, db):
-    guest = guest_with_invitations(db, 3)
-    granter = make_user(db, role="super_admin")
-    with test_engine.begin() as connection:  # written by the EB
-        connection.execute(GuestLimitException.__table__.insert().values(
-            guest_user_id=guest.id, extra_invitations=1, granted_by=granter.id, reason="Intégration en cours"
-        ))
-    assert invitations_remaining(db, guest.email) == 1
-    session = make_session(db, now_paris() + timedelta(days=5))
-    response = client.post(
-        f"/api/v1/invites/guests/{guest.id}/sessions", json={"sessionId": str(session.id)}, headers=auth_headers(granter)
-    )
-    assert response.status_code == 200, response.text
-
-
 def test_a_member_request_for_such_a_guest_is_refused(client, db):
     guest = guest_with_invitations(db, 3)
     member = make_user(db)
@@ -125,18 +75,27 @@ def test_a_member_request_for_such_a_guest_is_refused(client, db):
     assert db.query(InvitationRequest).filter(InvitationRequest.session_id == session.id).count() == 0
 
 
-def test_approving_a_request_for_such_a_guest_is_refused_and_leaves_it_pending(client, db):
-    guest = guest_with_invitations(db, 3)
-    member, admin = make_user(db), make_user(db, role="super_admin")
-    session = make_session(db, now_paris() + timedelta(days=5))
-    request = InvitationRequest(email=guest.email, full_name="Toto Invité", reason="Curieux",
-                                session_id=session.id, requested_by=member.id, status="pending")
-    db.add(request)
-    db.commit()
-    response = client.post(
-        f"/api/v1/invites/requests/{request.id}/review", json={"action": "approve"}, headers=auth_headers(admin)
+def request_invitation(client, member, email, session):
+    return client.post(
+        "/api/v1/invites/requests",
+        json={"email": email, "fullName": "Toto Invité", "reason": "Curieux", "sessionId": str(session.id)},
+        headers=auth_headers(member),
     )
-    assert response.status_code == 400
-    assert GUEST_LIMIT_REACHED in response.json()["detail"]
-    db.expire_all()
-    assert db.get(InvitationRequest, request.id).status == "pending"
+
+
+def test_a_request_for_a_third_invitation_still_goes(client, db):
+    guest = guest_with_invitations(db, 2)
+    response = request_invitation(client, make_user(db), guest.email, make_session(db, now_paris() + timedelta(days=5)))
+    assert response.status_code == 200, response.text
+
+
+def test_an_exception_of_the_eb_opens_one_more(client, db):
+    guest = guest_with_invitations(db, 3)
+    granter = make_user(db)
+    with test_engine.begin() as connection:  # written by the EB
+        connection.execute(GuestLimitException.__table__.insert().values(
+            guest_user_id=guest.id, extra_invitations=1, granted_by=granter.id, reason="Intégration en cours"
+        ))
+    assert invitations_remaining(db, guest.email) == 1
+    response = request_invitation(client, make_user(db), guest.email, make_session(db, now_paris() + timedelta(days=5)))
+    assert response.status_code == 200, response.text
