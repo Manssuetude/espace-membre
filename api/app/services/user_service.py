@@ -1,22 +1,17 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, func, and_
-from typing import Optional, List, Dict
+from sqlalchemy import or_
+from typing import Optional, Dict
 from datetime import datetime, timezone
 import logging
 
 from app.models.user import User
-from app.models.session import SessionRegistration, Session
-from app.models.feedback import Feedback
-from app.models.theme import Theme
-from app.models.poll import Poll, PollVote, PollOption
 from app.schemas.user import DIRECTORY_VISIBILITY_KEYS, DirectoryVisibilityUpdate, MyProfileUpdate, UserCreate, UserUpdate, UserResponse
 from app.core.audit_context import set_audit_reason
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService, EmailService
 from app.services.member_directory import listable_members_filter, public_profiles
-from app.services.presence import present_pairs, registration_is_present
-from app.services.session_status import COMPLETED, session_status, status_is
+from app.services.user_responses import full_user_response, sessions_counts, user_response
 
 logger = logging.getLogger(__name__)
 
@@ -65,19 +60,8 @@ class UserService:
         limit: int = 10,
         member_only: bool = False
     ) -> Dict:
-        """
-        Get all users with filtering and pagination, including stats.
-        
-        Args:
-            status: Filter by status (all, active, suspended)
-            search: Search in name/email
-            page: Page number
-            limit: Items per page
-            member_only: If True, only show active members (for member access)
-        
-        Returns:
-            Dict with paginated users and overall stats
-        """
+        """Users, paginated, with overall stats. member_only: the directory the members read
+        (public profiles of active members); otherwise the v1 admin list (status filter)."""
         # No cache for the list the members read (EM-014): a member suspended in the Espace
         # Bureau must leave it at the next read. The v1 admin list keeps its cache.
         use_cache = not member_only
@@ -87,65 +71,11 @@ class UserService:
             if cached_data is not None:
                 return cached_data
         
-        query = self.db.query(User)
-        
-        # If member_only, restrict to active members (including admins) for non-admin viewers:
-        # no guest, no suspended member (EM-009)
-        if member_only:
-            query = query.filter(*listable_members_filter())
-        else:
-            # Filter by status (for admins)
-            if status and status != "all":
-                query = query.filter(User.status == status)
-        
-        # Search: by name for members, by name or login e-mail for the v1 admin only
-        # (a member must not be able to probe the e-mail of another one, EM-009).
-        if search:
-            search_term = f"%{search.lower()}%"
-            searched = [User.first_name.ilike(search_term), User.last_name.ilike(search_term)]
-            if not member_only:
-                searched.append(User.email.ilike(search_term))
-            query = query.filter(or_(*searched))
-        
-        # Count total
+        query = self._users_query(status, search, member_only)
         total = query.count()
-        
-        # Pagination
-        offset = (page - 1) * limit
-        users = query.offset(offset).limit(limit).all()
-        
-        # Calculate overall stats
-        if member_only:
-            # For members/guests, only show count of active members (including admins)
-            active_members = self.db.query(User).filter(*listable_members_filter()).count()
-            stats = {
-                "activeMembers": active_members
-            }
-        else:
-            # For admins, show all stats
-            total_members = self.db.query(User).filter(User.role == "member").count()
-            active_members = self.db.query(User).filter(
-                User.role == "member",
-                User.status == "active"
-            ).count()
-            administrators = self.db.query(User).filter(
-                User.role.in_(["admin", "super_admin"])
-            ).count()
-            # Suspended members/admins (guests are counted separately)
-            inactive = self.db.query(User).filter(
-                User.status == "suspended",
-                User.role != "guest"
-            ).count()
-            guests = self.db.query(User).filter(User.role == "guest").count()
+        users = query.offset((page - 1) * limit).limit(limit).all()
+        stats = self._member_stats() if member_only else self._admin_stats()
 
-            stats = {
-                "totalMembers": total_members,
-                "activeMembers": active_members,
-                "administrators": administrators,
-                "inactive": inactive,
-                "guests": guests
-            }
-        
         # Members read other members: public profile only (EM-009). The full schema
         # below is for the v1 admin, until EM-026.
         if member_only:
@@ -161,77 +91,50 @@ class UserService:
                 list_cache.set(cache_key, response)
             return response
 
-        # Batch calculate sessions count for all users to avoid N+1 queries
-        user_ids = [u.id for u in users]
-        
-        # Batch count completed sessions per user (only sessions they actually attended)
-        sessions_counts = {}
-        if user_ids:
-            sessions_data = self.db.query(
-                SessionRegistration.user_id,
-                func.count(SessionRegistration.id).label('count')
-            ).join(
-                Session,
-                SessionRegistration.session_id == Session.id
-            ).filter(
-                and_(
-                    SessionRegistration.user_id.in_(user_ids),
-                    status_is(COMPLETED),
-                    registration_is_present(),
-                )
-            ).group_by(SessionRegistration.user_id).all()
-            
-            sessions_counts = {str(user_id): count for user_id, count in sessions_data}
-        
-        # Build response with pre-calculated stats (no history for list view)
-        user_responses = []
-        for user in users:
-            user_id_str = str(user.id)
-            name = f"{user.first_name} {user.last_name}".strip()
-            
-            user_responses.append(UserResponse(
-                id=user_id_str,
-                email=user.email,
-                firstName=user.first_name,
-                lastName=user.last_name,
-                name=name,
-                phone=user.phone,
-                address=user.address,
-                postalCode=user.postal_code,
-                city=user.city,
-                bio=user.bio,
-                avatar=user.avatar_url,
-                role=user.role,
-                status=user.status,
-                sessionsCount=sessions_counts.get(user_id_str, 0),
-                feedbacksCount=0,  # Not needed for list view
-                themesCount=0,  # Not needed for list view
-                memberSince=user.member_since.isoformat() if user.member_since else None,
-                createdAt=user.created_at.isoformat() if user.created_at else None,
-                updatedAt=user.updated_at.isoformat() if user.updated_at else None,
-                lastLogin=user.last_login.isoformat() if user.last_login else None,
-                pollHistory=None,
-                feedbacksHistory=None,
-                sessionAttendanceHistory=None
-            ))
-        
+        counts = sessions_counts(self.db, [u.id for u in users])
+        # No history and no v2 profile in the list of the v1 admin.
+        user_responses = [user_response(u, counts.get(str(u.id), 0)) for u in users]
+
         result = PaginatedResponse(
-            data=user_responses,
-            total=total,
-            page=page,
-            limit=limit,
-            totalPages=(total + limit - 1) // limit
+            data=user_responses, total=total, page=page, limit=limit, totalPages=(total + limit - 1) // limit
         )
-        
-        response = {
-            **result.model_dump(),
-            "stats": stats
-        }
-        
+        response = {**result.model_dump(), "stats": stats}
         if use_cache:
             list_cache.set(cache_key, response)
         return response
     
+    def _users_query(self, status: Optional[str], search: Optional[str], member_only: bool):
+        """Members see the active members only, admins included: no guest, no suspended member
+        (EM-009). The v1 admin filters by status. Search by name for members, by name or login
+        e-mail for the v1 admin only (a member must not probe the e-mail of another one)."""
+        query = self.db.query(User)
+        if member_only:
+            query = query.filter(*listable_members_filter())
+        elif status and status != "all":
+            query = query.filter(User.status == status)
+        if search:
+            search_term = f"%{search.lower()}%"
+            searched = [User.first_name.ilike(search_term), User.last_name.ilike(search_term)]
+            if not member_only:
+                searched.append(User.email.ilike(search_term))
+            query = query.filter(or_(*searched))
+        return query
+
+    def _member_stats(self) -> Dict:
+        """For members and guests: only the count of active members (admins included)."""
+        return {"activeMembers": self.db.query(User).filter(*listable_members_filter()).count()}
+
+    def _admin_stats(self) -> Dict:
+        """For the v1 admin. Suspended members and admins; guests are counted apart."""
+        users = self.db.query(User)
+        return {
+            "totalMembers": users.filter(User.role == "member").count(),
+            "activeMembers": users.filter(User.role == "member", User.status == "active").count(),
+            "administrators": users.filter(User.role.in_(["admin", "super_admin"])).count(),
+            "inactive": users.filter(User.status == "suspended", User.role != "guest").count(),
+            "guests": users.filter(User.role == "guest").count(),
+        }
+
     def get_user_by_id(self, user_id: str, include_history: bool = True, user: Optional[User] = None) -> Optional[UserResponse]:
         """
         Get user by ID with optional history data.
@@ -248,7 +151,7 @@ class UserService:
             user = self.db.query(User).filter(User.id == user_id).first()
         if not user:
             return None
-        return self._user_to_dict(user, include_history=include_history)
+        return full_user_response(self.db, user, include_history=include_history)
     
     def create_user(self, data: UserCreate) -> UserResponse:
         """Create a new user"""
@@ -276,7 +179,7 @@ class UserService:
             temporary_password=None  # No password needed - authentication via OTP
         )
         
-        return self._user_to_dict(user)
+        return full_user_response(self.db, user)
     
     # Column of public.users for each field of MyProfileUpdate.
     OWN_PROFILE_COLUMNS = {
@@ -399,7 +302,7 @@ class UserService:
         if old_role == "guest" and user.role == "member":
             self._send_guest_promoted_email(user)
         
-        return self._user_to_dict(user)
+        return full_user_response(self.db, user)
     
     def upgrade_guest_to_member(self, user_id: str) -> Optional[UserResponse]:
         """
@@ -427,226 +330,4 @@ class UserService:
         self.db.refresh(user)
         self._invalidate_cache()
         self._send_guest_promoted_email(user)
-        return self._user_to_dict(user)
-    
-    def _user_to_dict(self, user: User, include_history: bool = False) -> UserResponse:
-        """
-        Convert User model to UserResponse with stats and optionally history.
-        
-        Args:
-            user: User model instance
-            include_history: If True, includes poll history, feedbacks history, and session attendance history
-        """
-        # Calculate user stats
-        # Count only completed sessions that the user actually attended
-        sessions_count = self.db.query(SessionRegistration).join(
-            Session,
-            SessionRegistration.session_id == Session.id
-        ).filter(
-            and_(
-                SessionRegistration.user_id == user.id,
-                status_is(COMPLETED),
-                registration_is_present(),
-            )
-        ).count()
-        
-        feedbacks_count = self.db.query(Feedback).filter(
-            Feedback.submitted_by == user.id
-        ).count()
-        
-        themes_count = self.db.query(Theme).filter(
-            Theme.submitted_by == user.id
-        ).count()
-        
-        # Build full name
-        name = f"{user.first_name} {user.last_name}".strip()
-        
-        # Get history data if requested
-        poll_history = None
-        feedbacks_history = None
-        session_attendance_history = None
-        
-        if include_history:
-            # Poll history: Get all polls user voted on with their choices
-            # Use eager loading to avoid N+1 queries
-            from sqlalchemy.orm import joinedload
-            from app.models.poll import PollQuestion
-            
-            poll_votes = self.db.query(PollVote).options(
-                joinedload(PollVote.poll),
-                joinedload(PollVote.option)
-            ).filter(
-                PollVote.user_id == user.id
-            ).order_by(PollVote.voted_at.desc()).all()
-            
-            if poll_votes:
-                poll_history = []
-                # Group votes by poll
-                polls_dict = {}
-                user_selected_option_ids = {}  # Track which options user selected per poll
-                poll_ids_seen = set()
-                
-                # Get all unique poll IDs
-                poll_ids = list(set(vote.poll_id for vote in poll_votes))
-                
-                # Batch load all polls with questions and options
-                polls_with_data = {}
-                if poll_ids:
-                    polls = self.db.query(Poll).options(
-                        joinedload(Poll.questions).joinedload(PollQuestion.options)
-                    ).filter(Poll.id.in_(poll_ids)).all()
-                    
-                    for poll in polls:
-                        polls_with_data[str(poll.id)] = poll
-                
-                for vote in poll_votes:
-                    poll_id = str(vote.poll_id)
-                    if poll_id not in polls_dict:
-                        poll = polls_with_data.get(poll_id)
-                        if poll:
-                            # Collect all options from all questions (already eager loaded)
-                            all_options = []
-                            questions_text = []
-                            for question in sorted(poll.questions, key=lambda x: x.order_index):
-                                for opt in sorted(question.options, key=lambda x: x.order_index):
-                                    all_options.append(opt)
-                                questions_text.append(question.question)
-                            
-                            # Use first question or title as display text
-                            poll_question_text = questions_text[0] if questions_text else poll.title
-                            
-                            polls_dict[poll_id] = {
-                                "pollId": poll_id,
-                                "pollTitle": poll.title,
-                                "pollQuestion": poll_question_text,
-                                "votedAt": vote.voted_at,
-                                "allChoices": [],
-                                "userChoices": []
-                            }
-                            
-                            # Initialize all choices
-                            user_selected_option_ids[poll_id] = set()
-                            
-                            # Add all options
-                            for opt in all_options:
-                                polls_dict[poll_id]["allChoices"].append({
-                                    "optionId": str(opt.id),
-                                    "optionLabel": opt.label
-                                })
-                        else:
-                            continue
-                    else:
-                        # Update votedAt to earliest vote time for this poll
-                        if vote.voted_at and (polls_dict[poll_id]["votedAt"] is None or vote.voted_at < polls_dict[poll_id]["votedAt"]):
-                            polls_dict[poll_id]["votedAt"] = vote.voted_at
-                    
-                    # Track user's selected option (already eager loaded)
-                    option = vote.option
-                    if option:
-                        option_id_str = str(option.id)
-                        if option_id_str not in user_selected_option_ids[poll_id]:
-                            user_selected_option_ids[poll_id].add(option_id_str)
-                            polls_dict[poll_id]["userChoices"].append({
-                                "optionId": option_id_str,
-                                "optionLabel": option.label
-                            })
-                
-                # Convert to list and format dates
-                poll_history = []
-                for poll_data in polls_dict.values():
-                    poll_history.append({
-                        "pollId": poll_data["pollId"],
-                        "pollTitle": poll_data["pollTitle"],
-                        "pollQuestion": poll_data["pollQuestion"],
-                        "votedAt": poll_data["votedAt"].isoformat() if poll_data["votedAt"] else None,
-                        "allChoices": poll_data["allChoices"],
-                        "userChoices": poll_data["userChoices"]
-                    })
-            
-            # Feedbacks history: Get all feedbacks submitted by user
-            feedbacks = self.db.query(Feedback).filter(
-                Feedback.submitted_by == user.id
-            ).order_by(Feedback.submitted_at.desc()).all()
-            
-            if feedbacks:
-                feedbacks_history = []
-                for feedback in feedbacks:
-                    feedbacks_history.append({
-                        "id": str(feedback.id),
-                        "category": feedback.category,
-                        "type": feedback.type,
-                        "subject": feedback.subject,
-                        "message": feedback.message,
-                        "anonymous": feedback.anonymous,
-                        "status": feedback.status,
-                        "rating": feedback.rating,
-                        "sessionId": str(feedback.session_id) if feedback.session_id else None,
-                        "submittedAt": feedback.submitted_at.isoformat() if feedback.submitted_at else None
-                    })
-            
-            # Session attendance history: Get all sessions user registered for
-            # Use eager loading to avoid N+1 queries
-            registrations = self.db.query(SessionRegistration).options(
-                joinedload(SessionRegistration.session)
-            ).filter(
-                SessionRegistration.user_id == user.id
-            ).order_by(SessionRegistration.registered_at.desc()).all()
-            
-            if registrations:
-                session_attendance_history = []
-                present = present_pairs(self.db, [(r.session_id, r.user_id) for r in registrations])
-                for reg in registrations:
-                    session = reg.session  # Already eager loaded
-                    if session:
-                        session_attendance_history.append({
-                            "sessionId": str(session.id),
-                            "sessionTitle": session.title,
-                            "sessionDate": session.date.isoformat() if session.date else None,
-                            "startTime": session.start_time.strftime("%H:%M:%S") if session.start_time else None,
-                            "endTime": session.end_time.strftime("%H:%M:%S") if session.end_time else None,
-                            "status": session_status(session),
-                            "registeredAt": reg.registered_at.isoformat() if reg.registered_at else None,
-                            "attended": (str(reg.session_id), str(reg.user_id)) in present,
-                            "rating": reg.rating,
-                            "comment": reg.comment
-                        })
-        
-        return UserResponse(
-            id=str(user.id),
-            email=user.email,
-            firstName=user.first_name,
-            lastName=user.last_name,
-            name=name,
-            phone=user.phone,
-            address=user.address,
-            postalCode=user.postal_code,
-            city=user.city,
-            bio=user.bio,
-            avatar=user.avatar_url,
-            role=user.role,
-            status=user.status,
-            sessionsCount=sessions_count,
-            feedbacksCount=feedbacks_count,
-            themesCount=themes_count,
-            memberSince=user.member_since.isoformat() if user.member_since else None,
-            createdAt=user.created_at.isoformat() if user.created_at else None,
-            updatedAt=user.updated_at.isoformat() if user.updated_at else None,
-            lastLogin=user.last_login.isoformat() if user.last_login else None,
-            pollHistory=poll_history,
-            feedbacksHistory=feedbacks_history,
-            sessionAttendanceHistory=session_attendance_history,
-            **self._v2_profile_fields(user),
-        )
-
-    @staticmethod
-    def _v2_profile_fields(user: User) -> Dict:
-        """Full v2 profile (EM-009): for the member's own /me and the v1 admin only."""
-        return {
-            "personalEmail": user.personal_email,
-            "birthDate": user.birth_date.isoformat() if user.birth_date else None,
-            "emergencyContact": user.emergency_contact,
-            "jobTitle": user.job_title,
-            "links": user.links,
-            "cvUrl": user.cv_url,
-            "directoryVisibility": user.directory_visibility,
-        }
+        return full_user_response(self.db, user)
