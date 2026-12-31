@@ -39,15 +39,19 @@ const ActivePollCard = ({
           ]
         : [];
 
+  // One answer per member, polls always anonymous (EM-019). myState comes from the API:
+  // "answer", "answered" or "closed".
+  const isClosed = poll.myState === "closed";
   // Check if user has voted on all questions
   const hasVoted =
-    questions.length > 0 &&
-    questions.every((q) => {
-      const userVote = q.userVote;
-      if (!userVote) return false;
-      if (Array.isArray(userVote)) return userVote.length > 0;
-      return true;
-    });
+    poll.myState === "answered" ||
+    (questions.length > 0 &&
+      questions.every((q) => {
+        const userVote = q.userVote;
+        if (!userVote) return false;
+        if (Array.isArray(userVote)) return userVote.length > 0;
+        return true;
+      }));
 
   const formatVoteDate = (dateStr: string | null) => {
     return formatDate(dateStr, { includeTime: true });
@@ -210,33 +214,37 @@ const ActivePollCard = ({
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mt-8 gap-4">
         <p className="text-sm text-gray-500">
           {hasVoted
-            ? "Vous pouvez modifier vos réponses jusqu'à la fermeture du sondage"
-            : `Veuillez répondre à ${questions.length > 1 ? "toutes les questions" : "la question"}`}
+            ? "Vous avez déjà répondu à ce sondage. Les réponses sont anonymes."
+            : isClosed
+              ? "Ce sondage est fermé."
+              : `Veuillez répondre à ${questions.length > 1 ? "toutes les questions" : "la question"}${
+                  poll.deadline ? ` avant le ${new Date(poll.deadline).toLocaleDateString("fr-FR")}` : ""
+                }. Les réponses sont anonymes.`}
         </p>
-        <button
-          onClick={() => onVote(poll.id)}
-          disabled={
-            Object.keys(selectedOptions).length === 0 ||
-            Object.values(selectedOptions).every((sel) => {
-              // Check if selection is empty (empty array or empty string)
-              if (Array.isArray(sel)) return sel.length === 0;
-              return !sel;
-            }) ||
-            isVoting
-          }
-          className="px-8 py-3 bg-gradient-to-r from-primary to-red-500 text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-primary/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isVoting ? (
-            <span className="flex items-center">
-              <i className="fa-solid fa-spinner fa-spin mr-2"></i>
-              Enregistrement...
-            </span>
-          ) : hasVoted ? (
-            "Modifier mon vote"
-          ) : (
-            "Voter"
-          )}
-        </button>
+        {!hasVoted && !isClosed && (
+          <button
+            onClick={() => onVote(poll.id)}
+            disabled={
+              Object.keys(selectedOptions).length === 0 ||
+              Object.values(selectedOptions).every((sel) => {
+                // Check if selection is empty (empty array or empty string)
+                if (Array.isArray(sel)) return sel.length === 0;
+                return !sel;
+              }) ||
+              isVoting
+            }
+            className="px-8 py-3 bg-gradient-to-r from-primary to-red-500 text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-primary/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isVoting ? (
+              <span className="flex items-center">
+                <i className="fa-solid fa-spinner fa-spin mr-2"></i>
+                Enregistrement...
+              </span>
+            ) : (
+              "Voter"
+            )}
+          </button>
+        )}
       </div>
     </div>
   );

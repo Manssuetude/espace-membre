@@ -105,6 +105,10 @@ class PollResponse(BaseModel):
     startDate: str = Field(..., alias="start_date")
     endDate: Optional[str] = Field(None, alias="end_date")
     daysLeft: Optional[int] = Field(None, alias="days_left")
+    # EM-019: last day to answer (end date, or one week after the start) and the state for
+    # the member: "answer", "answered" or "closed".
+    deadline: Optional[str] = None
+    myState: Optional[str] = None
     questions: Optional[List[PollQuestionResponse]] = None  # List of questions with their options and singleResponse settings
     createdAt: Optional[str] = Field(None, alias="created_at")
     updatedAt: Optional[str] = Field(None, alias="updated_at")

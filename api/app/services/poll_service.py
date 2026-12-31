@@ -1,8 +1,8 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_, func
+from sqlalchemy import and_, or_, func, text
 from sqlalchemy.exc import IntegrityError
 from typing import Optional, List
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timezone, timedelta
 from app.services.bulk_email_service import BulkEmailService
 
 from app.models.poll import Poll, PollQuestion, PollOption, PollVote
@@ -22,6 +22,15 @@ from app.schemas.poll import (
 )
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
+
+
+class PollAnswerRefused(Exception):
+    """An answer to a poll is refused (EM-019), with the message shown."""
+
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
 
 
 class PollService:
@@ -300,7 +309,8 @@ class PollService:
                     if not registration:
                         return None  # Guest not registered for this poll's session
         
-        return self._poll_to_dict(poll, include_details=True, include_voters=True, user_id=user_id)
+        # Polls are always anonymous (EM-019): never the list of voters, whoever asks.
+        return self._poll_to_dict(poll, include_details=True, include_voters=False, user_id=user_id)
     
     def create_poll(self, data: CreatePollRequest) -> PollResponse:
         """Create a new poll with multiple questions and their options"""
@@ -402,176 +412,27 @@ class PollService:
         
         return self._poll_to_dict(poll, include_details=True)
     
-    def _vote_on_question(
-        self,
-        poll_id: str,
-        vote_data: SingleVoteRequest,
-        user_id: str,
-        poll: Poll
-    ) -> Optional[SingleVoteResponse]:
-        """
-        Helper method to vote on a single question.
-        Returns SingleVoteResponse or None if validation fails.
-        """
-        # Validate question belongs to poll
-        question = self.db.query(PollQuestion).filter(
-            and_(
-                PollQuestion.id == vote_data.questionId,
-                PollQuestion.poll_id == poll_id
-            )
-        ).first()
-        
-        if not question:
-            return None  # Question doesn't belong to poll
-        
-        # Determine which option IDs to process
-        if vote_data.optionIds:
-            option_ids = vote_data.optionIds
-        elif vote_data.optionId:
-            option_ids = [vote_data.optionId]
-        else:
-            return None  # No option provided
-        
-        # Validate all options belong to the question
-        options = self.db.query(PollOption).filter(
-            and_(
-                PollOption.id.in_(option_ids),
-                PollOption.question_id == vote_data.questionId
-            )
-        ).all()
-        
-        if len(options) != len(option_ids):
-            return None  # Some options are invalid
-        
-        # For single_response questions, only allow one option per question
-        if question.single_response:
-            if len(option_ids) > 1:
-                return None  # Multiple options not allowed for single response questions
-            option_id = option_ids[0]
-            
-            # Check if user already voted on this question
-            existing_vote = self.db.query(PollVote).filter(
-                and_(
-                    PollVote.question_id == vote_data.questionId,
-                    PollVote.user_id == user_id
-                )
-            ).first()
-            
-            if existing_vote:
-                # Update existing vote
-                old_option_id = existing_vote.option_id
-                if old_option_id != option_id:
-                    existing_vote.option_id = option_id
-                    existing_vote.voted_at = datetime.now(timezone.utc)
-                    
-                    # Update old option votes
-                    old_option = self.db.query(PollOption).filter(
-                        PollOption.id == old_option_id
-                    ).first()
-                    if old_option:
-                        old_option.votes = max(0, old_option.votes - 1)
-                    
-                    # Update new option votes
-                    option = self.db.query(PollOption).filter(PollOption.id == option_id).first()
-                    if option:
-                        option.votes += 1
-            else:
-                # Create new vote
-                vote = PollVote(
-                    poll_id=poll_id,
-                    question_id=vote_data.questionId,
-                    option_id=option_id,
-                    user_id=user_id
-                )
-                self.db.add(vote)
-                
-                # Update option votes
-                option = self.db.query(PollOption).filter(PollOption.id == option_id).first()
-                if option:
-                    option.votes += 1
-        else:
-            # Multiple responses allowed - replace all existing votes for this question with new set
-            # Get existing votes for this user and question
-            existing_votes = self.db.query(PollVote).filter(
-                and_(
-                    PollVote.question_id == vote_data.questionId,
-                    PollVote.user_id == user_id
-                )
-            ).all()
-            
-            # Convert to sets of UUID strings for comparison
-            existing_option_ids = {str(v.option_id) for v in existing_votes}
-            new_option_ids = {str(oid) for oid in option_ids}
-            
-            # Remove votes for options that are no longer selected
-            for vote in existing_votes:
-                vote_option_id_str = str(vote.option_id)
-                if vote_option_id_str not in new_option_ids:
-                    # Decrement vote count for this option
-                    old_option = self.db.query(PollOption).filter(
-                        PollOption.id == vote.option_id
-                    ).first()
-                    if old_option:
-                        old_option.votes = max(0, old_option.votes - 1)
-                    self.db.delete(vote)
-            
-            # Add votes for new options and update timestamps for existing ones
-            for option_id in option_ids:
-                option_id_str = str(option_id)
-                
-                if option_id_str not in existing_option_ids:
-                    # New vote - check if it already exists (race condition check)
-                    existing_vote = self.db.query(PollVote).filter(
-                        and_(
-                            PollVote.question_id == vote_data.questionId,
-                            PollVote.user_id == user_id,
-                            PollVote.option_id == option_id
-                        )
-                    ).first()
-                    
-                    if not existing_vote:
-                        vote = PollVote(
-                            poll_id=poll_id,
-                            question_id=vote_data.questionId,
-                            option_id=option_id,
-                            user_id=user_id
-                        )
-                        self.db.add(vote)
-                        
-                        # Update option votes
-                        option = self.db.query(PollOption).filter(PollOption.id == option_id).first()
-                        if option:
-                            option.votes += 1
-                else:
-                    # Option already voted - just update timestamp (user is revoting)
-                    existing_vote = self.db.query(PollVote).filter(
-                        and_(
-                            PollVote.question_id == vote_data.questionId,
-                            PollVote.user_id == user_id,
-                            PollVote.option_id == option_id
-                        )
-                    ).first()
-                    if existing_vote:
-                        existing_vote.voted_at = datetime.now(timezone.utc)
-        
-        # Recalculate percentages for all options in this question (based on total votes for the question)
-        question_total_votes = sum(opt.votes for opt in question.options)
-        if question_total_votes > 0:
-            for opt in question.options:
-                opt.percentage = (opt.votes / question_total_votes) * 100
-        
-        # Return response
-        if question.single_response:
-            return SingleVoteResponse(
-                questionId=str(vote_data.questionId),
-                optionId=option_ids[0] if option_ids else None
-            )
-        else:
-            return SingleVoteResponse(
-                questionId=str(vote_data.questionId),
-                optionIds=option_ids
-            )
-    
+    # A member has one week to answer a poll without an end date (EM-019).
+    ANSWER_WINDOW = timedelta(days=7)
+
+    def poll_deadline(self, poll: Poll) -> Optional[date]:
+        """Last day to answer: end_date, or one week after start_date."""
+        if poll.end_date:
+            return poll.end_date
+        return poll.start_date + self.ANSWER_WINDOW if poll.start_date else None
+
+    def poll_is_open(self, poll: Poll, today: Optional[date] = None) -> bool:
+        today = today or date.today()
+        deadline = self.poll_deadline(poll)
+        return (
+            poll.status == "active"
+            and (poll.start_date is None or poll.start_date <= today)
+            and (deadline is None or today <= deadline)
+        )
+
+    def has_answered(self, poll_id, user_id) -> bool:
+        return self.db.query(PollVote.id).filter(PollVote.poll_id == poll_id, PollVote.user_id == user_id).first() is not None
+
     def vote_on_poll(
         self,
         poll_id: str,
@@ -579,120 +440,64 @@ class PollService:
         user_id: str
     ) -> Optional[VoteResponse]:
         """
-        Vote on multiple poll questions at once.
-        
-        Business Logic:
-        - Check if poll is active
-        - Process each vote in the votes array
-        - Validate all questions belong to poll
-        - For each question, validate and process votes
-        - Update option votes and percentages
-        - Update poll statistics
+        Answer a poll, once (EM-019).
+
+        Refused (PollAnswerRefused) when the poll is closed (status, start or deadline) or
+        the member already answered. Returns None when a question or an option does not
+        belong to the poll. Only poll_votes is written: polls and poll_options belong to the
+        EB, results are counted on poll_votes. The member's id stays in poll_votes (one
+        answer each) but is never shown in the results.
         """
         poll = self.db.query(Poll).filter(Poll.id == poll_id).first()
         if not poll:
             return None
-        
-        # Check if poll is active
-        today = date.today()
-        if poll.status != "active" or poll.start_date > today:
-            return None
-        if poll.end_date and poll.end_date < today:
-            poll.status = "completed"
-            self.db.commit()
-            self._invalidate_cache()
-            return None
-        
-        # First, validate all votes before processing any
-        # This ensures we don't commit partial votes if any validation fails
-        from app.models.poll import PollQuestion, PollOption
-        for vote_data in data.votes:
-            # Validate question belongs to poll
-            question = self.db.query(PollQuestion).filter(
-                and_(
-                    PollQuestion.id == vote_data.questionId,
-                    PollQuestion.poll_id == poll_id
-                )
-            ).first()
-            
-            if not question:
-                return None  # Question doesn't belong to poll
-            
-            # Determine which option IDs to process
-            if vote_data.optionIds:
-                option_ids = vote_data.optionIds
-            elif vote_data.optionId:
-                option_ids = [vote_data.optionId]
-            else:
-                return None  # No option provided
-            
-            # Validate all options belong to the question
-            options = self.db.query(PollOption).filter(
-                and_(
-                    PollOption.id.in_(option_ids),
-                    PollOption.question_id == vote_data.questionId
-                )
-            ).all()
-            
-            if len(options) != len(option_ids):
-                return None  # Some options are invalid
-            
-            # For single_response questions, only allow one option per question
-            if question.single_response:
-                if len(option_ids) > 1:
-                    return None  # Multiple options not allowed for single response questions
-        
-        # All votes are valid, now process them
-        vote_responses = []
-        for vote_data in data.votes:
-            vote_response = self._vote_on_question(poll_id, vote_data, user_id, poll)
-            if vote_response:
-                vote_responses.append(vote_response)
-        
-        # If no votes were successfully processed, or not all votes succeeded, rollback
-        if not vote_responses or len(vote_responses) != len(data.votes):
-            # Rollback any partial changes
-            self.db.rollback()
-            return None
-        
-        # Calculate total_responses as number of unique voters across all questions in the poll
-        unique_voters = self.db.query(func.count(func.distinct(PollVote.user_id))).filter(
-            PollVote.poll_id == poll_id
-        ).scalar() or 0
-        poll.total_responses = unique_voters
-        
-        # Update participation based on unique voters
-        # totalMembers is always total active users
-        total_members = self.db.query(User).filter(User.status == "active", User.role != "guest").count()
-        
-        if total_members > 0 and unique_voters > 0:
-            poll.participation = (unique_voters / total_members) * 100
-        else:
-            poll.participation = None
-        
-        # Update days left
-        if poll.end_date:
-            poll.days_left = (poll.end_date - today).days
-        
-        poll.updated_at = datetime.now(timezone.utc)
-        
-        try:
-            self.db.commit()
-            self._invalidate_cache()
-        except IntegrityError:
-            # Race condition: another request already created/modified votes
-            # Rollback and retry
-            self.db.rollback()
-            # For now, return None - could implement retry logic here
-            return None
-        
-        # Return response
-        return VoteResponse(
-            message="Votes enregistrés avec succès",
-            pollId=str(poll_id),
-            votes=vote_responses
+        if not self.poll_is_open(poll):
+            raise PollAnswerRefused("Ce sondage est fermé.")
+
+        # Serializes the answers of one member to one poll (double click, two devices).
+        self.db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"poll:{poll_id}:{user_id}"},
         )
-    
+        if self.has_answered(poll.id, user_id):
+            raise PollAnswerRefused("Vous avez déjà répondu à ce sondage.", 409)
+
+        from app.models.poll import PollQuestion, PollOption
+        to_insert = []
+        responses = []
+        seen_questions = set()
+        for vote_data in data.votes:
+            question = self.db.query(PollQuestion).filter(
+                PollQuestion.id == vote_data.questionId, PollQuestion.poll_id == poll.id
+            ).first()
+            if not question or str(question.id) in seen_questions:
+                return None
+            seen_questions.add(str(question.id))
+            option_ids = vote_data.optionIds or ([vote_data.optionId] if vote_data.optionId else [])
+            if not option_ids or len(set(option_ids)) != len(option_ids):
+                return None
+            if question.single_response and len(option_ids) > 1:
+                return None
+            options = self.db.query(PollOption).filter(
+                PollOption.id.in_(option_ids), PollOption.question_id == question.id
+            ).all()
+            if len(options) != len(option_ids):
+                return None
+            for option in options:
+                to_insert.append(PollVote(poll_id=poll.id, question_id=question.id, option_id=option.id, user_id=user_id))
+            responses.append(SingleVoteResponse(
+                questionId=str(question.id),
+                optionId=option_ids[0] if question.single_response else None,
+                optionIds=None if question.single_response else option_ids,
+            ))
+        if not responses:
+            return None
+
+        self.db.add_all(to_insert)
+        self.db.commit()
+        self._invalidate_cache()
+        return VoteResponse(message="Votes enregistrés avec succès", pollId=str(poll.id), votes=responses)
+
     def close_poll(self, poll_id: str) -> Optional[PollResponse]:
         """Close a poll by setting status to completed"""
         poll = self.db.query(Poll).filter(Poll.id == poll_id).first()
@@ -868,16 +673,36 @@ class PollService:
                             user_votes_by_question[question_id_str] = []
                         user_votes_by_question[question_id_str].append(vote)
             
+            # Results are counted on poll_votes (EM-019), never read from the v1 counters
+            # of poll_options: the EM no longer writes polls nor poll_options (EB).
+            option_counts = dict(
+                self.db.query(PollVote.option_id, func.count(PollVote.id))
+                .filter(PollVote.poll_id == poll.id)
+                .group_by(PollVote.option_id)
+                .all()
+            )
+            question_voters = dict(
+                self.db.query(PollVote.question_id, func.count(func.distinct(PollVote.user_id)))
+                .filter(PollVote.poll_id == poll.id)
+                .group_by(PollVote.question_id)
+                .all()
+            )
+
             # Build questions with their options
             questions = []
             for question in sorted(poll.questions, key=lambda x: x.order_index):
+                voters_on_question = question_voters.get(question.id, 0)
                 # Get options for this question
                 options = [
                     PollOptionResponse(
                         id=str(opt.id),
                         label=opt.label,
-                        votes=opt.votes if show_results else 0,
-                        percentage=float(opt.percentage) if (show_results and opt.percentage) else 0.0,
+                        votes=option_counts.get(opt.id, 0) if show_results else 0,
+                        percentage=(
+                            round(option_counts.get(opt.id, 0) * 100 / voters_on_question, 2)
+                            if (show_results and voters_on_question)
+                            else 0.0
+                        ),
                         color=opt.color,
                         orderIndex=opt.order_index
                     )
@@ -1007,6 +832,11 @@ class PollService:
             
             voters = voters_list
         
+        # State for the member (EM-019): answer, answered or closed; deadline = last day.
+        deadline = self.poll_deadline(poll)
+        answered = bool(user_id) and self.has_answered(poll.id, user_id)
+        my_state = "answered" if answered else ("answer" if self.poll_is_open(poll) else "closed")
+
         # Use PollDetailResponse if voters are included
         if include_voters:
             result = PollDetailResponse(
@@ -1022,6 +852,8 @@ class PollService:
                 startDate=poll.start_date.isoformat() if poll.start_date else None,
                 endDate=poll.end_date.isoformat() if poll.end_date else None,
                 daysLeft=poll.days_left,
+                deadline=deadline.isoformat() if deadline else None,
+                myState=my_state,
                 questions=questions,
                 voters=voters,
                 createdAt=poll.created_at.isoformat() if poll.created_at else None,
@@ -1041,6 +873,8 @@ class PollService:
                 startDate=poll.start_date.isoformat() if poll.start_date else None,
                 endDate=poll.end_date.isoformat() if poll.end_date else None,
                 daysLeft=poll.days_left,
+                deadline=deadline.isoformat() if deadline else None,
+                myState=my_state,
                 questions=questions,
                 createdAt=poll.created_at.isoformat() if poll.created_at else None,
                 updatedAt=poll.updated_at.isoformat() if poll.updated_at else None

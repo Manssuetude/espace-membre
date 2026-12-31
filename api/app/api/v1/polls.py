@@ -6,7 +6,7 @@ from app.database import get_db
 from app.dependencies import get_current_user, get_current_admin, get_optional_user
 from app.schemas.poll import CreatePollRequest, UpdatePollRequest, PollResponse, VoteRequest, VoteResponse
 from app.schemas.common import APIResponse, PaginatedResponse
-from app.services.poll_service import PollService
+from app.services.poll_service import PollAnswerRefused, PollService
 
 router = APIRouter()
 
@@ -131,7 +131,10 @@ async def vote_on_poll(
     }
     """
     service = PollService(db)
-    result = service.vote_on_poll(poll_id, data, str(current_user.id))
+    try:
+        result = service.vote_on_poll(poll_id, data, str(current_user.id))
+    except PollAnswerRefused as refused:
+        raise HTTPException(status_code=refused.status_code, detail=refused.message)
     
     if not result:
         # Check if poll exists and get more specific error
