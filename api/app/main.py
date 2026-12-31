@@ -46,7 +46,7 @@ install_log_masking()
 logger = logging.getLogger(__name__)
 
 # Import routers
-from app.api.v1 import auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, health
+from app.api.v1 import attendance, auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, health
 
 # On Vercel (EM-066), the API is the "api" service of the espace-membre project: the
 # rewrite /api/(.*) passes the full path, /api prefix included. Every route lives under
@@ -225,6 +225,8 @@ app.include_router(feedbacks.router, prefix="/api/v1/feedbacks", tags=["Feedback
 app.include_router(locations.router, prefix="/api/v1/locations", tags=["Locations"], dependencies=members_only)
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["Dashboard"], dependencies=members_only)
 app.include_router(invites.router, prefix="/api/v1/invites", tags=["Invites"])
+# EM-017: guests registered to the session scan too.
+app.include_router(attendance.router, prefix="/api/v1/attendance", tags=["Attendance"])
 app.include_router(activity_templates.router, prefix="/api/v1/activity-templates", tags=["Activity Templates"], dependencies=members_only)
 app.include_router(questionnaires.router, prefix="/api/v1/questionnaires", tags=["Questionnaires"], dependencies=members_only)
 app.include_router(commissions.router, prefix="/api/v1/commissions", tags=["Commissions"], dependencies=members_only)
