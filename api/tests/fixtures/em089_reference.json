@@ -1,0 +1,1928 @@
+{
+ "routes": [
+  {
+   "path": "/api/v1/resources",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_resources"
+  },
+  {
+   "path": "/api/v1/resources/sessions/history",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_resources_grouped_by_session"
+  },
+  {
+   "path": "/api/v1/resources/permissions",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_publication_rights"
+  },
+  {
+   "path": "/api/v1/resources/themes",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_resource_themes"
+  },
+  {
+   "path": "/api/v1/resources/pending",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_pending_resources"
+  },
+  {
+   "path": "/api/v1/resources/{resource_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_resource"
+  },
+  {
+   "path": "/api/v1/resources",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_resource"
+  },
+  {
+   "path": "/api/v1/resources/{resource_id}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_resource"
+  },
+  {
+   "path": "/api/v1/resources/admin/create",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_resource_admin"
+  },
+  {
+   "path": "/api/v1/resources/{resource_id}/status",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_resource_status"
+  },
+  {
+   "path": "/api/v1/resources/{resource_id}",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "delete_resource"
+  },
+  {
+   "path": "/api/v1/questionnaires",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_questionnaires"
+  },
+  {
+   "path": "/api/v1/questionnaires",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_questionnaire"
+  },
+  {
+   "path": "/api/v1/questionnaires/{questionnaire_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_questionnaire"
+  },
+  {
+   "path": "/api/v1/questionnaires/{questionnaire_id}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_questionnaire"
+  },
+  {
+   "path": "/api/v1/questionnaires/{questionnaire_id}",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "delete_questionnaire"
+  },
+  {
+   "path": "/api/v1/questionnaires/me/unanswered",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_my_unanswered_questionnaires"
+  },
+  {
+   "path": "/api/v1/questionnaires/me/history",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_my_questionnaire_history"
+  },
+  {
+   "path": "/api/v1/questionnaires/{questionnaire_id}/me",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_my_questionnaire_response"
+  },
+  {
+   "path": "/api/v1/questionnaires/{questionnaire_id}/me/answers",
+   "methods": [
+    "POST"
+   ],
+   "name": "submit_my_questionnaire_answers"
+  },
+  {
+   "path": "/api/v1/questionnaires/{questionnaire_id}/responses",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_questionnaire_responses"
+  },
+  {
+   "path": "/api/v1/questionnaires/{questionnaire_id}/responses/{user_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_questionnaire_response_detail"
+  }
+ ],
+ "scenario": [
+  {
+   "step": "unanswered",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Nominatif",
+       "description": "Description",
+       "startDate": null,
+       "endDate": null,
+       "editWindowMinutes": null,
+       "id": "<id1>",
+       "status": "published",
+       "isAnonymous": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "hasResponse": false,
+       "isSubmitted": false,
+       "totalResponses": null
+      },
+      {
+       "title": "Bilan de l'année",
+       "description": "Description",
+       "startDate": null,
+       "endDate": null,
+       "editWindowMinutes": null,
+       "id": "<id2>",
+       "status": "published",
+       "isAnonymous": true,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "hasResponse": false,
+       "isSubmitted": false,
+       "totalResponses": null
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "history empty",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [],
+     "total": 0,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 0
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "detail",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Bilan de l'année",
+     "description": "Description",
+     "startDate": null,
+     "endDate": null,
+     "editWindowMinutes": null,
+     "id": "<id2>",
+     "status": "published",
+     "isAnonymous": true,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "hasResponse": false,
+     "isSubmitted": false,
+     "totalResponses": null,
+     "questions": [
+      {
+       "question": "Question 0",
+       "description": null,
+       "type": "single_choice",
+       "required": true,
+       "orderIndex": 0,
+       "id": "<id3>",
+       "options": [
+        {
+         "label": "Oui",
+         "value": null,
+         "orderIndex": 0,
+         "id": "<id4>"
+        },
+        {
+         "label": "Non",
+         "value": null,
+         "orderIndex": 1,
+         "id": "<id5>"
+        },
+        {
+         "label": "Peut-être",
+         "value": null,
+         "orderIndex": 2,
+         "id": "<id6>"
+        }
+       ]
+      },
+      {
+       "question": "Question 1",
+       "description": null,
+       "type": "multiple_choice",
+       "required": false,
+       "orderIndex": 1,
+       "id": "<id7>",
+       "options": [
+        {
+         "label": "Oui",
+         "value": null,
+         "orderIndex": 0,
+         "id": "<id8>"
+        },
+        {
+         "label": "Non",
+         "value": null,
+         "orderIndex": 1,
+         "id": "<id9>"
+        },
+        {
+         "label": "Peut-être",
+         "value": null,
+         "orderIndex": 2,
+         "id": "<id10>"
+        }
+       ]
+      },
+      {
+       "question": "Question 2",
+       "description": null,
+       "type": "text",
+       "required": false,
+       "orderIndex": 2,
+       "id": "<id11>",
+       "options": null
+      },
+      {
+       "question": "Question 3",
+       "description": null,
+       "type": "rating",
+       "required": false,
+       "orderIndex": 3,
+       "id": "<id12>",
+       "options": null
+      },
+      {
+       "question": "Question 4",
+       "description": null,
+       "type": "number",
+       "required": false,
+       "orderIndex": 4,
+       "id": "<id13>",
+       "options": null
+      },
+      {
+       "question": "Question 5",
+       "description": null,
+       "type": "date",
+       "required": false,
+       "orderIndex": 5,
+       "id": "<id14>",
+       "options": null
+      }
+     ],
+     "response": null
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "detail missing",
+   "status": 404,
+   "body": {
+    "detail": "Questionnaire not found"
+   }
+  },
+  {
+   "step": "draft answers",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Réponses enregistrées avec succès",
+    "data": {
+     "id": "<id15>",
+     "questionnaireId": "<id2>",
+     "userId": "<id16>",
+     "status": "in_progress",
+     "createdAt": "<datetime>",
+     "submittedAt": null,
+     "editUntil": null,
+     "answers": [
+      {
+       "questionId": "<id11>",
+       "type": "text",
+       "answer": {
+        "text": "Très bien"
+       }
+      }
+     ]
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "detail draft",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Bilan de l'année",
+     "description": "Description",
+     "startDate": null,
+     "endDate": null,
+     "editWindowMinutes": null,
+     "id": "<id2>",
+     "status": "published",
+     "isAnonymous": true,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "hasResponse": true,
+     "isSubmitted": false,
+     "totalResponses": null,
+     "questions": [
+      {
+       "question": "Question 0",
+       "description": null,
+       "type": "single_choice",
+       "required": true,
+       "orderIndex": 0,
+       "id": "<id3>",
+       "options": [
+        {
+         "label": "Oui",
+         "value": null,
+         "orderIndex": 0,
+         "id": "<id4>"
+        },
+        {
+         "label": "Non",
+         "value": null,
+         "orderIndex": 1,
+         "id": "<id5>"
+        },
+        {
+         "label": "Peut-être",
+         "value": null,
+         "orderIndex": 2,
+         "id": "<id6>"
+        }
+       ]
+      },
+      {
+       "question": "Question 1",
+       "description": null,
+       "type": "multiple_choice",
+       "required": false,
+       "orderIndex": 1,
+       "id": "<id7>",
+       "options": [
+        {
+         "label": "Oui",
+         "value": null,
+         "orderIndex": 0,
+         "id": "<id8>"
+        },
+        {
+         "label": "Non",
+         "value": null,
+         "orderIndex": 1,
+         "id": "<id9>"
+        },
+        {
+         "label": "Peut-être",
+         "value": null,
+         "orderIndex": 2,
+         "id": "<id10>"
+        }
+       ]
+      },
+      {
+       "question": "Question 2",
+       "description": null,
+       "type": "text",
+       "required": false,
+       "orderIndex": 2,
+       "id": "<id11>",
+       "options": null
+      },
+      {
+       "question": "Question 3",
+       "description": null,
+       "type": "rating",
+       "required": false,
+       "orderIndex": 3,
+       "id": "<id12>",
+       "options": null
+      },
+      {
+       "question": "Question 4",
+       "description": null,
+       "type": "number",
+       "required": false,
+       "orderIndex": 4,
+       "id": "<id13>",
+       "options": null
+      },
+      {
+       "question": "Question 5",
+       "description": null,
+       "type": "date",
+       "required": false,
+       "orderIndex": 5,
+       "id": "<id14>",
+       "options": null
+      }
+     ],
+     "response": {
+      "id": "<id15>",
+      "questionnaireId": "<id2>",
+      "userId": "<id16>",
+      "status": "in_progress",
+      "createdAt": "<datetime>",
+      "submittedAt": null,
+      "editUntil": null,
+      "answers": [
+       {
+        "questionId": "<id11>",
+        "type": "text",
+        "answer": {
+         "text": "Très bien"
+        }
+       }
+      ]
+     }
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "missing required",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Réponses enregistrées avec succès",
+    "data": {
+     "id": "<id17>",
+     "questionnaireId": "<id2>",
+     "userId": "<id18>",
+     "status": "submitted",
+     "createdAt": "<datetime>",
+     "submittedAt": "<datetime>",
+     "editUntil": "<datetime>",
+     "answers": [
+      {
+       "questionId": "<id7>",
+       "type": "multiple_choice",
+       "answer": {
+        "optionIds": [
+         "<id8>",
+         "<id10>"
+        ],
+        "options": [
+         {
+          "optionId": "<id8>",
+          "optionLabel": "Oui"
+         },
+         {
+          "optionId": "<id10>",
+          "optionLabel": "Peut-être"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "wrong option",
+   "status": 400,
+   "body": {
+    "detail": "Cannot submit answers for this questionnaire"
+   }
+  },
+  {
+   "step": "wrong type",
+   "status": 400,
+   "body": {
+    "detail": "Cannot submit answers for this questionnaire"
+   }
+  },
+  {
+   "step": "submit",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Réponses enregistrées avec succès",
+    "data": {
+     "id": "<id15>",
+     "questionnaireId": "<id2>",
+     "userId": "<id16>",
+     "status": "submitted",
+     "createdAt": "<datetime>",
+     "submittedAt": "<datetime>",
+     "editUntil": "<datetime>",
+     "answers": [
+      {
+       "questionId": "<id3>",
+       "type": "single_choice",
+       "answer": {
+        "optionId": "<id4>",
+        "optionLabel": "Oui"
+       }
+      },
+      {
+       "questionId": "<id7>",
+       "type": "multiple_choice",
+       "answer": {
+        "optionIds": [
+         "<id8>",
+         "<id10>"
+        ],
+        "options": [
+         {
+          "optionId": "<id8>",
+          "optionLabel": "Oui"
+         },
+         {
+          "optionId": "<id10>",
+          "optionLabel": "Peut-être"
+         }
+        ]
+       }
+      },
+      {
+       "questionId": "<id14>",
+       "type": "date",
+       "answer": {
+        "date": "<date>"
+       }
+      },
+      {
+       "questionId": "<id12>",
+       "type": "rating",
+       "answer": {
+        "rating": 4
+       }
+      },
+      {
+       "questionId": "<id13>",
+       "type": "number",
+       "answer": {
+        "number": 12.5
+       }
+      },
+      {
+       "questionId": "<id11>",
+       "type": "text",
+       "answer": {
+        "text": "Très bien"
+       }
+      }
+     ]
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "edit within window",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": "Réponses enregistrées avec succès",
+    "data": {
+     "id": "<id15>",
+     "questionnaireId": "<id2>",
+     "userId": "<id16>",
+     "status": "submitted",
+     "createdAt": "<datetime>",
+     "submittedAt": "<datetime>",
+     "editUntil": "<datetime>",
+     "answers": [
+      {
+       "questionId": "<id3>",
+       "type": "single_choice",
+       "answer": {
+        "optionId": "<id5>",
+        "optionLabel": "Non"
+       }
+      },
+      {
+       "questionId": "<id7>",
+       "type": "multiple_choice",
+       "answer": {
+        "optionIds": [
+         "<id8>",
+         "<id10>"
+        ],
+        "options": [
+         {
+          "optionId": "<id8>",
+          "optionLabel": "Oui"
+         },
+         {
+          "optionId": "<id10>",
+          "optionLabel": "Peut-être"
+         }
+        ]
+       }
+      },
+      {
+       "questionId": "<id14>",
+       "type": "date",
+       "answer": {
+        "date": "<date>"
+       }
+      },
+      {
+       "questionId": "<id12>",
+       "type": "rating",
+       "answer": {
+        "rating": 4
+       }
+      },
+      {
+       "questionId": "<id13>",
+       "type": "number",
+       "answer": {
+        "number": 12.5
+       }
+      },
+      {
+       "questionId": "<id11>",
+       "type": "text",
+       "answer": {
+        "text": "Très bien"
+       }
+      }
+     ]
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "detail submitted",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "title": "Bilan de l'année",
+     "description": "Description",
+     "startDate": null,
+     "endDate": null,
+     "editWindowMinutes": null,
+     "id": "<id2>",
+     "status": "published",
+     "isAnonymous": true,
+     "createdAt": "<datetime>",
+     "updatedAt": "<datetime>",
+     "hasResponse": true,
+     "isSubmitted": true,
+     "totalResponses": null,
+     "questions": [
+      {
+       "question": "Question 0",
+       "description": null,
+       "type": "single_choice",
+       "required": true,
+       "orderIndex": 0,
+       "id": "<id3>",
+       "options": [
+        {
+         "label": "Oui",
+         "value": null,
+         "orderIndex": 0,
+         "id": "<id4>"
+        },
+        {
+         "label": "Non",
+         "value": null,
+         "orderIndex": 1,
+         "id": "<id5>"
+        },
+        {
+         "label": "Peut-être",
+         "value": null,
+         "orderIndex": 2,
+         "id": "<id6>"
+        }
+       ]
+      },
+      {
+       "question": "Question 1",
+       "description": null,
+       "type": "multiple_choice",
+       "required": false,
+       "orderIndex": 1,
+       "id": "<id7>",
+       "options": [
+        {
+         "label": "Oui",
+         "value": null,
+         "orderIndex": 0,
+         "id": "<id8>"
+        },
+        {
+         "label": "Non",
+         "value": null,
+         "orderIndex": 1,
+         "id": "<id9>"
+        },
+        {
+         "label": "Peut-être",
+         "value": null,
+         "orderIndex": 2,
+         "id": "<id10>"
+        }
+       ]
+      },
+      {
+       "question": "Question 2",
+       "description": null,
+       "type": "text",
+       "required": false,
+       "orderIndex": 2,
+       "id": "<id11>",
+       "options": null
+      },
+      {
+       "question": "Question 3",
+       "description": null,
+       "type": "rating",
+       "required": false,
+       "orderIndex": 3,
+       "id": "<id12>",
+       "options": null
+      },
+      {
+       "question": "Question 4",
+       "description": null,
+       "type": "number",
+       "required": false,
+       "orderIndex": 4,
+       "id": "<id13>",
+       "options": null
+      },
+      {
+       "question": "Question 5",
+       "description": null,
+       "type": "date",
+       "required": false,
+       "orderIndex": 5,
+       "id": "<id14>",
+       "options": null
+      }
+     ],
+     "response": {
+      "id": "<id15>",
+      "questionnaireId": "<id2>",
+      "userId": "<id16>",
+      "status": "submitted",
+      "createdAt": "<datetime>",
+      "submittedAt": "<datetime>",
+      "editUntil": "<datetime>",
+      "answers": [
+       {
+        "questionId": "<id3>",
+        "type": "single_choice",
+        "answer": {
+         "optionId": "<id5>",
+         "optionLabel": "Non"
+        }
+       },
+       {
+        "questionId": "<id7>",
+        "type": "multiple_choice",
+        "answer": {
+         "optionIds": [
+          "<id8>",
+          "<id10>"
+         ],
+         "options": [
+          {
+           "optionId": "<id8>",
+           "optionLabel": "Oui"
+          },
+          {
+           "optionId": "<id10>",
+           "optionLabel": "Peut-être"
+          }
+         ]
+        }
+       },
+       {
+        "questionId": "<id14>",
+        "type": "date",
+        "answer": {
+         "date": "<date>"
+        }
+       },
+       {
+        "questionId": "<id12>",
+        "type": "rating",
+        "answer": {
+         "rating": 4
+        }
+       },
+       {
+        "questionId": "<id13>",
+        "type": "number",
+        "answer": {
+         "number": 12.5
+        }
+       },
+       {
+        "questionId": "<id11>",
+        "type": "text",
+        "answer": {
+         "text": "Très bien"
+        }
+       }
+      ]
+     }
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "unanswered after",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Nominatif",
+       "description": "Description",
+       "startDate": null,
+       "endDate": null,
+       "editWindowMinutes": null,
+       "id": "<id1>",
+       "status": "published",
+       "isAnonymous": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "hasResponse": false,
+       "isSubmitted": false,
+       "totalResponses": null
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "history",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "id": "<id15>",
+       "questionnaireId": "<id2>",
+       "userId": "<id16>",
+       "status": "submitted",
+       "createdAt": "<datetime>",
+       "submittedAt": "<datetime>",
+       "editUntil": "<datetime>",
+       "answers": [
+        {
+         "questionId": "<id11>",
+         "type": "text",
+         "answer": {
+          "text": "Très bien"
+         }
+        },
+        {
+         "questionId": "<id12>",
+         "type": "rating",
+         "answer": {
+          "rating": 4
+         }
+        },
+        {
+         "questionId": "<id13>",
+         "type": "number",
+         "answer": {
+          "number": 12.5
+         }
+        },
+        {
+         "questionId": "<id14>",
+         "type": "date",
+         "answer": {
+          "date": "<date>"
+         }
+        },
+        {
+         "questionId": "<id3>",
+         "type": "single_choice",
+         "answer": {
+          "optionId": "<id5>",
+          "optionLabel": "Non"
+         }
+        },
+        {
+         "questionId": "<id7>",
+         "type": "multiple_choice",
+         "answer": {
+          "optionIds": [
+           "<id8>",
+           "<id10>"
+          ],
+          "options": [
+           {
+            "optionId": "<id8>",
+            "optionLabel": "Oui"
+           },
+           {
+            "optionId": "<id10>",
+            "optionLabel": "Peut-être"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "unanswered page",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Nominatif",
+       "description": "Description",
+       "startDate": null,
+       "endDate": null,
+       "editWindowMinutes": null,
+       "id": "<id1>",
+       "status": "published",
+       "isAnonymous": false,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>",
+       "hasResponse": false,
+       "isSubmitted": false,
+       "totalResponses": null
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 1,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "unanswered guest",
+   "status": 401,
+   "body": {
+    "detail": "Votre accès invité a pris fin après votre dernière séance. Contactez l'association pour être invité à une nouvelle séance."
+   }
+  },
+  {
+   "step": "resources",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Pour bientôt",
+       "description": "Description 5",
+       "type": "file",
+       "link": "https://exemple.test/5",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id19>",
+       "addToSession": null,
+       "id": "<id20>",
+       "kind": "session_resource",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Hors séance",
+       "description": "Description 4",
+       "type": "folder",
+       "link": "https://exemple.test/4",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": null,
+       "addToSession": null,
+       "id": "<id21>",
+       "kind": "session_resource",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Compte rendu",
+       "description": "Description 2",
+       "type": "file",
+       "link": "https://exemple.test/2",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id22>",
+       "addToSession": null,
+       "id": "<id23>",
+       "kind": "minutes",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Vidéo",
+       "description": "Description 1",
+       "type": "video",
+       "link": "https://exemple.test/1",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id24>",
+       "addToSession": null,
+       "id": "<id25>",
+       "kind": "session_resource",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Texte",
+       "description": "Description 0",
+       "type": "file",
+       "link": "https://exemple.test/0",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id24>",
+       "addToSession": null,
+       "id": "<id26>",
+       "kind": "session_resource",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 5,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "resources session",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Vidéo",
+       "description": "Description 1",
+       "type": "video",
+       "link": "https://exemple.test/1",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id24>",
+       "addToSession": null,
+       "id": "<id25>",
+       "kind": "session_resource",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Texte",
+       "description": "Description 0",
+       "type": "file",
+       "link": "https://exemple.test/0",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id24>",
+       "addToSession": null,
+       "id": "<id26>",
+       "kind": "session_resource",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "resources theme",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Compte rendu",
+       "description": "Description 2",
+       "type": "file",
+       "link": "https://exemple.test/2",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id22>",
+       "addToSession": null,
+       "id": "<id23>",
+       "kind": "minutes",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "resources minutes",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Compte rendu",
+       "description": "Description 2",
+       "type": "file",
+       "link": "https://exemple.test/2",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id22>",
+       "addToSession": null,
+       "id": "<id23>",
+       "kind": "minutes",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "resources type",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Vidéo",
+       "description": "Description 1",
+       "type": "video",
+       "link": "https://exemple.test/1",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id24>",
+       "addToSession": null,
+       "id": "<id25>",
+       "kind": "session_resource",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "resources search",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Compte rendu",
+       "description": "Description 2",
+       "type": "file",
+       "link": "https://exemple.test/2",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id22>",
+       "addToSession": null,
+       "id": "<id23>",
+       "kind": "minutes",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "resources page",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "title": "Compte rendu",
+       "description": "Description 2",
+       "type": "file",
+       "link": "https://exemple.test/2",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id22>",
+       "addToSession": null,
+       "id": "<id23>",
+       "kind": "minutes",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      },
+      {
+       "title": "Vidéo",
+       "description": "Description 1",
+       "type": "video",
+       "link": "https://exemple.test/1",
+       "folderDescription": null,
+       "category": "Lecture",
+       "sessionId": "<id24>",
+       "addToSession": null,
+       "id": "<id25>",
+       "kind": "session_resource",
+       "status": "approved",
+       "reviewedBy": null,
+       "reviewedAt": null,
+       "reviewNotes": null,
+       "filePath": null,
+       "fileSize": null,
+       "createdAt": "<datetime>",
+       "updatedAt": "<datetime>"
+      }
+     ],
+     "total": 5,
+     "page": 2,
+     "limit": 2,
+     "totalPages": 3
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "resources guest",
+   "status": 401,
+   "body": {
+    "detail": "Votre accès invité a pris fin après votre dernière séance. Contactez l'association pour être invité à une nouvelle séance."
+   }
+  },
+  {
+   "step": "history",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "session": {
+        "id": "<id22>",
+        "title": "Récente",
+        "status": "completed",
+        "date": "<date>",
+        "type": "workshop",
+        "theme": "Le temps",
+        "createdAt": "<datetime>"
+       },
+       "resources": [
+        {
+         "title": "Compte rendu",
+         "description": "Description 2",
+         "type": "file",
+         "link": "https://exemple.test/2",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id22>",
+         "addToSession": null,
+         "id": "<id23>",
+         "kind": "minutes",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        }
+       ]
+      },
+      {
+       "session": {
+        "id": "<id24>",
+        "title": "Ancienne",
+        "status": "completed",
+        "date": "<date>",
+        "type": "workshop",
+        "theme": "La liberté",
+        "createdAt": "<datetime>"
+       },
+       "resources": [
+        {
+         "title": "Vidéo",
+         "description": "Description 1",
+         "type": "video",
+         "link": "https://exemple.test/1",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id24>",
+         "addToSession": null,
+         "id": "<id25>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        },
+        {
+         "title": "Texte",
+         "description": "Description 0",
+         "type": "file",
+         "link": "https://exemple.test/0",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id24>",
+         "addToSession": null,
+         "id": "<id26>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        }
+       ]
+      }
+     ],
+     "total": 2,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "history all",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "session": {
+        "id": "<id19>",
+        "title": "Prochaine",
+        "status": "upcoming",
+        "date": "<date>",
+        "type": "workshop",
+        "theme": "La liberté",
+        "createdAt": "<datetime>"
+       },
+       "resources": [
+        {
+         "title": "Pour bientôt",
+         "description": "Description 5",
+         "type": "file",
+         "link": "https://exemple.test/5",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id19>",
+         "addToSession": null,
+         "id": "<id20>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        }
+       ]
+      },
+      {
+       "session": {
+        "id": "<id22>",
+        "title": "Récente",
+        "status": "completed",
+        "date": "<date>",
+        "type": "workshop",
+        "theme": "Le temps",
+        "createdAt": "<datetime>"
+       },
+       "resources": [
+        {
+         "title": "Compte rendu",
+         "description": "Description 2",
+         "type": "file",
+         "link": "https://exemple.test/2",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id22>",
+         "addToSession": null,
+         "id": "<id23>",
+         "kind": "minutes",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        }
+       ]
+      },
+      {
+       "session": {
+        "id": "<id24>",
+        "title": "Ancienne",
+        "status": "completed",
+        "date": "<date>",
+        "type": "workshop",
+        "theme": "La liberté",
+        "createdAt": "<datetime>"
+       },
+       "resources": [
+        {
+         "title": "Vidéo",
+         "description": "Description 1",
+         "type": "video",
+         "link": "https://exemple.test/1",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id24>",
+         "addToSession": null,
+         "id": "<id25>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        },
+        {
+         "title": "Texte",
+         "description": "Description 0",
+         "type": "file",
+         "link": "https://exemple.test/0",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id24>",
+         "addToSession": null,
+         "id": "<id26>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        }
+       ]
+      }
+     ],
+     "total": 3,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "history theme",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "session": {
+        "id": "<id24>",
+        "title": "Ancienne",
+        "status": "completed",
+        "date": "<date>",
+        "type": "workshop",
+        "theme": "La liberté",
+        "createdAt": "<datetime>"
+       },
+       "resources": [
+        {
+         "title": "Vidéo",
+         "description": "Description 1",
+         "type": "video",
+         "link": "https://exemple.test/1",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id24>",
+         "addToSession": null,
+         "id": "<id25>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        },
+        {
+         "title": "Texte",
+         "description": "Description 0",
+         "type": "file",
+         "link": "https://exemple.test/0",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id24>",
+         "addToSession": null,
+         "id": "<id26>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        }
+       ]
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "history dates",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "session": {
+        "id": "<id22>",
+        "title": "Récente",
+        "status": "completed",
+        "date": "<date>",
+        "type": "workshop",
+        "theme": "Le temps",
+        "createdAt": "<datetime>"
+       },
+       "resources": [
+        {
+         "title": "Compte rendu",
+         "description": "Description 2",
+         "type": "file",
+         "link": "https://exemple.test/2",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id22>",
+         "addToSession": null,
+         "id": "<id23>",
+         "kind": "minutes",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        }
+       ]
+      }
+     ],
+     "total": 1,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 1
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "history cancelled",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [],
+     "total": 0,
+     "page": 1,
+     "limit": 10,
+     "totalPages": 0
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "history page",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "data": [
+      {
+       "session": {
+        "id": "<id24>",
+        "title": "Ancienne",
+        "status": "completed",
+        "date": "<date>",
+        "type": "workshop",
+        "theme": "La liberté",
+        "createdAt": "<datetime>"
+       },
+       "resources": [
+        {
+         "title": "Vidéo",
+         "description": "Description 1",
+         "type": "video",
+         "link": "https://exemple.test/1",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id24>",
+         "addToSession": null,
+         "id": "<id25>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        },
+        {
+         "title": "Texte",
+         "description": "Description 0",
+         "type": "file",
+         "link": "https://exemple.test/0",
+         "folderDescription": null,
+         "category": "Lecture",
+         "sessionId": "<id24>",
+         "addToSession": null,
+         "id": "<id26>",
+         "kind": "session_resource",
+         "status": "approved",
+         "reviewedBy": null,
+         "reviewedAt": null,
+         "reviewNotes": null,
+         "filePath": null,
+         "fileSize": null,
+         "createdAt": "<datetime>",
+         "updatedAt": "<datetime>"
+        }
+       ]
+      }
+     ],
+     "total": 2,
+     "page": 2,
+     "limit": 1,
+     "totalPages": 2
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "themes",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": [
+     "La liberté",
+     "Le temps"
+    ],
+    "errors": null
+   }
+  },
+  {
+   "step": "permissions member",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "canPublishResources": false,
+     "canPublishMinutes": false
+    },
+    "errors": null
+   }
+  },
+  {
+   "step": "permissions publisher",
+   "status": 200,
+   "body": {
+    "success": true,
+    "message": null,
+    "data": {
+     "canPublishResources": true,
+     "canPublishMinutes": false
+    },
+    "errors": null
+   }
+  }
+ ]
+}
