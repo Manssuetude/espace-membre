@@ -1,12 +1,12 @@
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from typing import Optional, List, Dict
 from datetime import datetime, timedelta
 
 from app.models.award import AwardCategory, AwardNomination, AwardCandidate, AwardVote, AwardWinner, AwardSettings
 from app.models.user_award import UserAwardWin
 from app.models.user import User
-from app.models.commission import Commission, CommissionMember, CommissionPermission
+from app.models.commission import Commission
 from app.models.session import Session as SessionModel
 from app.schemas.award import (
     NominateRequest,
@@ -29,6 +29,7 @@ from app.schemas.award import (
 from app.core.exceptions import NotFoundException, BadRequestException, ConflictException
 from app.services.bulk_email_service import BulkEmailService
 from app.services.user_award_service import UserAwardService
+from app.services.commission_capabilities import has_commission_capability
 
 
 # Capacité qui donne la gestion des Awards à une commission (EB-010), donnée par le
@@ -45,27 +46,7 @@ def can_manage_awards(db: Session, user: User) -> bool:
     commission that holds the manage_awards capability, not revoked (EB-010)."""
     if user.role in ["admin", "super_admin"]:
         return True
-    current_member = (
-        db.query(CommissionMember.id)
-        .filter(
-            CommissionMember.commission_id == Commission.id,
-            CommissionMember.user_id == user.id,
-            CommissionMember.left_at.is_(None),
-        )
-        .exists()
-    )
-    return (
-        db.query(Commission.id)
-        .join(CommissionPermission, CommissionPermission.commission_id == Commission.id)
-        .filter(
-            Commission.status == "active",
-            CommissionPermission.capability == AWARDS_CAPABILITY,
-            CommissionPermission.revoked_at.is_(None),
-            or_(Commission.leader_id == user.id, current_member),
-        )
-        .first()
-        is not None
-    )
+    return has_commission_capability(db, user, AWARDS_CAPABILITY)
 
 
 class AwardService:

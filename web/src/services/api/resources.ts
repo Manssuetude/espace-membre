@@ -2,6 +2,8 @@ import apiClient from "./client";
 import { ApiResponse, PaginatedResponse } from "../../types/api";
 import {
   Resource,
+  ResourceKind,
+  ResourcePublicationRights,
   CreateResourceRequest,
   UpdateResourceRequest,
   UpdateResourceStatusRequest,
@@ -12,6 +14,8 @@ export const resourcesApi = {
   // Get all resources
   getResources: async (params?: {
     sessionId?: string;
+    theme?: string;
+    kind?: ResourceKind;
     type?: string;
     search?: string;
     status?: string;
@@ -31,8 +35,11 @@ export const resourcesApi = {
   },
 
   // Create resource (with optional file upload)
-  createResource: async (data: CreateResourceRequest & { file?: File }): Promise<ApiResponse<Resource>> => {
+  createResource: async (
+    data: CreateResourceRequest & { file?: File; kind?: ResourceKind },
+  ): Promise<ApiResponse<Resource>> => {
     const formData = new FormData();
+    if (data.kind) formData.append("kind", data.kind);
 
     // Add all text fields
     formData.append("title", data.title);
@@ -120,8 +127,21 @@ export const resourcesApi = {
     return response.data;
   },
 
+  // What the member may publish (EM-021)
+  getPublicationRights: async (): Promise<ApiResponse<ResourcePublicationRights>> => {
+    const response = await apiClient.get<ApiResponse<ResourcePublicationRights>>("/api/v1/resources/permissions");
+    return response.data;
+  },
+
+  // Themes of the sessions that have resources (EM-021)
+  getResourceThemes: async (): Promise<ApiResponse<string[]>> => {
+    const response = await apiClient.get<ApiResponse<string[]>>("/api/v1/resources/themes");
+    return response.data;
+  },
+
   // Get past session resources history
   getResourceSessionsHistory: async (params?: {
+    theme?: string;
     page?: number;
     limit?: number;
   }): Promise<ApiResponse<PaginatedResponse<{ session: Session; resources: Resource[] }>>> => {

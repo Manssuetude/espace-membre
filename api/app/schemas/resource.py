@@ -58,7 +58,8 @@ class UpdateResourceStatusRequest(BaseModel):
 class ResourceResponse(ResourceBase):
     """Schema for resource response"""
     id: str
-    status: str  # pending, approved, rejected
+    kind: Optional[str] = "session_resource"  # session_resource, minutes (EM-021)
+    status: str  # pending, approved, rejected (v1; a published resource is approved)
     reviewedBy: Optional[str] = Field(None, alias="reviewed_by")
     reviewedAt: Optional[str] = Field(None, alias="reviewed_at")
     reviewNotes: Optional[str] = Field(None, alias="review_notes")

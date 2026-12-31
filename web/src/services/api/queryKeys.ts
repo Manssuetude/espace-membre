@@ -27,6 +27,8 @@ export const queryKeys = {
   resource: (id: string) => ["resources", id] as const,
   pastResources: ["resources", "past"] as const,
   resourceSessionsHistory: ["resources", "sessions", "history"] as const,
+  resourcePublicationRights: ["resources", "permissions"] as const,
+  resourceThemes: ["resources", "themes"] as const,
 
   // Members
   members: ["members"] as const,
