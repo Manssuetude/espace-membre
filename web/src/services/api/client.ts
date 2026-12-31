@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig, AxiosResponse } from "axios";
 import { toast } from "sonner";
+import { GUEST_RATING_PREFIX } from "../../utils/guestRating";
 
 // Check if we're in production (app host/URL uses https)
 const isProduction = typeof window !== "undefined" && window.location.protocol === "https:";
@@ -123,6 +124,11 @@ apiClient.interceptors.response.use(
         const message = extractErrorMessage(data);
         toast.error(message);
       } else if (status === 401) {
+        // EM-023: on the guest rating page, only the rating route is open to the guest;
+        // the other calls of the app (profile, upcoming sessions) are refused and ignored.
+        if (window.location.pathname.startsWith(GUEST_RATING_PREFIX) && !error.config?.url?.endsWith("/rate")) {
+          return Promise.reject(error);
+        }
         // Unauthorized - clear auth and redirect to login
         localStorage.removeItem("token");
         localStorage.removeItem("user");

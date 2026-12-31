@@ -4,7 +4,7 @@ from typing import Optional
 from datetime import date
 
 from app.database import get_db
-from app.dependencies import get_current_user, get_current_admin, get_optional_user
+from app.dependencies import get_current_user, get_current_admin, get_optional_user, get_current_user_for_rating
 from app.schemas.session import (
     CreateSessionRequest,
     UpdateSessionRequest,
@@ -236,7 +236,7 @@ async def rate_session(
     session_id: str,
     data: RateSessionRequest,
     db: Session = Depends(get_db),
-    current_user = Depends(get_current_user)
+    current_user = Depends(get_current_user_for_rating)  # EM-023: guests too, for a week
 ):
     """
     Give one's opinion on a session (EM-020): optional, anonymous, once.

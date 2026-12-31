@@ -7,6 +7,7 @@ import BlockGuestRoute from "./components/BlockGuestRoute";
 import Login from "./pages/auth/Login";
 import VerifyOTP from "./pages/auth/VerifyOTP";
 import InvitationPage from "./pages/auth/InvitationPage";
+import GuestRating from "./pages/auth/GuestRating";
 import NotFound from "./pages/NotFound";
 import Dashboard from "./pages/member/Dashboard";
 import Sessions from "./pages/member/Sessions";
@@ -66,6 +67,8 @@ function App() {
         <Route path="/auth/login" element={<Login />} />
         <Route path="/auth/verify-otp" element={<VerifyOTP />} />
         <Route path="/invitation/:code" element={<InvitationPage />} />
+        {/* EM-023: a guest's opinion, during the week after their session */}
+        <Route path="/avis/:sessionId" element={<GuestRating />} />
 
         {/* Redirect /themes to /proposer-theme */}
         <Route

@@ -123,12 +123,24 @@ Everything else is closed (`tests/test_em023_acces_invite.py` walks every GET ro
 A guest keeps access while at least one of their sessions is **upcoming or ongoing**, status
 computed in Europe/Paris (`app/services/session_status.py`; a cancelled session never counts,
 a session without end time counts until the end of its day). Access closes **at the end of the
-session**, without grace period (EM-023; the former 2-hour `GUEST_ACCESS_GRACE` is gone), so a
-guest cannot give an opinion after the session. After that:
+session**, without grace period (EM-023; the former 2-hour `GUEST_ACCESS_GRACE` is gone). After
+that:
 
 - Every authenticated request returns **401** with a message explaining that guest access ended
   (`get_current_user` in `app/dependencies.py`).
-- `POST /api/v1/auth/send-otp` refuses the e-mail login with the same message.
+- `POST /api/v1/auth/verify-otp` refuses the e-mail login with the same message.
+
+**Exception: the guest's opinion (decision of 31/12).** During the 7 days after the end of a
+session, a guest registered to it and marked present (`session_registrations.attended`, the same
+rule as for a member, EM-020) who has not given their opinion yet:
+
+- can still log in by code; `verify-otp` then returns `guestRatingSession` (`id`, `title`), and the
+  web app opens `/avis/{sessionId}`, a page outside the member layout that calls nothing else;
+- can call **`POST /api/v1/sessions/{id}/rate` only** (dependency `get_current_user_for_rating`,
+  used by that route alone). Every other route still returns 401, the directory and the session
+  detail included.
+
+Once the opinion is given or the week is over, the login is refused again.
 - The account, its registrations and history are kept.
 
 Access is computed from the guest's session registrations, not stored as a flag. Inviting the

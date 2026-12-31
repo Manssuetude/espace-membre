@@ -40,11 +40,20 @@ class TokenResponse(BaseModel):
     user: UserInfo
 
 
+class GuestRatingSession(BaseModel):
+    """EM-023: the session a guest whose access ended may still give their opinion on."""
+    id: str
+    title: str
+
+
 class VerifyOTPResponse(BaseModel):
     """Response schema for verifying OTP"""
     accessToken: str
     refreshToken: Optional[str] = None
     user: UserInfo
+    # Set only for a guest whose sessions are over but who has an opinion to give:
+    # their token then opens the rating route and nothing else.
+    guestRatingSession: Optional[GuestRatingSession] = None
 
 
 class LogoutResponse(BaseModel):
