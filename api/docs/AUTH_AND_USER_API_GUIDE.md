@@ -265,6 +265,8 @@ Authorization: Bearer <access_token>
 
 Update the current user's own profile information.
 
+> **EM-013.** Écrit dans `public.users`, lue telle quelle par l'EB. Seules les clés envoyées changent. Les valeurs sont nettoyées des espaces, et un champ facultatif vidé devient `NULL`. Les longueurs sont celles des colonnes (sinon 422). Le prénom et le nom ne peuvent pas être vidés. Les autres clés (`email`, `role`, `status`, `country`…) sont ignorées. Le journal de l'EB reçoit le membre comme auteur, avec la raison « Modification du profil par le membre ».
+
 **Access**: Authenticated users only
 
 **Headers**:

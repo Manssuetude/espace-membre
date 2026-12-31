@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from typing import Optional, List, Dict
 from datetime import datetime
 
@@ -41,6 +41,41 @@ class UserUpdate(BaseModel):
     
     class Config:
         populate_by_name = True
+
+
+class MyProfileUpdate(BaseModel):
+    """What a member changes on their own profile (PATCH /users/me, EM-013).
+
+    Only the fields of the profile screen, written to public.users as the EB reads them:
+    trimmed, an empty optional field stored as NULL, lengths of the columns. Unknown keys
+    (email, role, status, or « country » that the screen still sends) are ignored.
+    Only the keys sent are changed.
+    """
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    firstName: Optional[str] = Field(None, alias="first_name", max_length=100)
+    lastName: Optional[str] = Field(None, alias="last_name", max_length=100)
+    phone: Optional[str] = Field(None, max_length=20)
+    address: Optional[str] = Field(None, max_length=500)
+    postalCode: Optional[str] = Field(None, alias="postal_code", max_length=20)
+    city: Optional[str] = Field(None, max_length=100)
+    bio: Optional[str] = Field(None, max_length=2000)
+    avatar: Optional[str] = Field(None, alias="avatar_url", max_length=500)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _trim(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+    @field_validator("firstName", "lastName")
+    @classmethod
+    def _name_required(cls, value):
+        if value is None:
+            raise ValueError("Le prénom et le nom ne peuvent pas être vides")
+        return value
 
 
 class UserResponse(UserBase):
