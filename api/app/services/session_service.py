@@ -2,7 +2,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_, func, text
 from typing import Optional, List, Dict
 from datetime import datetime, date, time, timezone, timedelta
-from zoneinfo import ZoneInfo
 import random
 import string
 
@@ -22,10 +21,15 @@ from app.core.cache import list_cache, dashboard_cache
 from app.services.em_parameters import get_parameter
 from app.core.audit_context import set_audit_reason
 from app.services.bulk_email_service import BulkEmailService
+from app.services.session_status import (
+    CANCELLED,
+    COMPLETED,
+    SESSION_TIMEZONE,
+    STATUSES,
+    session_status,
+    status_is,
+)
 
-
-# Guests keep access until shortly after the end of their last session.
-SESSION_TIMEZONE = ZoneInfo("Europe/Paris")
 
 REGISTRATION_CLOSED_MESSAGE = "Les inscriptions sont fermées : la séance a commencé."
 
@@ -48,7 +52,7 @@ def session_starts_at(session) -> Optional[datetime]:
 
 def registration_is_open(session, now: Optional[datetime] = None) -> bool:
     """Registrations close when the session starts (EM-016), and for a cancelled or ended one."""
-    if session.status in ("cancelled", "completed"):
+    if session_status(session, now) in (CANCELLED, COMPLETED):
         return False
     starts_at = session_starts_at(session)
     if starts_at is None:
@@ -81,8 +85,9 @@ def rating_is_open(session, now: Optional[datetime] = None) -> bool:
     ends_at = session_ends_at(session)
     if ends_at is None:
         return False
-    over = session.status == "completed" or now >= ends_at
+    over = session_status(session, now) == COMPLETED or now >= ends_at
     return over and now <= ends_at + RATING_WINDOW
+# Guests keep access until shortly after the end of their last session.
 GUEST_ACCESS_GRACE = timedelta(hours=2)
 GUEST_ACCESS_ENDED_MESSAGE = (
     "Votre accès invité a pris fin après votre dernière séance. "
@@ -100,69 +105,6 @@ class SessionService:
         dashboard_cache.invalidate_pattern("member_dashboard")
         dashboard_cache.invalidate_pattern("admin_dashboard")
     
-    def _calculate_session_status(self, session: Session) -> str:
-        """
-        Calculate the appropriate session status based on date and time.
-        
-        Logic:
-        - If date is in the past → "completed" (unless cancelled)
-        - If date is today and endTime has passed → "completed" (unless cancelled)
-        - If date is today and session is currently happening → "ongoing"
-        - If date is in the future → "upcoming" (unless cancelled)
-        - If status is "cancelled", keep it as "cancelled"
-        """
-        # If already cancelled, keep it cancelled
-        if session.status == "cancelled":
-            return "cancelled"
-        
-        now = datetime.now(timezone.utc)
-        today = now.date()
-        current_time = now.time()
-        
-        # If no date is set, keep current status
-        if not session.date:
-            return session.status
-        
-        # If date is in the past
-        if session.date < today:
-            return "completed"
-        
-        # If date is in the future
-        if session.date > today:
-            return "upcoming"
-        
-        # If date is today, check times
-        if session.date == today:
-            # If we have both start and end times
-            if session.start_time and session.end_time:
-                # Session hasn't started yet
-                if current_time < session.start_time:
-                    return "upcoming"
-                # Session is currently happening
-                elif session.start_time <= current_time <= session.end_time:
-                    return "ongoing"
-                # Session has ended
-                else:
-                    return "completed"
-            # If we only have end time
-            elif session.end_time:
-                if current_time <= session.end_time:
-                    return "ongoing"
-                else:
-                    return "completed"
-            # If we only have start time
-            elif session.start_time:
-                if current_time < session.start_time:
-                    return "upcoming"
-                else:
-                    return "ongoing"
-            # If no times, consider it as upcoming for today
-            else:
-                return "upcoming"
-        
-        # Default: keep current status
-        return session.status
-
     def guest_has_access(self, user_id: str) -> bool:
         """
         A guest keeps access while at least one of their sessions is upcoming,
@@ -209,12 +151,8 @@ class SessionService:
             if user and user.role == "guest":
                 is_guest = True
         
-        # Check cache
-        cache_key = f"sessions_list_status:{status or 'all'}_theme:{theme or ''}_search:{search or ''}_dateFrom:{date_from or ''}_dateTo:{date_to or ''}_page:{page}_limit:{limit}_user:{user_id or ''}_guest:{is_guest}"
-        cached_data = list_cache.get(cache_key)
-        if cached_data is not None:
-            return cached_data
-        
+        # No cache (EM-016): the status is computed at read time, and a session created or
+        # cancelled in the Espace Bureau must show at the next read.
         query = self.db.query(Session)
         
         # Guests only see the sessions they were invited to (registered for)
@@ -228,7 +166,8 @@ class SessionService:
             )
         
         if status and status != "all":
-            query = query.filter(Session.status == status)
+            # Computed status (Paris time), never the stored column (EM-016).
+            query = query.filter(status_is(status)) if status in STATUSES else query.filter(False)
         
         if theme:
             query = query.filter(Session.theme == theme)
@@ -253,21 +192,6 @@ class SessionService:
         offset = (page - 1) * limit
         sessions = query.order_by(Session.date.desc(), Session.created_at.desc()).offset(offset).limit(limit).all()
         
-        # Update status for sessions based on date/time (if needed)
-        updated_sessions = []
-        for session in sessions:
-            calculated_status = self._calculate_session_status(session)
-            if session.status != calculated_status:
-                session.status = calculated_status
-                session.updated_at = datetime.now(timezone.utc)
-                updated_sessions.append(session)
-        
-        # Commit status updates if any
-        if updated_sessions:
-            self.db.commit()
-            for session in updated_sessions:
-                self.db.refresh(session)
-        
         result = PaginatedResponse(
             data=[self._session_to_dict(s, user_id=user_id) for s in sessions],
             total=total,
@@ -275,9 +199,6 @@ class SessionService:
             limit=limit,
             totalPages=(total + limit - 1) // limit
         )
-        
-        # Cache the result
-        list_cache.set(cache_key, result)
         return result
     
     def get_session_by_id(self, session_id: str, include_details: bool = False, user_id: Optional[str] = None, include_ratings: bool = False) -> Optional[SessionResponse]:
@@ -298,14 +219,6 @@ class SessionService:
                 ).first()
                 if not registration:
                     return None
-        
-        # Update status based on date/time if needed
-        calculated_status = self._calculate_session_status(session)
-        if session.status != calculated_status:
-            session.status = calculated_status
-            session.updated_at = datetime.now(timezone.utc)
-            self.db.commit()
-            self.db.refresh(session)
         
         if include_details:
             return self._session_to_dict(session, include_details=True, user_id=user_id, include_ratings=include_ratings)
@@ -331,7 +244,8 @@ class SessionService:
             is_online=data.isOnline,
             max_participants=data.maxParticipants,
             active_members_at_creation=active_members_count,  # Store active members count at creation
-            status="upcoming"  # Default, will be recalculated below
+            # Stored once, never recomputed: the status is computed at read time (session_status).
+            status="upcoming"
         )
         
         # Add objectives
@@ -343,9 +257,6 @@ class SessionService:
                         order_index=idx
                     )
                 )
-        
-        # Calculate initial status based on date/time
-        session.status = self._calculate_session_status(session)
         
         self.db.add(session)
         self.db.commit()
@@ -386,14 +297,10 @@ class SessionService:
         if data.maxParticipants is not None:
             session.max_participants = data.maxParticipants
         
-        # Update status based on date/time (unless explicitly set)
-        if data.status is not None:
-            # If status is explicitly provided, use it
-            session.status = data.status
-        else:
-            # Otherwise, calculate status based on date/time
-            calculated_status = self._calculate_session_status(session)
-            session.status = calculated_status
+        # The status is computed at read time (EM-016). The only status the v1 admin still
+        # writes is the cancellation, until the sessions step of EM-026.
+        if data.status == CANCELLED:
+            session.status = CANCELLED
         
         # Handle location
         if data.locationId is not None:
@@ -424,7 +331,11 @@ class SessionService:
         return self._session_to_dict(session, user_id=user_id)
     
     def cancel_session(self, session_id: str) -> Optional[SessionResponse]:
-        """Cancel a session by setting status to cancelled"""
+        """Cancel a session by setting status to cancelled.
+
+        The only write of public.sessions.status left in the EM (v1 admin): the Espace
+        Bureau cancels the sessions, and this goes with the sessions step of EM-026.
+        """
         session = self.db.query(Session).filter(Session.id == session_id).first()
         if not session:
             return None
@@ -457,7 +368,9 @@ class SessionService:
         """
         Send rating reminder emails for a single session.
         - Only allowed once per session (uses Session.rating_reminder_sent flag).
-        - Only sessions with status 'completed' are considered.
+        - Only completed sessions (computed status, Paris time) are considered.
+        - rating_reminder_sent is the one flag the EM still writes on public.sessions, so
+          that the mail is never sent twice.
         - Only users who attended and have not yet rated are notified.
         """
         from app.models.user import User
@@ -467,7 +380,7 @@ class SessionService:
             return None
 
         # Only for completed sessions
-        if session.status != "completed":
+        if session_status(session) != COMPLETED:
             return {"alreadySent": False, "invalidStatus": True}
 
         # Ensure we only send once
@@ -528,6 +441,16 @@ class SessionService:
         """Registered people, read on session_registrations (app and on_site). The EM never
         writes public.sessions (EB), so the v1 counter sessions.registered is not used."""
         return self.db.query(SessionRegistration).filter(SessionRegistration.session_id == session_id).count()
+
+    def _attendance_rate(self, session_id, registered: int) -> Optional[float]:
+        """Share of the registered people marked present, computed at read time: the EM no
+        longer writes sessions.attendance_rate."""
+        if registered == 0:
+            return None
+        attended = self.db.query(SessionRegistration).filter(
+            SessionRegistration.session_id == session_id, SessionRegistration.attended.is_(True)
+        ).count()
+        return round(attended / registered * 100, 2) if attended else None
 
     def _lock_registrations(self, session_id) -> None:
         """Serializes the registrations of one session until the end of the transaction,
@@ -606,30 +529,12 @@ class SessionService:
                     attended=True
                 )
                 self.db.add(registration)
-                # Update registered count
-                session.registered += 1
             else:
                 # Can't mark absent someone who didn't register
                 return False
         else:
             # Update existing registration
             registration.attended = attended
-        
-        # Recalculate attendance_rate for the session
-        total_regs = self.db.query(SessionRegistration).filter(
-            SessionRegistration.session_id == session_id
-        ).count()
-        attended_count = self.db.query(SessionRegistration).filter(
-            and_(
-                SessionRegistration.session_id == session_id,
-                SessionRegistration.attended.is_(True)
-            )
-        ).count()
-        
-        if total_regs > 0:
-            session.attendance_rate = (attended_count / total_regs) * 100
-        else:
-            session.attendance_rate = None
         
         self.db.commit()
         self._invalidate_cache()
@@ -804,8 +709,9 @@ class SessionService:
             maxParticipants=session.max_participants,
             objectives=[obj.objective for obj in sorted(session.objectives, key=lambda x: x.order_index)] if session.objectives else [],
             registered=registered,
-            status=session.status,
-            attendanceRate=float(session.attendance_rate) if session.attendance_rate else None,
+            status=session_status(session),
+            attendanceRate=self._attendance_rate(session.id, registered),
+            cancellationReason=None,  # given by a read-only view of the EB, to come
             averageGrade=self._average_grade(session.id),
             duration=session.duration,
             isRegistered=is_registered,

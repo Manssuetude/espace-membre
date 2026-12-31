@@ -30,11 +30,13 @@ const SessionsList = ({ sessions }: SessionsListProps) => {
             : "non défini";
         const participants =
           `${session.registered}/${session.maxParticipants}` +
-          (session.isFull
-            ? " · complet"
-            : session.placesRemaining !== undefined
-              ? ` · ${session.placesRemaining} place${session.placesRemaining > 1 ? "s" : ""} restante${session.placesRemaining > 1 ? "s" : ""}`
-              : "");
+          (session.status === "cancelled"
+            ? " · séance annulée"
+            : session.isFull
+              ? " · complet"
+              : session.placesRemaining !== undefined
+                ? ` · ${session.placesRemaining} place${session.placesRemaining > 1 ? "s" : ""} restante${session.placesRemaining > 1 ? "s" : ""}`
+                : "");
 
         return (
           <div

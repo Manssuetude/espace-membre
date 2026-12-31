@@ -50,7 +50,11 @@ class SessionResponse(SessionBase):
     """Schema for session response"""
     id: str
     registered: int
+    # Computed at read time in Paris time (app/services/session_status.py): upcoming,
+    # ongoing, completed, or cancelled when the Espace Bureau cancelled it.
     status: str
+    # Reason of the cancellation, when the EB gives one (read-only view of the EB, to come).
+    cancellationReason: Optional[str] = None
     location: Optional[dict] = None  # Location details from relationship
     attendanceRate: Optional[float] = Field(None, alias="attendance_rate")
     averageGrade: Optional[float] = Field(None, alias="average_grade")

@@ -19,6 +19,7 @@ from app.schemas.theme import (
 )
 from app.schemas.common import PaginatedResponse
 from app.services.bulk_email_service import BulkEmailService
+from app.services.session_status import UPCOMING, session_status
 from app.schemas.user import UserSummary
 from app.core.cache import list_cache, dashboard_cache
 
@@ -584,8 +585,9 @@ class ThemeService:
         if not session:
             raise ValueError("Session not found")
         
-        if session.status != "upcoming":
-            raise ValueError(f"Session must be upcoming (current status: {session.status})")
+        current_status = session_status(session)
+        if current_status != UPCOMING:
+            raise ValueError(f"Session must be upcoming (current status: {current_status})")
         
         # Create poll
         today = date.today()

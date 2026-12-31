@@ -12,6 +12,32 @@ from app.models.poll import Poll, PollVote, PollOption, PollQuestion
 from app.models.location import Location
 from app.core.cache import dashboard_cache
 from app.services.award_service import AwardService
+from app.services.session_status import COMPLETED, UPCOMING, session_status, status_is
+
+
+def _registration_counts(db, session_ids) -> Dict:
+    """Registered people per session, read on session_registrations (no stored counter)."""
+    if not session_ids:
+        return {}
+    rows = db.query(SessionRegistration.session_id, func.count(SessionRegistration.id)).filter(
+        SessionRegistration.session_id.in_(session_ids)
+    ).group_by(SessionRegistration.session_id).all()
+    return {session_id: count for session_id, count in rows}
+
+
+def _participation_rate(db) -> int:
+    """Average, over the completed sessions where attendance was taken (at least one person
+    marked present), of the share of registered people who attended. Computed at read time:
+    the EM no longer writes sessions.attendance_rate."""
+    per_session = db.query(
+        (func.count().filter(SessionRegistration.attended.is_(True)) * 100.0 / func.count()).label("rate")
+    ).select_from(SessionRegistration).join(Session, Session.id == SessionRegistration.session_id).filter(
+        status_is(COMPLETED)
+    ).group_by(SessionRegistration.session_id).having(
+        func.count().filter(SessionRegistration.attended.is_(True)) > 0
+    ).subquery()
+    average = db.query(func.avg(per_session.c.rate)).scalar()
+    return round(float(average)) if average is not None else 0
 
 
 class DashboardService:
@@ -28,12 +54,8 @@ class DashboardService:
         Returns:
             Dictionary with user-specific dashboard data
         """
-        # Check cache
-        cache_key = f"member_dashboard_{user_id}"
-        cached_data = dashboard_cache.get(cache_key)
-        if cached_data is not None:
-            return cached_data
-        
+        # No cache (EM-016): a session created or cancelled in the Espace Bureau shows at
+        # the next read, and its status is computed at read time.
         now = datetime.now(timezone.utc)
         seven_days_ago = now - timedelta(days=7)
         
@@ -44,9 +66,7 @@ class DashboardService:
         ).count()  # Active members + admins (guests are not members)
         
         # Total completed sessions count (only completed, not cancelled)
-        completed_sessions = self.db.query(Session).filter(
-            Session.status == "completed"
-        ).count()
+        completed_sessions = self.db.query(Session).filter(status_is(COMPLETED)).count()
         
         # New resources in last 7 days
         # Compare dates to avoid timezone issues
@@ -57,30 +77,17 @@ class DashboardService:
             )
         ).count()
         
-        # Global participation rate for sessions (%)
-        # Now calculated as the **average attendance rate** across all completed sessions.
-        # Each session has its own attendance_rate (percentage of active members at creation who attended),
-        # and we take the average of these values.
-        participation_data = self.db.query(
-            func.avg(Session.attendance_rate).label("avg_attendance_rate")
-        ).filter(
-            and_(
-                Session.status == "completed",
-                Session.attendance_rate.isnot(None),
-            )
-        ).first()
-        
-        participation_rate = 0
-        if participation_data and participation_data.avg_attendance_rate is not None:
-            participation_rate = round(float(participation_data.avg_attendance_rate))
+        # Global participation rate for sessions (%), computed at read time.
+        participation_rate = _participation_rate(self.db)
         
         # Upcoming sessions (next 2-3, all upcoming sessions, not just registered)
         # Eager load location to avoid N+1 queries
         upcoming_sessions = self.db.query(Session).options(
             joinedload(Session.location)
         ).filter(
-            Session.status == "upcoming"
+            status_is(UPCOMING)
         ).order_by(Session.date.asc(), Session.start_time.asc()).limit(3).all()
+        registered_counts = _registration_counts(self.db, [s.id for s in upcoming_sessions])
         
         # Get all session IDs for batch registration check (keep as UUIDs)
         session_ids = [s.id for s in upcoming_sessions]
@@ -125,10 +132,10 @@ class DashboardService:
                 "startTime": session.start_time.strftime("%H:%M") if session.start_time else None,
                 "endTime": session.end_time.strftime("%H:%M") if session.end_time else None,
                 "location": location,
-                "registered": session.registered,
+                "registered": registered_counts.get(session.id, 0),
                 "maxParticipants": session.max_participants,
                 "isRegistered": is_registered,
-                "status": session.status
+                "status": session_status(session)
             })
         
         # Active polls (status: 'active')
@@ -273,9 +280,6 @@ class DashboardService:
             "themeWindow": theme_window,
             "awards": AwardService(self.db).get_dashboard_summary(user_id)
         }
-        
-        # Cache the result
-        dashboard_cache.set(cache_key, result)
         return result
     
     def get_admin_dashboard(self) -> Dict:
@@ -493,8 +497,9 @@ class DashboardService:
         
         # Upcoming sessions (next 2-3)
         upcoming_sessions = self.db.query(Session).filter(
-            Session.status == "upcoming"
+            status_is(UPCOMING)
         ).order_by(Session.date.asc(), Session.start_time.asc()).limit(3).all()
+        registered_counts = _registration_counts(self.db, [s.id for s in upcoming_sessions])
         
         upcoming_sessions_data = []
         for session in upcoming_sessions:
@@ -502,9 +507,9 @@ class DashboardService:
                 "id": str(session.id),
                 "title": session.title,
                 "date": session.date.isoformat() if session.date else None,
-                "registered": session.registered,
+                "registered": registered_counts.get(session.id, 0),
                 "maxParticipants": session.max_participants,
-                "status": session.status
+                "status": session_status(session)
             })
         
         result = {
