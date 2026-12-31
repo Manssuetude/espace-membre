@@ -44,6 +44,13 @@ table location_archives. L'EM ne la lit pas : une salle archivée reste
 affichée sur ses séances. eb_api supprime une salle de public.locations
 seulement si aucune séance ni aucun événement ne l'utilise.
 
+Mise à jour du 31/12/2026 (EB-112, demandes d'invitation) : l'EB répond
+aux demandes (status, reviewed_by, reviewed_at de invitation_requests).
+Le schéma bureau gagne la table invitation_request_refusals et la vue
+v_refus_invitations, lue par l'EM (demande, raison, date, jamais
+l'auteur), qui la filtre sur le membre connecté. Le journal couvre
+session_invites, sans le code du lien, et invitation_requests.
+
 Mise à jour du 31/12/2026 (COM-013, notifications communes, 1re PR) :
 notifications gagne target_app, source_app, link_eb, email_priority et
 email_expires_at ; les domaines polls et awards s'ajoutent à la liste
@@ -96,7 +103,8 @@ mails du jour et du mois dans email_daily_counters (§ 6).
   polls, poll_questions, poll_options, questionnaires,
   questionnaire_questions, questionnaire_options), pour les Awards
   (award_categories, award_candidates, award_settings, award_winners,
-  user_award_wins) et pour les invités (guest_limit_exceptions). Jamais
+  user_award_wins) et pour les invités (guest_limit_exceptions,
+  session_invites, invitation_requests). Jamais
   sur session_registrations, poll_votes, questionnaire_responses,
   questionnaire_answers, award_votes ni award_nominations : le journal casserait l'anonymat. L'EM n'écrit
   donc aucun compteur de votes ou d'avis dans les tables journalisées.
@@ -517,11 +525,11 @@ et work_group_members sont écrites par l'EM (lues par l'EM et l'EB).
 
 ## 4. Schéma bureau (EB, SQL)
 
-Tables réservées au Bureau. L'EM n'y accède pas, sauf cinq vues :
+Tables réservées au Bureau. L'EM n'y accède pas, sauf six vues :
 v_public_bureau pour la page Bureau, v_parametres_em pour les messages
 réglés par le Bureau, v_annulations_seances pour la raison d'annulation
 d'une séance, v_vitrines_commissions et v_objectifs_commissions pour la
-page d'une commission.
+page d'une commission, v_refus_invitations pour la raison d'un refus.
 
 ### Nouvelles tables
 
@@ -651,6 +659,15 @@ v_vitrines_commissions).
 - **commission_id** : Commission (clé primaire)
 - **activities** : Ce que fait la commission
 - **media** : Liens Drive, dans l'ordre d'affichage (titre et adresse)
+
+**invitation_request_refusals** : Raison, auteur et date du refus d'une
+demande d'invitation. Écrite par : EB. Lue par : EB (EM par la vue
+v_refus_invitations, sans l'auteur). La réponse elle-même est
+public.invitation_requests.status.
+
+- **request_id** : Demande refusée (clé primaire)
+- **reason** : Raison, montrée au membre qui a demandé
+- **refused_by** : Qui a refusé, jamais montré à l'EM
 
 **session_cancellations** : Raison, auteur et date de l'annulation d'une
 séance. Écrite par : EB. Lue par : EB (EM par la vue
@@ -903,6 +920,9 @@ atelier du 23/12).
   et leurs médias, lus par l'EM (EB-024)
 - **bureau.v_objectifs_commissions** : Objectifs des commissions actives
   (année, objectif, état), lus par l'EM, sans le bilan (EB-024)
+- **bureau.v_refus_invitations** : Raison et date du refus des demandes
+  d'invitation, lues par l'EM pour le membre connecté, sans l'auteur
+  (EB-112)
 - **bureau.v_effective_rights** : Droits effectifs d'une personne par
   partie et commission (vide = toutes) : rôles en cours, droits
   ponctuels actifs, capacités manage_awards (partie Awards) et
@@ -980,9 +1000,10 @@ la copie jetable :
   (COM-002).
 - L'EM lit trois vues de tresorerie (v_situation_membre, v_mois_dus,
   v_historique_cotisations), en lecture seule, filtrées sur le membre
-  connecté, et cinq vues de bureau, les mêmes pour tous :
+  connecté, et six vues de bureau. Cinq sont les mêmes pour tous :
   v_public_bureau, v_parametres_em, v_annulations_seances,
-  v_vitrines_commissions et v_objectifs_commissions.
+  v_vitrines_commissions et v_objectifs_commissions. La sixième,
+  v_refus_invitations, se filtre aussi sur le membre connecté.
 - attendance_windows.secret n'est jamais lisible hors API (RLS refuse
   tout accès direct).
 - email_daily_counters est écrite par les deux apps : c'est le seul
