@@ -1,3 +1,12 @@
+// session_resource: resource of a session; minutes: compte rendu (EM-021).
+export type ResourceKind = "session_resource" | "minutes";
+
+// What the member may publish (GET /resources/permissions, EM-021).
+export interface ResourcePublicationRights {
+  canPublishResources: boolean;
+  canPublishMinutes: boolean;
+}
+
 export interface Resource {
   id: string;
   title: string;
@@ -7,6 +16,7 @@ export interface Resource {
   folderDescription: string | null;
   category: string | null;
   sessionId: string | null;
+  kind?: ResourceKind;
   status: "pending" | "approved" | "rejected";
   reviewedBy: string | null;
   reviewedAt: string | null;

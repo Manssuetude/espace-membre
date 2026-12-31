@@ -10,19 +10,45 @@ from app.schemas.resource import (
     CreateResourceRequest,
     UpdateResourceRequest,
     UpdateResourceStatusRequest,
-    ResourceResponse,
     SessionResourceGroupResponse,
 )
 from app.schemas.common import APIResponse, PaginatedResponse
 from app.services.resource_service import ResourceService
 from app.services.r2_storage_service import R2StorageService
+from app.services.resource_publication import DEFAULT_KIND, KINDS, can_publish, publication_rights
 
 router = APIRouter()
+
+NOT_PUBLISHER = "Seuls les membres d'une commission qui a la capacité de publication peuvent publier, modifier ou retirer cette ressource"
+
+
+def _upload(file: Optional[UploadFile], owner_id: str) -> tuple[Optional[str], Optional[int]]:
+    """Store an uploaded file on R2 (path, size), or (None, None) without file."""
+    if not file:
+        return None, None
+    try:
+        return R2StorageService().upload_upload_file(file=file, folder="resources", owner_id=owner_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+def _ensure_can_edit(db: Session, current_user, resource_id: str) -> None:
+    """Update or removal (EM-021): a member of a commission with the capability of the
+    resource's kind. The v1 admin keeps the access of its screens until EM-026."""
+    kind = ResourceService(db).get_resource_kind(resource_id)
+    if kind is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Resource not found")
+    if current_user.role in ("admin", "super_admin"):
+        return
+    if not can_publish(db, current_user, kind):
+        raise ForbiddenException(NOT_PUBLISHER)
 
 
 @router.get("", response_model=APIResponse)
 async def get_resources(
     sessionId: Optional[str] = Query(None, alias="sessionId", description="Filter by session ID"),
+    theme: Optional[str] = Query(None, description="Filter by the theme of the session (EM-021)"),
+    kind: Optional[str] = Query(None, description="session_resource or minutes (EM-021)"),
     type: Optional[str] = Query(None, description="Filter by type: file, video, audio, folder"),
     search: Optional[str] = Query(None, description="Search in title/description"),
     status: Optional[str] = Query("approved", description="Filter by status: all, pending, approved, rejected (default: approved for public, all for admins)"),
@@ -51,7 +77,9 @@ async def get_resources(
         status=status_filter,
         page=page,
         limit=limit,
-        user_id=user_id
+        user_id=user_id,
+        theme=theme,
+        kind=kind,
     )
     
     return APIResponse(
@@ -67,6 +95,7 @@ async def get_resources_grouped_by_session(
     sessionStatus: Optional[str] = Query(None, description="Filter by session status (completed, cancelled, etc.)"),
     resourceStatus: str = Query("approved", description="Filter resources by status (default: approved)"),
     onlyPastSessions: bool = Query(True, description="When true, only include past/completed sessions"),
+    theme: Optional[str] = Query(None, description="Filter by the theme of the session (EM-021)"),
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -85,13 +114,26 @@ async def get_resources_grouped_by_session(
         only_past_sessions=onlyPastSessions,
         page=page,
         limit=limit,
-        user_id=str(current_user.id) if current_user else None
+        user_id=str(current_user.id) if current_user else None,
+        theme=theme,
     )
     
     return APIResponse(
         success=True,
         data=result.model_dump()
     )
+
+
+@router.get("/permissions", response_model=APIResponse)
+async def get_publication_rights(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """What the member may publish (EM-021): canPublishResources, canPublishMinutes."""
+    return APIResponse(success=True, data=publication_rights(db, current_user))
+
+
+@router.get("/themes", response_model=APIResponse)
+async def get_resource_themes(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """Themes of the sessions that have resources, to browse by theme (EM-021)."""
+    return APIResponse(success=True, data=ResourceService(db).list_themes())
 
 
 @router.get("/pending", response_model=APIResponse)
@@ -144,38 +186,28 @@ async def create_resource(
     link: str = Form(...),
     folderDescription: Optional[str] = Form(None),
     category: Optional[str] = Form(None),
-    sessionId: str = Form(..., description="Session ID (required)"),
+    sessionId: Optional[str] = Form(None, description="Session ID (required)"),
+    kind: str = Form(DEFAULT_KIND, description="session_resource or minutes"),
     addToSession: Optional[bool] = Form(False),
     file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user)
 ):
     """
-    Create a new resource (with optional file upload).
-    Normal users: Resource is created with status="pending" and requires admin approval.
-    Guests can create resources for sessions they're registered for.
+    Publish a resource of a session (EM-021): visible at once, no proposal nor validation.
+    Only the members of a commission that holds the capability of the kind
+    (publish_session_resources, publish_minutes for the comptes rendus). Always attached
+    to a session: 400 without one.
     """
+    if kind not in KINDS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"kind must be one of {', '.join(KINDS)}")
+    if not can_publish(db, current_user, kind):
+        raise ForbiddenException(NOT_PUBLISHER)
+    if not sessionId or not sessionId.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Une ressource est toujours rattachée à une séance.")
+
     service = ResourceService(db)
-    storage_service = R2StorageService()
-    
-    # Handle file upload
-    file_path = None
-    file_size = None
-    
-    if file:
-        try:
-            file_path, file_size = storage_service.upload_upload_file(
-                file=file,
-                folder="resources",
-                owner_id=str(current_user.id),
-            )
-        except ValueError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=str(e),
-            )
-    
-    # Create resource
+    file_path, file_size = _upload(file, str(current_user.id))
     data = CreateResourceRequest(
         title=title,
         description=description,
@@ -186,26 +218,20 @@ async def create_resource(
         sessionId=sessionId,
         addToSession=addToSession
     )
-    
-    # Normal users create resources with status="pending"
     try:
         resource = service.create_resource(
-            data,
-            str(current_user.id),
-            file_path=file_path,
-            file_size=file_size,
-            status="pending"
+            data, str(current_user.id), file_path=file_path, file_size=file_size, kind=kind
         )
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
-    
+
     return APIResponse(
         success=True,
         data=resource.model_dump(),
-        message="Ressource créée avec succès. En attente d'approbation."
+        message="Ressource publiée."
     )
 
 
@@ -217,20 +243,15 @@ async def update_resource(
     current_user = Depends(get_current_user)
 ):
     """
-    Update resource: its author only, or a v1 admin (EM-007). 403 otherwise.
+    Update a resource (EM-021): a member of a commission with the capability of its kind
+    (or a v1 admin until EM-026). 403 otherwise; the session stays required.
     """
+    _ensure_can_edit(db, current_user, resource_id)
     service = ResourceService(db)
-    exists, author_id = service.get_resource_author(resource_id)
-    if not exists:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Resource not found"
-        )
-    is_admin = current_user.role in ("admin", "super_admin")
-    if not is_admin and author_id != str(current_user.id):
-        raise ForbiddenException("Seul l'auteur de la ressource peut la modifier")
-
-    resource = service.update_resource(resource_id, data)
+    try:
+        resource = service.update_resource(resource_id, data)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     
     if not resource:
         raise HTTPException(
@@ -263,24 +284,7 @@ async def create_resource_admin(
     Create a resource directly (Admin only - bypasses approval, status: approved).
     """
     service = ResourceService(db)
-    storage_service = R2StorageService()
-    
-    # Handle file upload
-    file_path = None
-    file_size = None
-    
-    if file:
-        try:
-            file_path, file_size = storage_service.upload_upload_file(
-                file=file,
-                folder="resources",
-                owner_id=str(current_user.id),
-            )
-        except ValueError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=str(e),
-            )
+    file_path, file_size = _upload(file, str(current_user.id))
     
     # Create resource
     data = CreateResourceRequest(
@@ -347,11 +351,13 @@ async def update_resource_status(
 async def delete_resource(
     resource_id: str,
     db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
+    current_user = Depends(get_current_user)
 ):
     """
-    Delete resource (Admin only).
+    Remove a resource (EM-021): a member of a commission with the capability of its kind
+    (or a v1 admin until EM-026).
     """
+    _ensure_can_edit(db, current_user, resource_id)
     service = ResourceService(db)
     storage_service = R2StorageService()
     

@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_
+from sqlalchemy import or_, and_, func
 from typing import Optional, List
 from datetime import datetime, timezone, date as date_type
 
@@ -16,6 +16,9 @@ from app.schemas.resource import (
 )
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
+from app.services.resource_publication import DEFAULT_KIND, PUBLISHED_STATUS
+
+NO_SESSION = "Une ressource est toujours rattachée à une séance."
 
 
 class ResourceService:
@@ -36,9 +39,12 @@ class ResourceService:
         status: Optional[str] = "approved",  # Default to approved for public, "all" for admins
         page: int = 1,
         limit: int = 10,
-        user_id: Optional[str] = None
+        user_id: Optional[str] = None,
+        theme: Optional[str] = None,
+        kind: Optional[str] = None,
     ) -> PaginatedResponse[ResourceResponse]:
-        """Get all resources with filtering and pagination"""
+        """Get all resources with filtering and pagination. Read without cache (EM-021):
+        a published resource is visible at once, on every instance."""
         # Check if user is a guest - guests can only see resources from their registered sessions
         from app.models.user import User
         from app.models.session import SessionRegistration
@@ -72,12 +78,6 @@ class ResourceService:
                         totalPages=0
                     )
         
-        # Check cache (include user_id in cache key for guests)
-        cache_key = f"resources_list_session:{session_id or ''}_type:{resource_type or ''}_search:{search or ''}_status:{status or 'approved'}_page:{page}_limit:{limit}_user:{user_id or ''}_guest:{is_guest}"
-        cached_data = list_cache.get(cache_key)
-        if cached_data is not None:
-            return cached_data
-        
         query = self.db.query(Resource)
         
         # For guests, filter to only resources from their registered sessions
@@ -100,6 +100,14 @@ class ResourceService:
         
         if resource_type:
             query = query.filter(Resource.type == resource_type)
+
+        if kind:
+            query = query.filter(Resource.kind == kind)
+
+        if theme:
+            query = query.join(SessionModel, Resource.session_id == SessionModel.id).filter(
+                func.lower(SessionModel.theme) == theme.strip().lower()
+            )
         
         if status and status != "all":
             query = query.filter(Resource.status == status)
@@ -124,9 +132,6 @@ class ResourceService:
             limit=limit,
             totalPages=(total + limit - 1) // limit
         )
-        
-        # Cache the result
-        list_cache.set(cache_key, result)
         return result
     
     def get_pending_resources(self) -> list[ResourceResponse]:
@@ -137,13 +142,6 @@ class ResourceService:
         
         return [self._resource_to_dict(r) for r in resources]
     
-    def get_resource_author(self, resource_id: str) -> tuple[bool, Optional[str]]:
-        """(exists, created_by) of a resource, for the owner check (EM-007)."""
-        row = self.db.query(Resource.created_by).filter(Resource.id == resource_id).first()
-        if row is None:
-            return False, None
-        return True, str(row.created_by) if row.created_by else None
-
     def get_resource_by_id(self, resource_id: str, user_id: Optional[str] = None) -> Optional[ResourceResponse]:
         """Get resource by ID"""
         resource = self.db.query(Resource).filter(Resource.id == resource_id).first()
@@ -178,13 +176,12 @@ class ResourceService:
         created_by: str,
         file_path: Optional[str] = None,
         file_size: Optional[int] = None,
-        status: str = "pending"  # Default to pending for normal users
+        status: str = PUBLISHED_STATUS,
+        kind: str = DEFAULT_KIND,
     ) -> ResourceResponse:
-        """Create a new resource (normal users - status: pending)"""
-        # Validate that session exists
-        session = self.db.query(SessionModel).filter(SessionModel.id == data.sessionId).first()
-        if not session:
-            raise ValueError(f"Session with ID {data.sessionId} not found")
+        """Publish a resource of a session (EM-021): visible at once, no validation. The
+        caller has checked the capability (app/services/resource_publication.py)."""
+        self._require_session(data.sessionId)
         
         resource = Resource(
             title=data.title,
@@ -197,7 +194,8 @@ class ResourceService:
             file_path=file_path,
             file_size=file_size,
             created_by=created_by,
-            status=status
+            status=status,
+            kind=kind,
         )
         self.db.add(resource)
         self.db.commit()
@@ -263,6 +261,7 @@ class ResourceService:
         if data.category is not None:
             resource.category = data.category
         if data.sessionId is not None:
+            self._require_session(data.sessionId)
             resource.session_id = data.sessionId
         
         resource.updated_at = datetime.now(timezone.utc)
@@ -305,6 +304,40 @@ class ResourceService:
         self._invalidate_cache()
         return True
     
+    def _require_session(self, session_id: Optional[str]) -> None:
+        """A resource is always attached to an existing session (EM-021)."""
+        if not session_id or not str(session_id).strip():
+            raise ValueError(NO_SESSION)
+        try:
+            from uuid import UUID as UUIDType
+            session_uuid = UUIDType(str(session_id))
+        except ValueError:
+            raise ValueError(f"Session with ID {session_id} not found")
+        if not self.db.query(SessionModel.id).filter(SessionModel.id == session_uuid).first():
+            raise ValueError(f"Session with ID {session_id} not found")
+
+    def get_resource_kind(self, resource_id: str) -> Optional[str]:
+        """Kind of a resource (session_resource or minutes), None when it does not exist."""
+        try:
+            from uuid import UUID as UUIDType
+            resource_uuid = UUIDType(str(resource_id))
+        except ValueError:
+            return None
+        row = self.db.query(Resource.kind).filter(Resource.id == resource_uuid).first()
+        return row.kind if row else None
+
+    def list_themes(self) -> list[str]:
+        """Themes of the sessions that have published resources, to browse by theme."""
+        rows = (
+            self.db.query(SessionModel.theme)
+            .join(Resource, Resource.session_id == SessionModel.id)
+            .filter(Resource.status == PUBLISHED_STATUS, SessionModel.theme.isnot(None), SessionModel.theme != "")
+            .distinct()
+            .order_by(SessionModel.theme)
+            .all()
+        )
+        return [row.theme for row in rows]
+
     def get_resources_grouped_by_session(
         self,
         start_date: Optional[date_type] = None,
@@ -314,9 +347,10 @@ class ResourceService:
         only_past_sessions: bool = True,
         page: int = 1,
         limit: int = 10,
-        user_id: Optional[str] = None
+        user_id: Optional[str] = None,
+        theme: Optional[str] = None,
     ) -> PaginatedResponse[SessionResourceGroupResponse]:
-        """Get resources grouped by session with optional time filtering"""
+        """Resources grouped by session, filtered by dates, status or theme. No cache (EM-021)."""
         # Check if user is a guest - guests can only see resources from their registered sessions
         from app.models.user import User
         from app.models.session import SessionRegistration
@@ -344,15 +378,6 @@ class ResourceService:
                         totalPages=0
                     )
         
-        cache_key = (
-            "resources_grouped_sessions_"
-            f"{start_date or ''}_{end_date or ''}_{session_status or ''}_"
-            f"{resource_status}_{only_past_sessions}_{page}_{limit}_user:{user_id or ''}_guest:{is_guest}"
-        )
-        cached = list_cache.get(cache_key)
-        if cached is not None:
-            return cached
-        
         today = datetime.now(timezone.utc).date()
         
         base_query = self.db.query(SessionModel).join(Resource).filter(
@@ -363,6 +388,8 @@ class ResourceService:
         if is_guest:
             base_query = base_query.filter(SessionModel.id.in_(guest_session_ids))
         
+        if theme:
+            base_query = base_query.filter(func.lower(SessionModel.theme) == theme.strip().lower())
         if start_date:
             base_query = base_query.filter(SessionModel.date >= start_date)
         if end_date:
@@ -408,7 +435,6 @@ class ResourceService:
                 limit=limit,
                 totalPages=(total + limit - 1) // limit if limit else 0
             )
-            list_cache.set(cache_key, result)
             return result
         
         session_ids = [session.id for session in sessions_page]
@@ -448,8 +474,6 @@ class ResourceService:
             limit=limit,
             totalPages=(total + limit - 1) // limit
         )
-        
-        list_cache.set(cache_key, result)
         return result
     
     def _resource_to_dict(self, resource: Resource) -> ResourceResponse:
@@ -463,6 +487,7 @@ class ResourceService:
             folderDescription=resource.folder_description,
             category=resource.category,
             sessionId=str(resource.session_id) if resource.session_id else None,
+            kind=resource.kind,
             status=resource.status,
             reviewedBy=str(resource.reviewed_by) if resource.reviewed_by else None,
             reviewedAt=resource.reviewed_at.isoformat() if resource.reviewed_at else None,

@@ -59,12 +59,13 @@ def test_member_cannot_update_someone_elses_resource(client, db):
     assert resource.title == "Ressource"
 
 
-def test_author_can_update_own_resource(client, db):
+def test_author_without_capability_can_no_longer_update(client, db):
+    """EM-021 replaces the author rule: only a commission with the capability updates."""
     author = make_user(db)
     resource = make_resource(db, author)
-    assert patch_title(client, resource, author).status_code == 200
+    assert patch_title(client, resource, author).status_code == 403
     db.refresh(resource)
-    assert resource.title == "Nouveau titre"
+    assert resource.title == "Ressource"
 
 
 @pytest.mark.parametrize("role", ["admin", "super_admin"])

@@ -1,3 +1,4 @@
+import { ResourceKind, ResourcePublicationRights } from "../types/resource";
 /**
  * Translates resource type from English to French
  */
@@ -23,3 +24,7 @@ export const formatTimeWithoutSeconds = (timeStr: string | null | undefined): st
   }
   return timeStr;
 };
+
+// A member may update or remove a resource of this kind (EM-021); the API checks it again.
+export const canEditResource = (kind: ResourceKind | undefined, rights?: ResourcePublicationRights) =>
+  Boolean(rights && (kind === "minutes" ? rights.canPublishMinutes : rights.canPublishResources));
