@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_
 
 from app.models.user import User
-from app.models.session_invite import SessionInvite
 from app.models.session import SessionRegistration
 from app.core.config import settings
 from app.core.log_privacy import mask_email

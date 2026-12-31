@@ -147,7 +147,7 @@ route (app/api/v1/<domaine>.py) → dépendances (droits) → schéma Pydantic �
   | `/admin/<…>`                                 | Variante réservée aux administrateurs                |
 
 - Segments de chemin en kebab-case (`/am-i-curator`, `/nomination-stats`), paramètres en `snake_case` (`{commission_id}`).
-- **Droits** : toujours par les dépendances de `app/dependencies.py` (`get_current_user`, `get_current_admin`, `get_current_super_admin`, `get_optional_user`), jamais en décodant le jeton dans la route.
+- **Droits** : toujours par les dépendances de `app/dependencies.py` (`get_current_user`, `get_current_admin`, `get_optional_user`), jamais en décodant le jeton dans la route.
 - **Réponse** : toutes les routes déclarent `response_model=APIResponse` et renvoient l'enveloppe de `app/schemas/common.py`, avec le statut HTTP 200 :
 
   ```json

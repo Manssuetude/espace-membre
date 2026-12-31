@@ -25,7 +25,7 @@ Le frontend consomme exclusivement l'API backend via axios. Aucune logique méti
 
 L'architecture v2 est décrite dans [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) : la lire avant de coder une fonction. L'EM est l'application des membres et des invités ; toute l'administration est dans l'Espace Bureau (dépôt `Espace-Bureau`).
 
-- **Ne créer aucun écran ni aucune route d'administration dans l'EM.** L'admin v1 existant (`src/pages/admin/`, routes sous `get_current_admin` / `get_current_super_admin`) reste en place jusqu'à EM-026, mais on n'y ajoute rien et on ne l'étend pas.
+- **Ne créer aucun écran ni aucune route d'administration dans l'EM.** L'admin v1 existant (`src/pages/admin/`, routes sous `get_current_admin`) reste en place jusqu'à EM-026, mais on n'y ajoute rien et on ne l'étend pas.
 - **Respecter [`docs/schema-workspace/qui_ecrit_quoi.csv`](docs/schema-workspace/qui_ecrit_quoi.csv).** Avant de coder une écriture, vérifier que la table (ou la partie de table) est écrite par l'EM. Une action n'est codée que dans une seule application : si c'est l'EB qui écrit, l'écran et la route vont dans l'EB.
 - **Toute modification de schéma passe par une migration**, selon [`CONTRIBUTING.md`](CONTRIBUTING.md) et la section « Migrations » du README : Alembic pour `public`, avec l'accord des deux équipes pour une table partagée et la mise à jour de `docs/schema-workspace/` dans la même PR. Ne jamais toucher aux schémas `bureau` et `tresorerie` (propriété de l'EB), ni modifier une base à la main.
 - **Déploiement** : un seul projet Vercel en Services décrit par le `vercel.json` de la racine (EM-066, [`docs/decisions/0001-un-projet-vercel-services.md`](docs/decisions/0001-un-projet-vercel-services.md)). Jamais d'`ignoreCommand` dans un `vercel.json` (il casse l'installation de l'API) ; ne pas supprimer `api/vercel.json` ni `web/vercel.json` avant la mise en production (projets v1).
@@ -105,7 +105,7 @@ Domaines miroir entre back (`api/v1/`, `services/`, `models/`) et front (`servic
 
 ### Backend
 - **Python + FastAPI**, SQLAlchemy 2.0, Pydantic v2. Validation à la frontière via schemas Pydantic.
-- **Auth** — OTP e-mail (6 chiffres, expiration 10 min) → JWT (`HS256`, 7 jours) lié à une session `public.member_sessions` (claim `sid`, EM-008) : refusé après déconnexion, suspension ou 24 h sans activité. Dépendances : `get_current_user`, `get_current_admin`, `get_current_super_admin`, `get_optional_user`.
+- **Auth** — OTP e-mail (6 chiffres, expiration 10 min) → JWT (`HS256`, 7 jours) lié à une session `public.member_sessions` (claim `sid`, EM-008) : refusé après déconnexion, suspension ou 24 h sans activité. Dépendances : `get_current_user`, `get_current_admin`, `get_optional_user`.
 - **Rôles** — aujourd'hui (v1), `role` sur `User` : `super_admin` > `admin` > membre, et `guest` pour les invités. Cible v2 : `role` vaut `guest` ou `member`, et les droits d'administration viennent des rôles de l'Espace Bureau (`bureau.role_assignments`, `commission_permissions`). Statut : `active` ou `suspended`, seul `active` est authentifié. **Ne pas réintroduire d'accès admin par défaut, ni de nouvelle vérification `admin` / `super_admin`.**
 - **Exceptions** — utiliser les exceptions custom de `app/core/exceptions.py` (`UnauthorizedException`, `ForbiddenException`, …).
 - **Migrations** — toute évolution de schéma passe par une révision Alembic (`app/models/` → `alembic revision --autogenerate`). Ne jamais modifier la DB à la main.

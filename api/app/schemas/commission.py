@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field
 from typing import Optional, List, Literal
-from datetime import datetime
 
 from app.schemas.commission_showcase import CommissionShowcase
 
