@@ -17,7 +17,14 @@ export interface User {
   createdAt?: string | null;
   updatedAt?: string | null;
   lastLogin?: string | null;
+  // Only in the member's own profile (/users/me): what the directory shows of them (EM-014).
+  directoryVisibility?: DirectoryVisibility | null;
 }
+
+export type DirectoryVisibilityKey =
+  "phone" | "personal_email" | "city" | "birth_date" | "job_title" | "links" | "cv_url";
+
+export type DirectoryVisibility = Partial<Record<DirectoryVisibilityKey, boolean>>;
 
 export interface LoginRequest {
   email: string;

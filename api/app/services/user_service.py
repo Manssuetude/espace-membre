@@ -9,7 +9,7 @@ from app.models.session import SessionRegistration, Session
 from app.models.feedback import Feedback
 from app.models.theme import Theme
 from app.models.poll import Poll, PollVote, PollOption
-from app.schemas.user import MyProfileUpdate, UserCreate, UserUpdate, UserResponse
+from app.schemas.user import DIRECTORY_VISIBILITY_KEYS, DirectoryVisibilityUpdate, MyProfileUpdate, UserCreate, UserUpdate, UserResponse
 from app.core.audit_context import set_audit_reason
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
@@ -307,6 +307,24 @@ class UserService:
         self.db.refresh(user)
         self._invalidate_cache()
         return self.get_user_by_id(str(user.id), include_history=False, user=user)
+
+    def update_directory_visibility(self, user: User, data: DirectoryVisibilityUpdate) -> Dict[str, bool]:
+        """A member chooses what the directory shows of them (EM-014).
+
+        The stored value always holds the seven keys, hidden by default.
+        """
+        set_audit_reason(self.db, "Visibilité dans l'annuaire modifiée par le membre")
+        current = {key: (user.directory_visibility or {}).get(key) is True for key in DIRECTORY_VISIBILITY_KEYS}
+        for key in data.model_fields_set:
+            value = getattr(data, key)
+            if value is not None:
+                current[key] = value
+        user.directory_visibility = current
+        user.updated_at = datetime.now(timezone.utc)
+        self.db.commit()
+        self.db.refresh(user)
+        self._invalidate_cache()
+        return current
 
     def update_user(self, user_id: str, data: UserUpdate, current_user_role: Optional[str] = None) -> Optional[UserResponse]:
         """
