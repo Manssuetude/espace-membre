@@ -27,6 +27,7 @@ TEST_APP_DATABASE_URL = os.environ.get("TEST_APP_DATABASE_URL")
 test_engine = create_engine(TEST_DATABASE_URL)
 app_engine = create_engine(TEST_APP_DATABASE_URL) if TEST_APP_DATABASE_URL else test_engine
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=app_engine)
+OwnerSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
 import app.models  # noqa: E402  (registers all mappers)
 import app.models.questionnaire  # noqa: E402  (not re-exported by app.models, needed for User relationships)
@@ -68,6 +69,14 @@ def _grant_em_api_rights():
         grant("INSERT, UPDATE", migration.V1_ADMIN_WRITE)
         grant("DELETE", migration.V1_ADMIN_DELETE)
         connection.execute(text(f"GRANT USAGE, SELECT ON SEQUENCE {', '.join(migration.V1_ADMIN_SEQUENCES)} TO em_api"))
+        # EM-026: the rights no code uses any more are revoked (9e1f3a5c7b20).
+        spec = importlib.util.spec_from_file_location(
+            "revoke_v1", Path(__file__).resolve().parents[1] / "alembic" / "versions" / "9e1f3a5c7b20_em_api_revoke_v1_admin_seances.py"
+        )
+        revoke_migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(revoke_migration)
+        for statement in revoke_migration.revoke_statements():
+            connection.execute(text(statement))
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -169,9 +178,11 @@ def resend(monkeypatch):
 
 @pytest.fixture
 def db():
-    """A plain session behaving exactly like the app's own SessionLocal (commits for real,
-    against the test database only). Cleaned up by _clean_tables before the next test."""
-    session = TestSessionLocal()
+    """A plain session behaving like the app's own SessionLocal (commits for real, against the
+    test database only), for the fixtures and the direct calls of a test. Connected as the
+    schema owner: the test data includes rows of tables that only the EB writes (sessions,
+    commissions, rooms...). Cleaned up by _clean_tables before the next test."""
+    session = OwnerSessionLocal()
     try:
         yield session
     finally:
@@ -180,11 +191,14 @@ def db():
 
 @pytest.fixture
 def client(db):
+    """The routes run on their own session, connected as em_api when TEST_APP_DATABASE_URL is set:
+    a route that writes what em_api may not write fails, as in production."""
     def _get_test_db():
+        app_session = TestSessionLocal()
         try:
-            yield db
+            yield app_session
         finally:
-            pass
+            app_session.close()
 
     fastapi_app.dependency_overrides[get_db] = _get_test_db
     with TestClient(fastapi_app) as c:
