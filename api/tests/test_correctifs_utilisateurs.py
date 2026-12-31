@@ -1,17 +1,5 @@
-"""POST /users with an e-mail already taken is a 409; the users list has a fixed order."""
-from app.models.user import User
-from app.services.user_service import EMAIL_TAKEN
+"""The users list has a fixed order (the creation of a member left the EM with EM-026)."""
 from tests.conftest import auth_headers, make_user
-
-
-def test_an_email_already_taken_is_a_409_and_creates_nothing(client, db):
-    admin = make_user(db, role="admin")
-    body = {"email": "doublon@example.com", "firstName": "Toto", "lastName": "Exemple", "role": "member"}
-    assert client.post("/api/v1/users", json=body, headers=auth_headers(admin)).status_code == 200
-    second = client.post("/api/v1/users", json={**body, "firstName": "Titi"}, headers=auth_headers(admin))
-    assert second.status_code == 409
-    assert second.json() == {"detail": EMAIL_TAKEN}
-    assert db.query(User).filter(User.email == "doublon@example.com").count() == 1
 
 
 def test_the_users_list_is_ordered_by_last_name_first_name_then_id(client, db):

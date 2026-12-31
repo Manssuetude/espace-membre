@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.database import get_db
-from app.dependencies import get_current_user, get_current_admin, block_guests
-from app.schemas.user import DirectoryVisibilityUpdate, MyProfileUpdate, UserCreate, UserUpdate, UserResponse
-from app.schemas.common import APIResponse, PaginatedResponse
+from app.dependencies import get_current_user, block_guests
+from app.schemas.user import DirectoryVisibilityUpdate, MyProfileUpdate
+from app.schemas.common import APIResponse
 from app.services.user_service import UserService
 from app.models.user import User
 
@@ -73,145 +73,22 @@ async def update_my_directory_visibility(
 
 @router.get("", response_model=APIResponse, dependencies=[Depends(block_guests)])
 async def get_users(
-    status: Optional[str] = Query("all", description="Filter by status: all, active, suspended"),
-    search: Optional[str] = Query(None, description="Search in name/email"),
+    status: Optional[str] = Query("all", description="Ignored since EM-026: active members only"),
+    search: Optional[str] = Query(None, description="Search in first or last name"),
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user)
 ):
     """
-    Get all users with filtering and pagination, including stats.
-    - Admins (admin/super_admin): Can see all users with all filters
-    - Members/Guests: Can only see active members (status forced to 'active'),
-      including active admins.
+    The directory the members read: active members only, public profiles (EM-009, EM-014).
+    The status filter is ignored since the v1 admin of the members left the EM (EM-026):
+    the Espace Bureau lists, opens and suspends the members (EB-020 to EB-022).
     """
-    service = UserService(db)
-    is_admin = current_user.role in ["admin", "super_admin"]
-
-    # Restrict non-admins (members/guests) to only see active members (including admins)
-    if not is_admin:
-        status = "active"
-    
-    result = service.get_users(
-        status=status,
-        search=search,
-        page=page,
-        limit=limit,
-        member_only=not is_admin,
-    )
+    result = UserService(db).get_users(search=search, page=page, limit=limit)
     
     return APIResponse(
         success=True,
         data=result
     )
 
-
-@router.get("/{user_id}", response_model=APIResponse, dependencies=[Depends(block_guests)])
-async def get_user(
-    user_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Get user by ID with history (Admin only).
-    Includes poll history (with choices), feedbacks history, and session attendance history.
-    """
-    service = UserService(db)
-    user = service.get_user_by_id(user_id, include_history=True)
-    
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
-    
-    return APIResponse(
-        success=True,
-        data=user.model_dump()
-    )
-
-
-@router.post("", response_model=APIResponse, dependencies=[Depends(block_guests)])
-async def create_user(
-    data: UserCreate,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Create a new user (Admin only).
-    """
-    service = UserService(db)
-    user = service.create_user(data)
-    
-    return APIResponse(
-        success=True,
-        data=user.model_dump(),
-        message="User créé avec succès"
-    )
-
-
-@router.patch("/{user_id}", response_model=APIResponse, dependencies=[Depends(block_guests)])
-async def update_user(
-    user_id: str,
-    data: UserUpdate,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Update user (Admin only).
-    Note: Only super_admin can update the role of other admins. The status is never changed
-    here: the Espace Bureau suspends and reactivates (EB-022).
-    """
-    service = UserService(db)
-    try:
-        user = service.update_user(user_id, data, current_user.role)
-        
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        
-        return APIResponse(
-            success=True,
-            data=user.model_dump(),
-            message="User mis à jour avec succès"
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(e)
-        )
-
-
-@router.post("/{user_id}/upgrade", response_model=APIResponse, dependencies=[Depends(block_guests)])
-async def upgrade_guest_to_member(
-    user_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Upgrade a guest user to member (Admin only).
-    Members have access to all sessions.
-    """
-    service = UserService(db)
-    try:
-        user = service.upgrade_guest_to_member(user_id)
-        
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found or is not a guest"
-            )
-        
-        return APIResponse(
-            success=True,
-            data=user.model_dump(),
-            message="Invité promu membre avec succès"
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )

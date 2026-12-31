@@ -60,29 +60,6 @@ export interface Member {
   sessionAttendanceHistory?: SessionAttendanceHistoryItem[];
 }
 
-export interface CreateMemberRequest {
-  firstName: string;
-  lastName: string;
-  email: string;
-  role: "member" | "admin" | "super admin";
-}
-
-export interface UpdateMemberRequest {
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  postalCode?: string;
-  country?: string;
-  bio?: string;
-  studentNumber?: string;
-  university?: string;
-  role?: "member" | "admin" | "super_admin" | "guest";
-  status?: "active" | "suspended";
-}
-
 export interface MemberStats {
   totalMembers: number;
   activeMembers: number;
