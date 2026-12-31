@@ -2,8 +2,7 @@
 In-memory caching service with TTL and invalidation support.
 """
 from cachetools import TTLCache
-from typing import Optional, Callable, Any
-import functools
+from typing import Optional, Any
 import logging
 
 logger = logging.getLogger(__name__)
@@ -98,15 +97,6 @@ class CacheService:
             Number of keys invalidated
         """
         return self.clear(pattern=pattern)
-    
-    def stats(self) -> dict:
-        """Get cache statistics"""
-        return {
-            "size": len(self.cache),
-            "maxsize": self.maxsize,
-            "ttl": self.ttl,
-            "currsize": self.cache.currsize
-        }
 
 
 # Global cache instance
@@ -115,54 +105,3 @@ dashboard_cache = CacheService(maxsize=100, ttl=300)
 
 # List endpoints cache: 2 minutes TTL
 list_cache = CacheService(maxsize=500, ttl=120)
-
-
-def cached(cache_instance: CacheService, key_prefix: str = ""):
-    """
-    Decorator to cache function results.
-    
-    Args:
-        cache_instance: CacheService instance to use
-        key_prefix: Prefix for cache keys
-    
-    Usage:
-        @cached(list_cache, key_prefix="users_list")
-        def get_users(...):
-            ...
-    """
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            # Generate cache key from function name, args, and kwargs
-            cache_key_parts = [key_prefix, func.__name__]
-            
-            # Add args (skip 'self' or 'db' if present)
-            for arg in args:
-                if hasattr(arg, '__class__') and arg.__class__.__name__ in ['Session', 'UserService', 'SessionService']:
-                    continue  # Skip ORM session and service instances
-                cache_key_parts.append(str(arg))
-            
-            # Add kwargs (sorted for consistency)
-            for key, value in sorted(kwargs.items()):
-                if key in ['db', 'current_user', 'current_user_role']:
-                    continue  # Skip these from cache key
-                cache_key_parts.append(f"{key}:{value}")
-            
-            cache_key = "_".join(cache_key_parts)
-            
-            # Try to get from cache
-            cached_value = cache_instance.get(cache_key)
-            if cached_value is not None:
-                return cached_value
-            
-            # Call function and cache result
-            result = func(*args, **kwargs)
-            cache_instance.set(cache_key, result)
-            return result
-        
-        # Add cache invalidation method to function
-        wrapper.invalidate = lambda pattern=None: cache_instance.invalidate_pattern(pattern or key_prefix)
-        
-        return wrapper
-    return decorator
-

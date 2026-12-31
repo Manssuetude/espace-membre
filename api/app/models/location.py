@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, DateTime, Index, Numeric
+from sqlalchemy import Column, String, Text, DateTime, Numeric
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.database import Base

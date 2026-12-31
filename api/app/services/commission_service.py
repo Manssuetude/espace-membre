@@ -1,10 +1,8 @@
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import or_
 from typing import Optional, List, Tuple
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from app.services.bulk_email_service import BulkEmailService
-from app.services.email_service import ResendEmailService
 from app.services.commission_showcase import get_showcase
 
 from app.models.commission import Commission, CommissionMember, CommissionApplication

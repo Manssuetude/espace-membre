@@ -1,6 +1,5 @@
-from sqlalchemy import Column, String, Text, Integer, DateTime, Index
+from sqlalchemy import Column, String, Text, DateTime, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
-from sqlalchemy.orm import relationship
 from app.database import Base
 import uuid
 from datetime import datetime
