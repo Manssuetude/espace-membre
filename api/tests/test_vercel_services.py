@@ -160,3 +160,9 @@ def test_direct_or_session_connection_keeps_a_pool():
     options = engine_options("postgresql://em_api:pw@localhost:5432/manssu_local")
     assert "poolclass" not in options
     assert options["pool_pre_ping"] is True
+
+
+def test_only_main_deploys_on_push(vercel_config):
+    """100 deployments a day for the whole Vercel account: no branch deploys on push but main.
+    The dev (develop) is deployed by the Deploy Hook at the end of a series (README)."""
+    assert vercel_config["git"]["deploymentEnabled"] == {"**": False, "develop": False, "main": True}
