@@ -31,7 +31,8 @@ def test_no_more_delete(table):
     ("commission_applications", "DELETE"),  # the member withdraws an application
     ("resources", "DELETE"),  # EM-021: the commission removes a resource
     ("session_registrations", "DELETE"),  # the member unregisters
-    ("session_invites", "INSERT"),  # invitations
+    ("session_invites", "UPDATE"),  # the guest registration marks the invitation as used
+    ("invitation_requests", "INSERT"),  # the member makes a request
     ("award_candidates", "INSERT"),  # the candidates follow the active commissions
     ("award_candidates", "DELETE"),
     ("award_settings", "UPDATE"),  # the Awards cron marks an announcement as sent
@@ -76,3 +77,11 @@ def test_award_settings_is_no_longer_inserted():
 @pytest.mark.parametrize("table", ["questionnaires", "themes", "award_categories", "award_settings"])
 def test_the_contents_are_still_read(table):
     assert allowed(table, "SELECT")
+
+
+@pytest.mark.parametrize("table, privilege", [
+    ("session_invites", "INSERT"),  # the EB creates the invitations (EB-037)
+    ("invitation_requests", "UPDATE"),  # the EB answers the requests (EB-112)
+])
+def test_the_invitations_written_by_the_eb_are_closed(table, privilege):
+    assert not allowed(table, privilege)

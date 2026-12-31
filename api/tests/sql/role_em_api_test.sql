@@ -26,7 +26,7 @@ declare
   expected_write text[] := array[
     -- v2
     'activity_templates','session_objectives','work_groups','work_group_members',
-    'invitation_requests','commission_applications','poll_votes',
+    'commission_applications','poll_votes',
     'questionnaire_responses','questionnaire_answers','themes',
     'books','book_requests','book_loans','book_wishlist_items','book_notifications',
     'award_nominations','award_votes','users','otps','session_registrations',
@@ -39,9 +39,12 @@ declare
     -- admin v1, jusqu'à la fin d'EM-026 (sessions, locations, commissions et
     -- commission_members retirés par 9e1f3a5c7b20 ; sondages, questionnaires, fenêtres de
     -- thèmes et Awards par b3d5f7a9c1e2) ; award_candidates suit les commissions actives
-    'session_invites','award_candidates'];
-  -- UPDATE sans INSERT : le cron des Awards marque une annonce comme envoyée (b3d5f7a9c1e2).
-  expected_update_only text[] := array['award_settings'];
+    'award_candidates'];
+  -- UPDATE sans INSERT (b3d5f7a9c1e2) : le cron des Awards marque une annonce comme envoyée,
+  -- l'inscription d'un invité marque son invitation comme utilisée.
+  expected_update_only text[] := array['award_settings','session_invites'];
+  -- INSERT sans UPDATE (b3d5f7a9c1e2) : le membre fait une demande, l'EB y répond.
+  expected_insert_only text[] := array['invitation_requests'];
   expected_delete text[] := array[
     -- v2
     'otps','session_registrations','poll_votes','award_nominations','books','book_wishlist_items',
@@ -89,6 +92,10 @@ begin
     if r.relname = any (expected_update_only) then
       if r.ins or not r.upd then
         raise exception 'ÉCHEC : public.% devrait avoir UPDATE sans INSERT (insert %, update %)', r.relname, r.ins, r.upd;
+      end if;
+    elsif r.relname = any (expected_insert_only) then
+      if r.upd or not r.ins then
+        raise exception 'ÉCHEC : public.% devrait avoir INSERT sans UPDATE (insert %, update %)', r.relname, r.ins, r.upd;
       end if;
     elsif (r.relname = any (expected_write)) <> (r.ins and r.upd) or r.ins <> r.upd then
       raise exception 'ÉCHEC : INSERT/UPDATE inattendu sur public.% (insert %, update %)', r.relname, r.ins, r.upd;

@@ -1,12 +1,13 @@
-"""em_api: revoke the v1 admin rights of the Awards, themes and questionnaires (EM-026)
+"""em_api: revoke the v1 admin rights of the Awards, themes, questionnaires and invitations (EM-026)
 
 Revision ID: b3d5f7a9c1e2
 Revises: 4c6e8a0b2d14
 Create Date: 2026-12-31 23:00:00.000000
 
 After 9e1f3a5c7b20 (sessions, presences, polls, rooms), EM-026 removed the admin of the Awards
-(#103), of the themes and theme votes (#104) and of the questionnaires (#105). The Espace Bureau
-writes those tables; no code of the EM does any more. This migration revokes only those rights
+(#103), of the themes and theme votes (#104), of the questionnaires (#105) and of the invitations
+and the answer to the invitation requests (#106, EB-037 and EB-112). The Espace Bureau writes those
+tables; no code of the EM does any more. This migration revokes only those rights
 of 27ec4af28567 (V1_ADMIN_WRITE, V1_ADMIN_DELETE, V1_ADMIN_SEQUENCES).
 
 Kept, because a route of the EM still needs them (test run as em_api):
@@ -14,8 +15,11 @@ Kept, because a route of the EM still needs them (test run as em_api):
   of a category in step with the active commissions while nobody has voted;
 - award_settings (UPDATE): the Awards cron marks an announcement as sent (mails off by default,
   AWARDS_CRON_EMAILS_ENABLED); the EM no longer inserts the row, the EB creates it;
-- the v1 admin still in the EM: invitations (session_invites), resources, feedbacks, formats
-  (activity_templates);
+- session_invites (UPDATE): the guest registration of the EM marks the invitation as used
+  (status, used_at, used_by); the invitations themselves are created by the EB (INSERT revoked);
+- invitation_requests (INSERT): the member makes a request; the answer (status, reviewed_by,
+  reviewed_at) is written by the EB (UPDATE revoked, it was a V2_WRITE right of 27ec4af28567);
+- the v1 admin still in the EM: resources, feedbacks, formats (activity_templates);
 - DELETE on commission_applications: the member withdraws an application.
 
 polls, poll_questions and poll_options lose INSERT and UPDATE: the last writer was the theme
@@ -39,8 +43,10 @@ REVOKED_WRITE = (
     "questionnaires", "questionnaire_questions", "questionnaire_options",
     "theme_proposal_windows", "award_categories", "award_winners", "user_award_wins",
 )
-# INSERT only: award_settings keeps UPDATE (cron markers), see above.
-REVOKED_INSERT = ("award_settings",)
+# INSERT only: award_settings keeps UPDATE (cron markers), session_invites keeps UPDATE (invitation used).
+REVOKED_INSERT = ("award_settings", "session_invites")
+# UPDATE only: invitation_requests keeps INSERT (the member's request).
+REVOKED_UPDATE = ("invitation_requests",)
 # DELETE of 27ec4af28567 (V1_ADMIN_DELETE) that nothing uses any more.
 REVOKED_DELETE = (
     "themes",
@@ -61,6 +67,7 @@ def revoke_statements() -> list[str]:
     return [
         f"REVOKE INSERT, UPDATE ON {_tables(REVOKED_WRITE)} FROM {ROLE}",
         f"REVOKE INSERT ON {_tables(REVOKED_INSERT)} FROM {ROLE}",
+        f"REVOKE UPDATE ON {_tables(REVOKED_UPDATE)} FROM {ROLE}",
         f"REVOKE DELETE ON {_tables(REVOKED_DELETE)} FROM {ROLE}",
         f"REVOKE USAGE, SELECT ON SEQUENCE {_tables(REVOKED_SEQUENCES)} FROM {ROLE}",
     ]
@@ -87,6 +94,7 @@ def downgrade() -> None:
     op.execute(_if_role([
         f"GRANT INSERT, UPDATE ON {_tables(REVOKED_WRITE)} TO {ROLE}",
         f"GRANT INSERT ON {_tables(REVOKED_INSERT)} TO {ROLE}",
+        f"GRANT UPDATE ON {_tables(REVOKED_UPDATE)} TO {ROLE}",
         f"GRANT DELETE ON {_tables(REVOKED_DELETE)} TO {ROLE}",
         f"GRANT USAGE, SELECT ON SEQUENCE {_tables(REVOKED_SEQUENCES)} TO {ROLE}",
     ]))
