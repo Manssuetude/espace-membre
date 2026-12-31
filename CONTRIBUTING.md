@@ -55,11 +55,31 @@ docs(COM-008): add CONTRIBUTING.md
 
 - **Une PR de tâche vise la branche de sa série** (`serie/<nom-court>`), une PR par tâche. À la fin de la série, une seule PR de `serie/<nom-court>` vers `develop`, avec `[deploy]` dans son titre, ce qui déploie la dev une seule fois : le compte Vercel est limité à 100 déploiements par jour.
 - **Une migration à appliquer bloque sa PR** jusqu'à l'accord de Wilfried.
+- **Déployer la dev à la main**, sans accès à Vercel : onglet **Actions** du dépôt > workflow de déploiement de la dev (`deploy-dev.yml` : « Deploy dev » dans l'EM, « Déployer la dev » dans l'EB) > **Run workflow**, branche `develop`. Même chose en ligne de commande : `gh workflow run deploy-dev.yml --ref develop`, suivi avec `gh run watch`. Le Deploy Hook construit toujours le dernier commit de `develop`. Un run vert dit seulement que le déploiement est demandé : vérifier ensuite la dev en ligne. À réserver à la fin d'une série, ou à la demande de Wilfried.
 - Seule la livraison `develop` → `main` vise `main`. Elle est faite par Wilfried le jour de la mise en production.
 - Le modèle [`.github/pull_request_template.md`](.github/pull_request_template.md) est rempli : tâche du backlog, ce qui change, comment c'est testé, migration oui ou non, captures si un écran change.
 - Une PR reste petite : une tâche du backlog, rarement plus.
 - La CI est verte et la PR est relue avant fusion. Les conversations de relecture sont résolues.
 - Le titre suit le format des commits : `feat(EM-016): annuaire des membres`.
+
+### Tenir le backlog à jour
+
+Le [backlog](https://docs.google.com/spreadsheets/d/1Tetfd3cV0ZIY6Fl_vH0OW929VuKNFaqWArpgcHeF3aI/edit) est le seul outil de suivi. Il est tenu à jour **au fil du travail**, pas en fin de semaine (une IA bien connectée au Sheet peut le faire à ta place) :
+
+- au début d'une tâche : statut « En cours », ton prénom dans « Développeur » (pour une tâche « À attribuer », prévenir Wilfried avant) ;
+- bloqué par une autre tâche ou une décision : statut « Bloqué », explication dans « Remarque » ;
+- PR fusionnée : statut « Terminé », avec dans « Remarque » la date, le numéro de la PR et ce qui reste éventuellement à faire ;
+- une décision prise en cours de route s'écrit dans « Remarque », datée. Un besoin nouveau devient une tâche demandée à Wilfried, jamais un identifiant inventé.
+
+### Travailler avec une IA
+
+Coder avec une IA est permis et encouragé. Les règles :
+
+- **L'auteur humain répond de tout le code** : il le relit, le comprend et le teste avant d'ouvrir la PR. Seul l'auteur humain apparaît dans les commits (section 2), et la CI le vérifie.
+- **Point d'entrée de l'IA** : `CLAUDE.md` et `AGENTS.md` à la racine du dépôt. Elle les lit avant de coder, avec ce fichier et `docs/schema-workspace/`.
+- **Plan avant le code** pour une tâche du backlog : fichiers touchés, migration oui ou non, tests. Une question de fonctionnement se pose à Wilfried, l'IA ne la tranche pas seule.
+- **Jamais de secret ni de donnée réelle** dans une conversation avec une IA : ni `.env`, ni `.env.prod`, ni clé, ni mot de passe, ni donnée de membre.
+- **L'IA n'applique aucune migration**, même en dev, ne touche jamais à la production et ne contourne aucune règle de ce fichier, même si on le lui demande.
 
 ## 4. Migrations de la base
 
@@ -69,7 +89,7 @@ La base est partagée. Le schéma `public` appartient à l'EM (Alembic), les sch
 - Toute modification de schéma passe par une migration dans une PR. **Jamais de modification à la main dans Supabase.**
 - Une table partagée ne change pas sans l'accord des deux équipes. La référence [`docs/schema-workspace/`](https://github.com/Manssuetude/espace-membre/tree/develop/docs/schema-workspace) est mise à jour dans la même PR.
 - Une migration déjà appliquée n'est jamais modifiée : on en écrit une nouvelle.
-- En **dev**, l'auteur applique sa migration après la fusion de sa PR dans `develop`. Si l'évolution touche les deux dépôts : **EM d'abord, puis EB**.
+- En **dev**, **Wilfried applique la migration**. La PR qui la porte donne la commande à lancer et n'est fusionnée qu'après son application en dev (section 3). Si l'évolution touche les deux dépôts : **EM d'abord, puis EB**.
 - En **production**, uniquement Wilfried, le jour de la mise en production, après sauvegarde et répétition sur une copie jetable. **Aucun développeur n'applique de migration en prod.**
 
 ## 5. Intégration continue
