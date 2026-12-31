@@ -160,7 +160,8 @@ async def update_user(
 ):
     """
     Update user (Admin only).
-    Note: Only super_admin can update role/status of other admins.
+    Note: Only super_admin can update the role of other admins. The status is never changed
+    here: the Espace Bureau suspends and reactivates (EB-022).
     """
     service = UserService(db)
     try:
@@ -176,70 +177,6 @@ async def update_user(
             success=True,
             data=user.model_dump(),
             message="User mis à jour avec succès"
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(e)
-        )
-
-
-@router.post("/{user_id}/suspend", response_model=APIResponse, dependencies=[Depends(block_guests)])
-async def suspend_user(
-    user_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Suspend a user (Admin only).
-    Note: Only super_admin can suspend other admins.
-    """
-    service = UserService(db)
-    try:
-        user = service.suspend_user(user_id, current_user.role)
-        
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        
-        return APIResponse(
-            success=True,
-            data=user.model_dump(),
-            message="User suspendu avec succès"
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(e)
-        )
-
-
-@router.post("/{user_id}/unsuspend", response_model=APIResponse, dependencies=[Depends(block_guests)])
-async def unsuspend_user(
-    user_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Unsuspend a user (reactivate their account) (Admin only).
-    Note: Only super_admin can unsuspend other admins.
-    """
-    service = UserService(db)
-    try:
-        user = service.unsuspend_user(user_id, current_user.role)
-        
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        
-        return APIResponse(
-            success=True,
-            data=user.model_dump(),
-            message="User réactivé avec succès"
         )
     except ValueError as e:
         raise HTTPException(
@@ -278,35 +215,3 @@ async def upgrade_guest_to_member(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
-
-
-@router.delete("/{user_id}", response_model=APIResponse, dependencies=[Depends(block_guests)])
-async def delete_user(
-    user_id: str,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_admin)
-):
-    """
-    Delete a user (Admin only).
-    Note: Only super_admin can delete other admins.
-    """
-    service = UserService(db)
-    try:
-        success = service.delete_user(user_id, current_user.role)
-        
-        if not success:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        
-        return APIResponse(
-            success=True,
-            message="User supprimé avec succès"
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(e)
-        )
-

@@ -16,7 +16,6 @@ from app.core.security import create_access_token, verify_token
 from app.core.security_headers import SECURITY_HEADERS
 from app.models.member_session import MemberSession
 from app.services.member_session_service import MemberSessionService
-from app.services.user_service import UserService
 from tests.conftest import make_user, open_session_token
 
 ME = "/api/v1/auth/me"
@@ -143,27 +142,15 @@ def test_last_seen_is_written_at_most_every_few_minutes(client, db):
 # ---------------------------------------------------------------- suspension
 
 
-def test_suspension_by_the_v1_admin_revokes_every_session(client, db, monkeypatch):
-    monkeypatch.setattr("app.services.user_service.EmailService.send_account_suspended_email", lambda *a, **k: True)
-    user = make_user(db)
-    phone, laptop = open_session_token(user), open_session_token(user)
-    UserService(db).suspend_user(str(user.id), "super_admin")
-
-    assert session_of(db, phone).revoked_at is not None and session_of(db, laptop).revoked_at is not None
-    user.status = "active"  # reactivated: the old sessions stay closed
-    db.commit()
-    assert client.get(ME, headers=bearer(phone)).status_code == 401
-    assert client.get(ME, headers=bearer(laptop)).status_code == 401
-
-
 def test_suspension_written_elsewhere_closes_sessions_at_the_next_request(client, db):
-    """The EB writes users.status in v2: the EM closes the sessions on the next request."""
+    """The EB writes users.status (EB-022): the EM closes the sessions on the next request."""
     user = make_user(db)
-    token = open_session_token(user)
+    token, other_device = open_session_token(user), open_session_token(user)
     user.status = "suspended"
     db.commit()
     assert client.get(ME, headers=bearer(token)).status_code == 401
     assert session_of(db, token).revoked_at is not None
+    assert client.get(ME, headers=bearer(other_device)).status_code == 401
 
     user.status = "active"
     db.commit()

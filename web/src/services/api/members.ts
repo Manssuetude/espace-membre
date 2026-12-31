@@ -130,33 +130,4 @@ export const membersApi = {
       message: response.message || "Profil mis à jour avec succès",
     };
   },
-
-  suspendMember: async (id: string): Promise<ApiResponse<Member>> => {
-    const response = await usersApi.suspendUser(id);
-
-    return {
-      data: userToMember(response.data),
-      success: response.success,
-      message: response.message || "Membre suspendu avec succès",
-    };
-  },
-
-  unsuspendMember: async (id: string): Promise<ApiResponse<Member>> => {
-    const response = await usersApi.unsuspendUser(id);
-
-    return {
-      data: userToMember(response.data),
-      success: response.success,
-      message: response.message || "Membre réactivé avec succès",
-    };
-  },
-
-  deleteMember: async (id: string): Promise<ApiResponse<{ message: string }>> => {
-    const response = await usersApi.deleteUser(id);
-
-    return {
-      data: { message: response.message || "Membre supprimé avec succès" },
-      success: response.success,
-    };
-  },
 };

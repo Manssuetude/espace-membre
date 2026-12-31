@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import pytest
 
 from app.core.cache import list_cache
-from app.models.commission import Commission, CommissionMember
+from app.models.commission import Commission, CommissionApplication, CommissionMember
 from app.services.award_service import can_manage_awards
 from tests.conftest import auth_headers, grant_capability, make_award_manager_commission_member, make_user
 
@@ -46,6 +46,16 @@ def add_row(db, commission, user, left=False):
     db.add(row)
     db.commit()
     return row
+
+
+def eb_approves(db, application_id, reviewer):
+    """The Espace Bureau decides an application (EB-023): the EM only reads the result."""
+    application = db.query(CommissionApplication).filter(CommissionApplication.id == application_id).one()
+    application.status = "approved"
+    application.reviewed_by_id = reviewer.id
+    application.reviewed_at = datetime.utcnow()
+    db.add(CommissionMember(id=uuid.uuid4(), commission_id=application.commission_id, user_id=application.user_id))
+    db.commit()
 
 
 def count(payload) -> int:
@@ -112,12 +122,8 @@ def test_former_member_does_not_count_for_max_members(client, db, setup, resend)
         json={"reason": "Je souhaite rejoindre la commission."},
         headers=auth_headers(newcomer),
     )
-    assert applied.status_code == 200, applied.text
-    approved = client.post(
-        f"/api/v1/commissions/{commission.id}/applications/{applied.json()['data']['id']}/approve",
-        headers=auth_headers(super_admin),
-    )
-    assert approved.status_code == 200, approved.text
+    assert applied.status_code == 200, applied.text  # the former row does not fill the place
+    eb_approves(db, applied.json()["data"]["id"], super_admin)
     assert len(rows_of(db, commission, former)) == 1  # history untouched
 
 
@@ -135,11 +141,7 @@ def test_former_member_can_apply_again_and_be_approved(client, db, setup, resend
     assert applied.status_code == 200, applied.text
     application_id = applied.json()["data"]["id"]
 
-    approved = client.post(
-        f"/api/v1/commissions/{commission.id}/applications/{application_id}/approve",
-        headers=auth_headers(super_admin),
-    )
-    assert approved.status_code == 200, approved.text
+    eb_approves(db, application_id, super_admin)
 
     rows = rows_of(db, commission, former)
     assert len(rows) == 2  # the former row, plus a new current one

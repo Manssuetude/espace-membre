@@ -92,36 +92,6 @@ def test_admin_routes_are_gone(client, db, caller_kind, method, path, body):
     assert db.query(CommissionMember).filter(CommissionMember.commission_id == commission.id).count() == 2
 
 
-def test_application_decision_routes_stay(client, db, resend):
-    leader = make_user(db, role="member")
-    applicant = make_user(db, role="member")
-    other = make_user(db, role="member")
-    commission = make_commission(db, leader=leader)
-    add_row(db, commission, leader, datetime.utcnow(), role="leader")
-
-    first = client.post(
-        f"/api/v1/commissions/{commission.id}/apply",
-        json={"reason": "Je souhaite rejoindre la commission."},
-        headers=auth_headers(applicant),
-    ).json()["data"]["id"]
-    second = client.post(
-        f"/api/v1/commissions/{commission.id}/apply",
-        json={"reason": "Je souhaite aussi rejoindre la commission."},
-        headers=auth_headers(other),
-    ).json()["data"]["id"]
-
-    listed = client.get(f"/api/v1/commissions/{commission.id}/applications", headers=auth_headers(leader))
-    assert listed.status_code == 200 and listed.json()["data"]["total"] == 2
-    # Same guards as before: a plain member cannot see or decide.
-    assert client.get(
-        f"/api/v1/commissions/{commission.id}/applications", headers=auth_headers(applicant)
-    ).status_code == 403
-
-    base = f"/api/v1/commissions/{commission.id}/applications"
-    assert client.post(f"{base}/{first}/approve", headers=auth_headers(leader)).status_code == 200
-    assert client.post(f"{base}/{second}/reject", json={}, headers=auth_headers(leader)).status_code == 200
-
-
 def test_new_application_mail_links_to_the_member_page(client, db, resend):
     leader = make_user(db, role="member")
     applicant = make_user(db, role="member")

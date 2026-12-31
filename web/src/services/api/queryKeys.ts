@@ -65,7 +65,6 @@ export const queryKeys = {
   // Commissions
   commissions: ["commissions"] as const,
   commission: (id: string) => ["commissions", id] as const,
-  commissionApplications: (id: string) => ["commissions", id, "applications"] as const,
   myCommissions: ["commissions", "me"] as const,
   myCommissionApplications: ["commissions", "me", "applications"] as const,
 

@@ -15,7 +15,6 @@ from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService, EmailService
 from app.services.member_directory import listable_members_filter, public_profiles
-from app.services.member_session_service import MemberSessionService
 
 logger = logging.getLogger(__name__)
 
@@ -339,18 +338,18 @@ class UserService:
             UserResponse if successful, None if user not found
         
         Raises:
-            ValueError: If trying to update admin role/status without super_admin role
+            ValueError: If trying to update an admin's role without super_admin role
+
+        The status is never written here: the Espace Bureau suspends and reactivates (EB-022).
         """
         user = self.db.query(User).filter(User.id == user_id).first()
         if not user:
             return None
         
-        # Check permissions for role/status changes on admins
+        # Check permissions for role changes on admins
         if current_user_role and user.role in ["admin", "super_admin"]:
             if data.role is not None and current_user_role != "super_admin":
                 raise ValueError("Seuls les super administrateurs peuvent modifier le rôle d'autres administrateurs")
-            if data.status is not None and current_user_role != "super_admin":
-                raise ValueError("Seuls les super administrateurs peuvent modifier le statut d'autres administrateurs")
         
         # Track if email is being changed
         old_email = user.email
@@ -379,11 +378,6 @@ class UserService:
             user.avatar_url = data.avatar
         if data.role is not None:
             user.role = data.role
-        if data.status is not None:
-            if data.status == "suspended" and user.status != "suspended":
-                # Every open session ends with the suspension (EM-008).
-                MemberSessionService(self.db).revoke_all_for_user(user.id, commit=False)
-            user.status = data.status
         
         user.updated_at = datetime.now(timezone.utc)
         self.db.commit()
@@ -403,98 +397,6 @@ class UserService:
         # Send welcome/congratulations email when a guest is promoted to member
         if old_role == "guest" and user.role == "member":
             self._send_guest_promoted_email(user)
-        
-        return self._user_to_dict(user)
-    
-    def suspend_user(self, user_id: str, current_user_role: str) -> Optional[UserResponse]:
-        """
-        Suspend a user.
-        
-        Args:
-            user_id: ID of user to suspend
-            current_user_role: Role of the current user performing the action
-        
-        Returns:
-            UserResponse if successful, None if user not found
-        
-        Raises:
-            ValueError: If trying to suspend an admin without super_admin role
-        """
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if not user:
-            return None
-        
-        # Check if trying to suspend an admin
-        if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
-            raise ValueError("Seuls les super administrateurs peuvent suspendre d'autres administrateurs")
-        
-        user.status = "suspended"
-        # Every open session ends with the suspension (EM-008).
-        MemberSessionService(self.db).revoke_all_for_user(user.id, commit=False)
-        user.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(user)
-        self._invalidate_cache()
-        
-        # Send email notification to the suspended user
-        try:
-            email_service = EmailService()
-            email_service.send_account_suspended_email(
-                to_email=user.email,
-                to_name=f"{user.first_name} {user.last_name}"
-            )
-        except Exception as e:
-            # Log error but don't fail the suspension if email fails
-            import logging
-            logger = logging.getLogger(__name__)
-            logger.error(f"Failed to send suspension email to {user.email}: {str(e)}")
-        
-        return self._user_to_dict(user)
-    
-    def unsuspend_user(self, user_id: str, current_user_role: str) -> Optional[UserResponse]:
-        """
-        Unsuspend a user (reactivate their account).
-        
-        Args:
-            user_id: ID of user to unsuspend
-            current_user_role: Role of the current user performing the action
-        
-        Returns:
-            UserResponse if successful, None if user not found
-        
-        Raises:
-            ValueError: If trying to unsuspend an admin without super_admin role, or if user is not suspended
-        """
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if not user:
-            return None
-        
-        # Check if user is actually suspended
-        if user.status != "suspended":
-            raise ValueError("L'utilisateur n'est pas suspendu")
-        
-        # Check if trying to unsuspend an admin
-        if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
-            raise ValueError("Seuls les super administrateurs peuvent réactiver d'autres administrateurs")
-        
-        user.status = "active"
-        user.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(user)
-        self._invalidate_cache()
-        
-        # Send email notification to the unsuspended user
-        try:
-            email_service = EmailService()
-            email_service.send_account_unsuspended_email(
-                to_email=user.email,
-                to_name=f"{user.first_name} {user.last_name}"
-            )
-        except Exception as e:
-            # Log error but don't fail the unsuspension if email fails
-            import logging
-            logger = logging.getLogger(__name__)
-            logger.error(f"Failed to send unsuspension email to {user.email}: {str(e)}")
         
         return self._user_to_dict(user)
     
@@ -525,33 +427,6 @@ class UserService:
         self._invalidate_cache()
         self._send_guest_promoted_email(user)
         return self._user_to_dict(user)
-    
-    def delete_user(self, user_id: str, current_user_role: str) -> bool:
-        """
-        Delete a user.
-        
-        Args:
-            user_id: ID of user to delete
-            current_user_role: Role of the current user performing the action
-        
-        Returns:
-            True if successful, False if user not found
-        
-        Raises:
-            ValueError: If trying to delete an admin without super_admin role
-        """
-        user = self.db.query(User).filter(User.id == user_id).first()
-        if not user:
-            return False
-        
-        # Check if trying to delete an admin
-        if user.role in ["admin", "super_admin"] and current_user_role != "super_admin":
-            raise ValueError("Seuls les super administrateurs peuvent supprimer d'autres administrateurs")
-        
-        self.db.delete(user)
-        self.db.commit()
-        self._invalidate_cache()
-        return True
     
     def _user_to_dict(self, user: User, include_history: bool = False) -> UserResponse:
         """

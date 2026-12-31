@@ -192,20 +192,6 @@ const AdminSidebar = ({ isOpen, onClose }: AdminSidebarProps) => {
                     <i className="fa-solid fa-users w-4 mr-2"></i>
                     Membres
                   </NavLink>
-                  <NavLink
-                    to="/admin/commissions"
-                    onClick={onClose}
-                    className={({ isActive }) =>
-                      `flex items-center px-4 py-2 rounded-lg transition-all text-sm ${
-                        isActive
-                          ? "text-white bg-gradient-to-r from-primary to-red-500 font-medium shadow-lg shadow-red-500/30"
-                          : "text-gray-300 hover:text-white hover:bg-gray-700/50"
-                      }`
-                    }
-                  >
-                    <i className="fa-solid fa-people-group w-4 mr-2"></i>
-                    Commissions
-                  </NavLink>
                 </CollapsibleSection>
 
                 {/* Awards - standalone */}

@@ -7,7 +7,6 @@ from app.dependencies import get_current_user
 from app.schemas.common import APIResponse
 from app.schemas.commission import (
     CreateApplicationRequest,
-    RejectApplicationRequest,
 )
 from app.services.commission_service import CommissionService
 
@@ -75,17 +74,13 @@ async def get_commission(
     current_user=Depends(get_current_user),
 ):
     """
-    Get commission details.
-    Applications are only included for super admins and commission leaders.
+    Get commission details. The applications of other members are never included: they are
+    decided in the Espace Bureau (EB-023).
     """
     service = CommissionService(db)
-    include_applications = service.is_leader_or_super_admin(
-        commission_id, str(current_user.id)
-    )
     result = service.get_commission_by_id(
         commission_id,
         current_user_id=str(current_user.id),
-        include_applications=include_applications,
     )
     if not result:
         raise HTTPException(
@@ -94,108 +89,9 @@ async def get_commission(
     return APIResponse(success=True, data=result.model_dump(by_alias=True))
 
 
-# ============ Application decisions (transitional) ============
-# EM-026 step 1: the admin of the commissions left the EM for the Espace Bureau, except
-# these three routes (list, approve, reject), kept with the same guards because the EB
-# cannot decide an application yet. They go, with the « Candidatures » tab of the v1
-# admin screen, with EB-023 (applications to the commissions, lot 1 on the EB side).
-
-
-@router.get("/{commission_id}/applications", response_model=APIResponse)
-async def get_commission_applications(
-    commission_id: str,
-    status_filter: Optional[str] = Query(None, alias="status", description="Filter by status: pending, approved, rejected"),
-    page: int = Query(1, ge=1),
-    limit: int = Query(10, ge=1, le=100),
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-):
-    """
-    Get applications for a commission (super admin or commission leader).
-    """
-    service = CommissionService(db)
-    
-    # Check authorization
-    if not service.is_leader_or_super_admin(commission_id, str(current_user.id)):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to view applications for this commission"
-        )
-    
-    result, error = service.get_applications(
-        commission_id, status=status_filter, page=page, limit=limit
-    )
-    if error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
-    return APIResponse(success=True, data=result.model_dump())
-
-
-@router.post("/{commission_id}/applications/{application_id}/approve", response_model=APIResponse)
-async def approve_application(
-    commission_id: str,
-    application_id: str,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-):
-    """
-    Approve an application (super admin or commission leader).
-    """
-    service = CommissionService(db)
-    
-    # Check authorization
-    if not service.is_leader_or_super_admin(commission_id, str(current_user.id)):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to approve applications for this commission"
-        )
-    
-    result, error = service.approve_application(
-        commission_id, application_id, str(current_user.id)
-    )
-    if error:
-        if "not found" in error.lower():
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
-    return APIResponse(
-        success=True,
-        data=result.model_dump(by_alias=True),
-        message="Candidature approuvée avec succès",
-    )
-
-
-@router.post("/{commission_id}/applications/{application_id}/reject", response_model=APIResponse)
-async def reject_application(
-    commission_id: str,
-    application_id: str,
-    data: Optional[RejectApplicationRequest] = None,
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
-):
-    """
-    Reject an application (super admin or commission leader).
-    """
-    service = CommissionService(db)
-    
-    # Check authorization
-    if not service.is_leader_or_super_admin(commission_id, str(current_user.id)):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not authorized to reject applications for this commission"
-        )
-    
-    rejection_reason = data.reason if data else None
-    result, error = service.reject_application(
-        commission_id, application_id, str(current_user.id), rejection_reason
-    )
-    if error:
-        if "not found" in error.lower():
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=error)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
-    return APIResponse(
-        success=True,
-        data=result.model_dump(by_alias=True),
-        message="Candidature rejetée",
-    )
+# ============ Application decisions ============
+# EM-026: an application is approved or rejected in the Espace Bureau (EB-023). The EM
+# only lets a member apply, withdraw and read their own applications.
 
 
 # ============ Apply to Commission ============

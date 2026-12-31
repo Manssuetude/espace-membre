@@ -1,6 +1,5 @@
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { useMember, useSuspendMember, useUnsuspendMember, useDeleteMember } from "../../services/hooks/useMembers";
-import { useAuth } from "../../contexts/AuthContext";
+import { useParams, Link } from "react-router-dom";
+import { useMember } from "../../services/hooks/useMembers";
 import { Session } from "../../types/session";
 import { Poll, PollOption } from "../../types/sondage";
 import MemberHeader from "../../components/admin/MemberHeader";
@@ -15,12 +14,7 @@ import { useMemo } from "react";
 
 const MemberDetail = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const { user: currentUser } = useAuth();
   const { data: member, isLoading } = useMember(id || "");
-  const suspendMember = useSuspendMember();
-  const unsuspendMember = useUnsuspendMember();
-  const deleteMember = useDeleteMember();
 
   // Transform session attendance history to Session format
   const memberSessions = useMemo(() => {
@@ -107,39 +101,6 @@ const MemberDetail = () => {
     return member?.feedbacksHistory || [];
   }, [member?.feedbacksHistory]);
 
-  const handleSuspend = () => {
-    if (!member) return;
-    if (window.confirm(`Êtes-vous sûr de vouloir suspendre ${member.name} ?`)) {
-      suspendMember.mutate(member.id, {
-        onSuccess: () => {
-          // Member data will be refreshed automatically
-        },
-      });
-    }
-  };
-
-  const handleUnsuspend = () => {
-    if (!member) return;
-    if (window.confirm(`Êtes-vous sûr de vouloir réactiver ${member.name} ?`)) {
-      unsuspendMember.mutate(member.id, {
-        onSuccess: () => {
-          // Member data will be refreshed automatically
-        },
-      });
-    }
-  };
-
-  const handleDelete = () => {
-    if (!member) return;
-    if (window.confirm(`Êtes-vous sûr de vouloir supprimer ${member.name} ? Cette action est irréversible.`)) {
-      deleteMember.mutate(member.id, {
-        onSuccess: () => {
-          navigate("/admin/membres");
-        },
-      });
-    }
-  };
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -161,16 +122,7 @@ const MemberDetail = () => {
 
   return (
     <div>
-      <MemberHeader
-        member={member}
-        currentUser={currentUser}
-        onSuspend={handleSuspend}
-        onUnsuspend={handleUnsuspend}
-        onDelete={handleDelete}
-        suspendPending={suspendMember.isPending}
-        unsuspendPending={unsuspendMember.isPending}
-        deletePending={deleteMember.isPending}
-      />
+      <MemberHeader member={member} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
         {/* Left Column - Main Info */}

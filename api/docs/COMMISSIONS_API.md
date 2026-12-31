@@ -22,10 +22,7 @@ All endpoints require authentication via Bearer token in the `Authorization` hea
 
 ## Table of Contents
 
-2. [Super Admin or Leader Endpoints (transitoire)](#2-super-admin-or-leader-endpoints-transitoire-jusquà-eb-023)
-   - [List Applications](#22-get-apicommissionsidapplications)
-   - [Approve Application](#23-post-apicommissionsidapplicationsappidapprove)
-   - [Reject Application](#24-post-apicommissionsidapplicationsappidreject)
+2. [Décision sur les candidatures : dans l'EB](#2-décision-sur-les-candidatures--dans-leb)
 3. [All Authenticated Users](#3-all-authenticated-users-endpoints)
    - [List Commissions](#31-get-apicommissions)
    - [Get Commission Details](#32-get-apicommissionsid)
@@ -37,216 +34,14 @@ All endpoints require authentication via Bearer token in the `Authorization` hea
 
 ---
 
-## 2. Super Admin or Leader Endpoints (transitoire, jusqu'à EB-023)
+## 2. Décision sur les candidatures : dans l'EB
 
-> Ces trois routes (liste, approbation, refus des candidatures) restent dans l'EM avec les mêmes gardes tant que l'EB ne décide pas les candidatures. Elles partent, avec l'onglet « Candidatures » de l'admin v1, avec EB-023 (candidatures aux commissions, lot 1 côté EB).
-
-These endpoints can be accessed by super admins or the commission's designated leader.
-
-### 2.2 GET `/api/v1/commissions/{id}/applications`
-
-List applications for a commission.
-
-- **Access**: Super Admin or Commission Leader
-
-**Headers**:
-
-```text
-Authorization: Bearer <access_token>
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-
-**Query parameters**:
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `status` | string | all | Filter by status: `pending`, `approved`, `rejected` |
-| `page` | integer | 1 | Page number (min: 1) |
-| `limit` | integer | 10 | Items per page (1-100) |
-
-**Example request**:
-
-```text
-GET /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111/applications?status=pending&page=1&limit=20
-```
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "data": {
-    "data": [
-      {
-        "id": "app-1111-1111-1111-111111111111",
-        "user": {
-          "id": "u2222222-2222-2222-2222-222222222222",
-          "firstName": "Jane",
-          "lastName": "Smith",
-          "avatarUrl": null
-        },
-        "reason": "I have experience in digital marketing and would love to contribute to the communication efforts of the association.",
-        "status": "pending",
-        "createdAt": "2026-02-06T11:00:00Z",
-        "reviewedAt": null,
-        "reviewedBy": null,
-        "rejectionReason": null
-      }
-    ],
-    "total": 1,
-    "page": 1,
-    "limit": 20,
-    "totalPages": 1
-  }
-}
-```
-
-**Error responses**:
-
-- **404 Not Found** – Commission not found
-- **403 Forbidden** – Not authorized to view applications
-
----
-
-### 2.3 POST `/api/v1/commissions/{id}/applications/{appId}/approve`
-
-Approve a pending application, making the user a member.
-
-- **Access**: Super Admin or Commission Leader
-
-**Headers**:
-
-```text
-Authorization: Bearer <access_token>
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-| `appId` | string (UUID) | Application ID |
-
-**Example request**:
-
-```text
-POST /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111/applications/app-1111-1111-1111-111111111111/approve
-```
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Candidature approuvée avec succès",
-  "data": {
-    "id": "app-1111-1111-1111-111111111111",
-    "user": {
-      "id": "u2222222-2222-2222-2222-222222222222",
-      "firstName": "Jane",
-      "lastName": "Smith",
-      "avatarUrl": null
-    },
-    "reason": "I have experience in digital marketing...",
-    "status": "approved",
-    "createdAt": "2026-02-06T11:00:00Z",
-    "reviewedAt": "2026-02-06T12:00:00Z",
-    "reviewedBy": {
-      "id": "u1234567-89ab-cdef-0123-456789abcdef",
-      "firstName": "John",
-      "lastName": "Doe",
-      "avatarUrl": null
-    },
-    "rejectionReason": null
-  }
-}
-```
-
-**Email notification**: An email is sent to the applicant congratulating them and informing them they are now a member of the commission.
-
-**Error responses**:
-
-- **404 Not Found** – Commission or application not found
-- **400 Bad Request** – Application already processed or commission at max capacity
-- **403 Forbidden** – Not authorized
-
----
-
-### 2.4 POST `/api/v1/commissions/{id}/applications/{appId}/reject`
-
-Reject a pending application.
-
-- **Access**: Super Admin or Commission Leader
-
-**Headers**:
-
-```text
-Authorization: Bearer <access_token>
-Content-Type: application/json
-```
-
-**Path parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Commission ID |
-| `appId` | string (UUID) | Application ID |
-
-**Request body** (optional):
-
-```json
-{
-  "reason": "Unfortunately, we are looking for candidates with more experience in this area."
-}
-```
-
-**Field descriptions**:
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `reason` | string | no | Reason for rejection (max 1000 chars) |
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Candidature rejetée",
-  "data": {
-    "id": "app-1111-1111-1111-111111111111",
-    "user": {
-      "id": "u3333333-3333-3333-3333-333333333333",
-      "firstName": "Bob",
-      "lastName": "Wilson",
-      "avatarUrl": null
-    },
-    "reason": "I want to help with the website.",
-    "status": "rejected",
-    "createdAt": "2026-02-06T11:30:00Z",
-    "reviewedAt": "2026-02-06T12:15:00Z",
-    "reviewedBy": {
-      "id": "u1234567-89ab-cdef-0123-456789abcdef",
-      "firstName": "John",
-      "lastName": "Doe",
-      "avatarUrl": null
-    },
-    "rejectionReason": "Unfortunately, we are looking for candidates with more experience in this area."
-  }
-}
-```
-
-**Email notification**: An email is sent to the applicant informing them that their application was not approved, along with the rejection reason if provided.
-
-**Error responses**:
-
-- **404 Not Found** – Commission or application not found
-- **400 Bad Request** – Application already processed
-- **403 Forbidden** – Not authorized
+> EM-026 : l'Espace Bureau approuve et refuse les candidatures (EB-023). Les routes
+> `GET /api/v1/commissions/{id}/applications`, `POST …/applications/{appId}/approve` et
+> `POST …/applications/{appId}/reject` sont retirées de l'EM, comme l'écran d'admin des
+> commissions. `GET /api/v1/commissions/{id}` ne renvoie plus les candidatures des autres
+> (`applications` vaut toujours `null`). L'EM garde la candidature, le retrait et la lecture
+> de ses propres candidatures.
 
 ---
 
@@ -722,8 +517,7 @@ of another member are always visible.
 
 | Action | Super Admin | Leader | Member | Guest |
 |--------|-------------|--------|--------|-------|
-| View applications | ✅ | ✅ (own) | ❌ | ❌ |
-| Approve/reject (until EB-023) | ✅ | ✅ (own) | ❌ | ❌ |
+| View, approve or reject applications | dans l'EB | dans l'EB | ❌ | ❌ |
 | List commissions | ✅ | ✅ | ✅ | ✅ |
 | View commission details | ✅ | ✅ | ✅ | ✅ |
 | Apply to commission | ✅ | ✅ | ✅ | ❌ |
@@ -739,10 +533,8 @@ The following email notifications are automatically sent:
 | Event | Recipients | Email Content |
 |-------|------------|---------------|
 | Application created | Commission leader + all super admins | Notification of new application with applicant name and commission; the link opens the member page `/association/commissions/{id}` |
-| Application approved | Applicant | Congratulations message with link to the commission |
-| Application rejected | Applicant | Notification with rejection reason (if provided) |
 
 ---
 
-Les commissions se créent et se gèrent dans l'Espace Bureau. Ce guide couvre les routes de l'EM : lecture des commissions, candidatures des membres, « Mes commissions » et, jusqu'à EB-023, la décision sur les candidatures.
+Les commissions se créent et se gèrent dans l'Espace Bureau. Ce guide couvre les routes de l'EM : lecture des commissions, candidatures des membres, « Mes commissions ». La décision sur les candidatures est dans l'Espace Bureau (EB-023).
 

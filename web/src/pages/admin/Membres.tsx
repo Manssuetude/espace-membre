@@ -1,13 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  useMembers,
-  useCreateMember,
-  useDeleteMember,
-  useSuspendMember,
-  useUnsuspendMember,
-  useUpdateMember,
-} from "../../services/hooks/useMembers";
+import { useMembers, useCreateMember, useUpdateMember } from "../../services/hooks/useMembers";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "sonner";
 import { Member } from "../../types/member";
@@ -45,9 +38,6 @@ const Membres = () => {
   });
 
   const createMember = useCreateMember();
-  const deleteMember = useDeleteMember();
-  const suspendMember = useSuspendMember();
-  const unsuspendMember = useUnsuspendMember();
   const updateMember = useUpdateMember();
 
   const [showEditModal, setShowEditModal] = useState(false);
@@ -78,28 +68,6 @@ const Membres = () => {
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
     setCurrentPage(1);
-  };
-
-  const handleSuspendMember = (memberId: string, memberName: string) => {
-    if (window.confirm(`Êtes-vous sûr de vouloir suspendre ${memberName} ?`)) {
-      suspendMember.mutate(memberId);
-    }
-  };
-
-  const handleUnsuspendMember = (memberId: string, memberName: string) => {
-    if (window.confirm(`Êtes-vous sûr de vouloir réactiver ${memberName} ?`)) {
-      unsuspendMember.mutate(memberId);
-    }
-  };
-
-  const handleDeleteMember = (memberId: string, memberName: string) => {
-    if (
-      window.confirm(
-        `Êtes-vous sûr de vouloir supprimer ${memberName} ?\n\nCette action est permanente et ne peut pas être annulée. Toutes les données associées seront supprimées.`,
-      )
-    ) {
-      deleteMember.mutate(memberId);
-    }
   };
 
   const handleViewMember = (memberId: string) => {
@@ -244,12 +212,6 @@ const Membres = () => {
         currentUser={currentUser}
         onViewMember={handleViewMember}
         onEditMember={handleEditMember}
-        onSuspendMember={handleSuspendMember}
-        onUnsuspendMember={handleUnsuspendMember}
-        onDeleteMember={handleDeleteMember}
-        isSuspending={suspendMember.isPending}
-        isUnsuspending={unsuspendMember.isPending}
-        isDeleting={deleteMember.isPending}
       />
       {membersData && membersData.totalPages > 1 && (
         <Pagination
