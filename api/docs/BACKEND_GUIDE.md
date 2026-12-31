@@ -695,6 +695,8 @@ Request:
 
 ### Themes
 
+> Depuis EM-026, l'admin des thèmes (fenêtres, décisions, votes de thèmes) est dans l'Espace Bureau. L'EM ne garde que `GET /window/status`, `GET /themes`, `GET /themes/{id}` et `POST /themes` : voir `THEMES_API_GUIDE.md`. Les routes d'admin ci-dessous n'existent plus.
+
 #### Theme Proposition Window Management
 
 **Get Current Window Status**
@@ -1946,7 +1948,7 @@ The theme proposition system allows members to propose session themes during spe
 - `POST /api/v1/themes` - Submit theme proposal (only when window open)
 - `GET /api/v1/themes/current` - View current/active themes
 
-**For Admins:**
+**For Admins (retiré, EM-026 : Espace Bureau):**
 - `POST /api/v1/themes/window/open` - Open new window
 - `PATCH /api/v1/themes/window/{id}/extend` - Extend window
 - `POST /api/v1/themes/window/{id}/close` - Close window

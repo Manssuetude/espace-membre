@@ -41,12 +41,8 @@ from app.schemas.session import (
 from app.schemas.theme import (
     ThemeBase,
     CreateThemeRequest,
-    UpdateThemeRequest,
     ThemeResponse,
     ThemeWindowStatusResponse,
-    OpenWindowRequest,
-    ExtendWindowRequest,
-    ThemeWindowResponse,
 )
 
 # Location schemas
@@ -137,12 +133,8 @@ __all__ = [
     # Theme
     "ThemeBase",
     "CreateThemeRequest",
-    "UpdateThemeRequest",
     "ThemeResponse",
     "ThemeWindowStatusResponse",
-    "OpenWindowRequest",
-    "ExtendWindowRequest",
-    "ThemeWindowResponse",
     # Location
     "LocationBase",
     "CreateLocationRequest",

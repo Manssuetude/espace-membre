@@ -27,11 +27,6 @@ export interface CreateThemeRequest {
   category?: string;
 }
 
-export interface UpdateThemeRequest {
-  status: "approved" | "rejected";
-  reviewNotes?: string;
-}
-
 export interface ThemeWindowStatus {
   isOpen: boolean;
   startDate: string | null;
@@ -39,19 +34,4 @@ export interface ThemeWindowStatus {
   daysRemaining: number | null;
   nextOpeningDate: string | null;
   userProposals: Theme[] | null;
-}
-
-export interface ThemeWindow {
-  id: string;
-  startDate: string;
-  endDate: string;
-  isActive: boolean;
-}
-
-export interface OpenWindowRequest {
-  duration: number;
-}
-
-export interface ExtendWindowRequest {
-  additionalDays: number;
 }

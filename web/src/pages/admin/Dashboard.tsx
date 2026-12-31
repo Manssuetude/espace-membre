@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { useAdminDashboard } from "../../services/hooks/useDashboard";
-import { useUpdateTheme } from "../../services/hooks/useThemes";
 import { useUpdateResourceStatus } from "../../services/hooks/useResources";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../../services/api/queryKeys";
@@ -9,37 +8,8 @@ import { formatDate } from "../../utils/dateUtils";
 
 const Dashboard = () => {
   const { data: dashboardData, isLoading } = useAdminDashboard();
-  const updateTheme = useUpdateTheme();
   const updateResourceStatus = useUpdateResourceStatus();
   const queryClient = useQueryClient();
-
-  const handleApproveTheme = (themeId: string) => {
-    updateTheme.mutate(
-      {
-        id: themeId,
-        data: { status: "approved" },
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: queryKeys.adminDashboard });
-        },
-      },
-    );
-  };
-
-  const handleRejectTheme = (themeId: string) => {
-    updateTheme.mutate(
-      {
-        id: themeId,
-        data: { status: "rejected" },
-      },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: queryKeys.adminDashboard });
-        },
-      },
-    );
-  };
 
   const handleApproveResource = (resourceId: string) => {
     updateResourceStatus.mutate(
@@ -191,32 +161,7 @@ const Dashboard = () => {
                             : formatTimeAgo(theme.createdAt)}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                        <button
-                          onClick={() => handleApproveTheme(theme.id)}
-                          disabled={updateTheme.isPending}
-                          className="flex-1 sm:flex-initial px-3 py-1.5 bg-gradient-to-r from-success to-emerald-500 text-white text-xs sm:text-sm rounded-lg hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {updateTheme.isPending ? (
-                            <i className="fa-solid fa-spinner fa-spin mr-1"></i>
-                          ) : (
-                            <i className="fa-solid fa-check mr-1"></i>
-                          )}
-                          Valider
-                        </button>
-                        <button
-                          onClick={() => handleRejectTheme(theme.id)}
-                          disabled={updateTheme.isPending}
-                          className="flex-1 sm:flex-initial px-3 py-1.5 bg-gradient-to-r from-gray-400 to-gray-500 text-white text-xs sm:text-sm rounded-lg hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {updateTheme.isPending ? (
-                            <i className="fa-solid fa-spinner fa-spin mr-1"></i>
-                          ) : (
-                            <i className="fa-solid fa-times mr-1"></i>
-                          )}
-                          Rejeter
-                        </button>
-                      </div>
+                      <p className="text-xs text-gray-500">Décision dans l'Espace Bureau</p>
                     </div>
                   </div>
                 ))
