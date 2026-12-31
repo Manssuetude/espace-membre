@@ -325,6 +325,11 @@ bureau,member_suspensions,Nouvelle (EB-022),ended_by,uuid,Non,,FK,public.users.i
 bureau,member_suspensions,Nouvelle (EB-022),end_reason,text,Non,,,,Raison de la réactivation,Non,EB
 bureau,member_suspensions,Nouvelle (EB-022),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,member_suspensions,Nouvelle (EB-022),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,commission_showcases,Nouvelle (EB-024),commission_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.commissions.id,Commission,Non,EB
+bureau,commission_showcases,Nouvelle (EB-024),activities,text,Non,,CHECK non vide,,"Ce que fait la commission, montré aux membres",Non,EB
+bureau,commission_showcases,Nouvelle (EB-024),media,jsonb,Oui,[],CHECK liste,,"Liens Drive dans l'ordre d'affichage : titre et adresse",Non,EB
+bureau,commission_showcases,Nouvelle (EB-024),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,commission_showcases,Nouvelle (EB-024),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
 bureau,session_cancellations,Nouvelle (EB-025),session_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.sessions.id,Séance annulée,Non,EB
 bureau,session_cancellations,Nouvelle (EB-025),reason,text,Oui,,CHECK non vide,,"Raison de l'annulation, montrée aux membres",Non,EB
 bureau,session_cancellations,Nouvelle (EB-025),cancelled_by,uuid,Oui,,FK,public.users.id,"Qui a annulé, jamais montré à l'EM",Non,EB

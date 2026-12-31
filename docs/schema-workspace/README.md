@@ -34,6 +34,11 @@ bureau gagne la table session_cancellations et la vue
 v_annulations_seances. L'EM lit la vue (séance, raison, date), jamais la
 table ni l'auteur.
 
+Mise à jour du 31/12/2026 (EB-024, vitrine des commissions) : le schéma
+bureau gagne la table commission_showcases et les vues
+v_vitrines_commissions et v_objectifs_commissions, lues par l'EM. La
+présentation reste public.commissions.description.
+
 ## 1. Principe
 
 - Une seule base Supabase pour l'Espace Membre (EM) et l'Espace Bureau
@@ -77,9 +82,11 @@ table ni l'auteur.
   commissions, commission_permissions) et celles que le Bureau écrit
   pour les séances (sessions, locations, themes, theme_proposal_windows,
   polls, poll_questions, poll_options, questionnaires,
-  questionnaire_questions, questionnaire_options). Jamais sur
-  session_registrations, poll_votes, questionnaire_responses ni
-  questionnaire_answers : le journal casserait l'anonymat. L'EM n'écrit
+  questionnaire_questions, questionnaire_options), pour les Awards
+  (award_categories, award_candidates, award_settings, award_winners,
+  user_award_wins) et pour les invités (guest_limit_exceptions). Jamais
+  sur session_registrations, poll_votes, questionnaire_responses,
+  questionnaire_answers, award_votes ni award_nominations : le journal casserait l'anonymat. L'EM n'écrit
   donc aucun compteur de votes ou d'avis dans les tables journalisées.
 - Noms : anglais dans public et bureau ; français dans tresorerie
   (modèle et dictionnaire déjà écrits).
@@ -467,10 +474,11 @@ et work_group_members sont écrites par l'EM (lues par l'EM et l'EB).
 
 ## 4. Schéma bureau (EB, SQL)
 
-Tables réservées au Bureau. L'EM n'y accède pas, sauf trois vues :
+Tables réservées au Bureau. L'EM n'y accède pas, sauf cinq vues :
 v_public_bureau pour la page Bureau, v_parametres_em pour les messages
 réglés par le Bureau, v_annulations_seances pour la raison d'annulation
-d'une séance.
+d'une séance, v_vitrines_commissions et v_objectifs_commissions pour la
+page d'une commission.
 
 ### Nouvelles tables
 
@@ -592,6 +600,14 @@ lui-même est public.users.status, seule colonne que l'EM lit.
 - **suspended_by** : Qui a suspendu
 - **ended_at**, **ended_by**, **end_reason** : Réactivation, avec qui et
   pourquoi
+
+**commission_showcases** : Vitrine d'une commission. Écrite par : EB
+(responsable de la commission ou admin). Lue par : EB (EM par la vue
+v_vitrines_commissions).
+
+- **commission_id** : Commission (clé primaire)
+- **activities** : Ce que fait la commission
+- **media** : Liens Drive, dans l'ordre d'affichage (titre et adresse)
 
 **session_cancellations** : Raison, auteur et date de l'annulation d'une
 séance. Écrite par : EB. Lue par : EB (EM par la vue
@@ -829,9 +845,14 @@ atelier du 23/12).
   valeur) : seulement les clés listées dans la vue (EB-015)
 - **bureau.v_annulations_seances** : Raison et date d'annulation des
   séances annulées, lues par l'EM, sans l'auteur (EB-025)
+- **bureau.v_vitrines_commissions** : Ce que font les commissions actives
+  et leurs médias, lus par l'EM (EB-024)
+- **bureau.v_objectifs_commissions** : Objectifs des commissions actives
+  (année, objectif, état), lus par l'EM, sans le bilan (EB-024)
 - **bureau.v_effective_rights** : Droits effectifs d'une personne par
-  partie et commission (vide = toutes) : rôles en cours et droits
-  ponctuels actifs, le plus élevé l'emporte
+  partie et commission (vide = toutes) : rôles en cours, droits
+  ponctuels actifs et capacité manage_awards (partie Awards), le plus
+  élevé l'emporte
 - **bureau.v_active_role_assignments** : Attributions de rôle en cours
 - **bureau.v_bureau_access** : Accès à l'EB par adresse
   @manssuetude.com (fiche active, compte ouvert, au moins un rôle ou
@@ -889,8 +910,9 @@ la copie jetable :
   (COM-002).
 - L'EM lit trois vues de tresorerie (v_situation_membre, v_mois_dus,
   v_historique_cotisations), en lecture seule, filtrées sur le membre
-  connecté, et trois vues de bureau, les mêmes pour tous :
-  v_public_bureau, v_parametres_em et v_annulations_seances.
+  connecté, et cinq vues de bureau, les mêmes pour tous :
+  v_public_bureau, v_parametres_em, v_annulations_seances,
+  v_vitrines_commissions et v_objectifs_commissions.
 - attendance_windows.secret n'est jamais lisible hors API (RLS refuse
   tout accès direct).
 - email_daily_counters est écrite par les deux apps : c'est le seul
