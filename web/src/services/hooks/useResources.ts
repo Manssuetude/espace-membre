@@ -1,13 +1,7 @@
 import { useQuery, useMutation, useQueryClient, UseQueryOptions } from "@tanstack/react-query";
 import { resourcesApi } from "../api/resources";
 import { queryKeys } from "../api/queryKeys";
-import {
-  CreateResourceRequest,
-  ResourceKind,
-  UpdateResourceRequest,
-  UpdateResourceStatusRequest,
-} from "../../types/resource";
-import { useAuth } from "../../contexts/AuthContext";
+import { CreateResourceRequest, ResourceKind, UpdateResourceRequest } from "../../types/resource";
 import { toast } from "sonner";
 import { ApiResponse, PaginatedResponse } from "../../types/api";
 import { Resource } from "../../types/resource";
@@ -43,14 +37,6 @@ export const useResources = (
   });
 };
 
-export const usePendingResources = () => {
-  return useQuery({
-    queryKey: [...queryKeys.resources, "pending"],
-    queryFn: () => resourcesApi.getPendingResources(),
-    select: (response) => response.data,
-  });
-};
-
 export const useResourceSessionsHistory = (
   params?: {
     theme?: string;
@@ -73,46 +59,6 @@ export const useResourceSessionsHistory = (
     queryFn: () => resourcesApi.getResourceSessionsHistory(params),
     select: (response) => response.data,
     ...options,
-  });
-};
-
-export const useCreateResource = () => {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin" || user?.role === "super_admin";
-
-  return useMutation({
-    mutationFn: (data: CreateResourceRequest & { file?: File }) => {
-      // Use admin endpoint if user is admin, otherwise use regular endpoint
-      if (isAdmin) {
-        return resourcesApi.createResourceAsAdmin(data);
-      }
-      return resourcesApi.createResource(data);
-    },
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.resources });
-      toast.success(response.message || "Ressource créée avec succès");
-    },
-    onError: () => {
-      // Error toast is handled by API client interceptor
-    },
-  });
-};
-
-export const useUpdateResourceStatus = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateResourceStatusRequest }) =>
-      resourcesApi.updateResourceStatus(id, data),
-    onSuccess: (response, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.resources });
-      queryClient.invalidateQueries({ queryKey: queryKeys.resource(variables.id) });
-      toast.success(response.message || "Statut de la ressource mis à jour avec succès");
-    },
-    onError: () => {
-      // Error toast is handled by API client interceptor
-    },
   });
 };
 

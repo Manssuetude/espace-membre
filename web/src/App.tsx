@@ -20,9 +20,6 @@ import Ressources from "./pages/member/Ressources";
 import Profil from "./pages/member/Profil";
 import MemberQuestionnaires from "./pages/member/Questionnaires";
 import AdminDashboard from "./pages/admin/Dashboard";
-import AdminRessources from "./pages/admin/Ressources";
-import PastResources from "./pages/admin/PastResources";
-import AddResource from "./pages/admin/AddResource";
 import Membres from "./pages/admin/Membres";
 import MemberDetail from "./pages/admin/MemberDetail";
 import Feedbacks from "./pages/admin/Feedbacks";
@@ -185,9 +182,6 @@ function App() {
           }
         >
           <Route index element={<AdminDashboard />} />
-          <Route path="ressources" element={<AdminRessources />} />
-          <Route path="ressources/past" element={<PastResources />} />
-          <Route path="ressources/add" element={<AddResource />} />
           <Route path="membres" element={<Membres />} />
           <Route path="membres/:id" element={<MemberDetail />} />
           <Route path="feedbacks" element={<Feedbacks />} />

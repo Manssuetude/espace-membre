@@ -46,15 +46,6 @@ class UpdateResourceRequest(BaseModel):
         populate_by_name = True
 
 
-class UpdateResourceStatusRequest(BaseModel):
-    """Schema for updating resource status (Admin only)"""
-    status: str  # approved, rejected
-    reviewNotes: Optional[str] = Field(None, alias="review_notes")
-    
-    class Config:
-        populate_by_name = True
-
-
 class ResourceResponse(ResourceBase):
     """Schema for resource response"""
     id: str
