@@ -81,11 +81,14 @@ class UserService:
         Returns:
             Dict with paginated users and overall stats
         """
-        # Check cache (include member_only in cache key)
+        # No cache for the list the members read (EM-014): a member suspended in the Espace
+        # Bureau must leave it at the next read. The v1 admin list keeps its cache.
+        use_cache = not member_only
         cache_key = f"users_list_status:{status or 'all'}_search:{search or ''}_page:{page}_limit:{limit}_member_only:{member_only}"
-        cached_data = list_cache.get(cache_key)
-        if cached_data is not None:
-            return cached_data
+        if use_cache:
+            cached_data = list_cache.get(cache_key)
+            if cached_data is not None:
+                return cached_data
         
         query = self.db.query(User)
         
@@ -157,7 +160,8 @@ class UserService:
                 totalPages=(total + limit - 1) // limit
             )
             response = {**result.model_dump(), "stats": stats}
-            list_cache.set(cache_key, response)
+            if use_cache:
+                list_cache.set(cache_key, response)
             return response
 
         # Batch calculate sessions count for all users to avoid N+1 queries
@@ -227,8 +231,8 @@ class UserService:
             "stats": stats
         }
         
-        # Cache the result
-        list_cache.set(cache_key, response)
+        if use_cache:
+            list_cache.set(cache_key, response)
         return response
     
     def get_user_by_id(self, user_id: str, include_history: bool = True, user: Optional[User] = None) -> Optional[UserResponse]:
