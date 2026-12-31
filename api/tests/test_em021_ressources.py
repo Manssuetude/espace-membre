@@ -143,3 +143,16 @@ def test_browse_by_session_and_by_theme(client, db):
                          headers=auth_headers(reader)).json()["data"]["data"]
     assert [g["session"]["id"] for g in history] == [str(justice.id)]
     assert [r["title"] for r in history[0]["resources"]] == ["Sur la justice"]
+
+
+def test_the_edit_screen_of_the_member_saves_title_description_and_link(client, db):
+    """What « Modifier » of a resource card sends (EM-021, member side since EM-026)."""
+    publisher, reader = make_publisher(db), make_user(db)
+    session = make_session(db)
+    resource_id = publish(client, publisher, session.id).json()["data"]["id"]
+    edit = {"title": "Texte relu", "description": "Lecture avant la séance", "link": "https://example.com/v2.pdf"}
+    response = client.patch(f"/api/v1/resources/{resource_id}", json=edit, headers=auth_headers(publisher))
+    assert response.status_code == 200, response.text
+    shown = client.get(f"/api/v1/resources/{resource_id}", headers=auth_headers(reader)).json()["data"]
+    assert {key: shown[key] for key in edit} == edit
+    assert shown["sessionId"] == str(session.id)
