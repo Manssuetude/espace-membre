@@ -12,6 +12,7 @@ import {
 } from "../../types/questionnaire";
 import { toast } from "sonner";
 import FormInput from "../../components/FormInput";
+import { Banner } from "../../components/common";
 
 const QuestionnaireDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -196,6 +197,12 @@ const QuestionnaireDetail = () => {
         </button>
         <h1 className="text-3xl font-bold text-gray-900 mb-4">{questionnaire.title}</h1>
         {questionnaire.description && <p className="text-gray-600 mb-6">{questionnaire.description}</p>}
+
+        <Banner tone="info" className="mb-6">
+          {questionnaire.isAnonymous === false
+            ? "Vos réponses sont nominatives : votre nom est visible avec vos réponses."
+            : "Vos réponses sont anonymes : votre nom n'est jamais visible avec vos réponses."}
+        </Banner>
 
         {existingResponse?.status === "submitted" && (
           <div className="mb-6 p-4 bg-gradient-to-r from-success/10 to-emerald-500/10 rounded-xl border border-success/20">
