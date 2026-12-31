@@ -18,6 +18,7 @@ import pytest
 from app.core.cache import list_cache
 from app.main import app
 from app.models.attendance import SessionAttendance
+from app.models.feedback import Feedback
 from app.models.location import Location
 from app.models.poll import Poll, PollOption, PollQuestion, PollVote
 from app.models.resource import Resource
@@ -57,13 +58,16 @@ class Recorder:
             return DATE.sub("<date>", value)
         return value
 
-    def call(self, label, method, path, user, **kwargs):
+    def call(self, label, method, path, user, unordered=False, **kwargs):
         headers = auth_headers(user) if user else {}
         response = self.client.request(method, path, headers=headers, **kwargs)
         try:
             body = response.json()
         except ValueError:
             body = response.text
+        if unordered and isinstance(body, dict) and isinstance((body.get("data") or {}).get("data"), list):
+            # The list of users has no ORDER BY: compare it sorted by name.
+            body["data"]["data"].sort(key=lambda row: row.get("name") or "")
         self.steps.append({"step": label, "status": response.status_code, "body": self._normalize(body)})
         return body.get("data") if isinstance(body, dict) else None
 
@@ -112,6 +116,10 @@ def _world(db):
         SessionAttendance(session_id=past.id, user_id=toto.id, method="qr"),
         SessionRegistration(session_id=future.id, user_id=toto.id),
         SessionRegistration(session_id=future.id, user_id=guest.id),
+        Feedback(id=uuid.uuid4(), category="Session", type="Suggestion", subject="Horaires", message="Plus tôt",
+                 submitted_by=toto.id, rating=4, session_id=past.id),
+        Feedback(id=uuid.uuid4(), category="Général", type="Compliment", subject="Merci", message="Bravo",
+                 submitted_by=toto.id, anonymous=True, submitted_at=datetime(2026, 1, 2, 10, 0)),
         Resource(id=uuid.uuid4(), title="Support", description="Diapositives", type="file", link="https://exemple.test/a",
                  session_id=past.id, status="approved", file_size=10),
         Resource(id=uuid.uuid4(), title="En attente", description="Non validée", type="video", link="https://exemple.test/b",
@@ -211,10 +219,10 @@ def _scenario(client, db):
     r.call("me guest", "GET", f"{u}/me", guest)
     r.call("me update", "PATCH", f"{u}/me", toto, json={"bio": "Nouvelle bio", "city": "Lyon"})
     r.call("me visibility", "PATCH", f"{u}/me/directory-visibility", titi, json={"phone": True, "city": True})
-    r.call("users member", "GET", u, titi)
-    r.call("users search", "GET", u, titi, params={"search": "Toto"})
-    r.call("users admin", "GET", u, admin)
-    r.call("users admin role", "GET", u, admin, params={"role": "guest"})
+    r.call("users member", "GET", u, titi, unordered=True)
+    r.call("users search", "GET", u, titi, params={"search": "Toto"}, unordered=True)
+    r.call("users admin", "GET", u, admin, unordered=True)
+    r.call("users admin role", "GET", u, admin, params={"role": "guest"}, unordered=True)
     r.call("users guest", "GET", u, guest)
     r.call("user detail member", "GET", f"{u}/{toto.id}", titi)
     r.call("user detail admin", "GET", f"{u}/{toto.id}", admin)
