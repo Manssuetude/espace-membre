@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional, List, Union, Annotated
+from typing import Optional, List, Union
 from datetime import date as date_type, time as time_type
 
 

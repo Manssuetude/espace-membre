@@ -31,7 +31,7 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install fastapi uvicorn[standard]
 pip install sqlalchemy alembic
 pip install pydantic[email]
-pip install python-jose[cryptography] passlib[bcrypt]
+pip install python-jose[cryptography]
 pip install python-multipart
 pip install psycopg2-binary  # PostgreSQL driver
 pip install python-dotenv

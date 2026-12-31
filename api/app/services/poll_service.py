@@ -1,6 +1,5 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_, func, text
-from sqlalchemy.exc import IntegrityError
 from typing import Optional, List
 from datetime import datetime, date, timezone, timedelta
 from app.services.bulk_email_service import BulkEmailService
@@ -546,7 +545,7 @@ class PollService:
             raise ValueError("Can only send reminders for active polls")
         
         # Get users who have voted
-        from sqlalchemy import and_, not_, distinct
+        from sqlalchemy import and_
         from app.models.user import User
         from app.models.session import SessionRegistration
         

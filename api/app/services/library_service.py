@@ -54,9 +54,6 @@ class LibraryService:
             return 21
         return 30
 
-    def _default_offer_hours(self) -> int:
-        return 24
-
     def _max_concurrent_loans_per_borrower(self) -> int:
         return 2
 
