@@ -155,10 +155,11 @@ def test_me_returns_everything_to_the_member_themself(client, db):
     assert me["directoryVisibility"] == {key: False for key in DIRECTORY_VISIBILITY_KEYS}
 
 
-def test_the_v1_admin_list_keeps_the_full_schema_until_em026(client, db):
+def test_the_v1_admin_reads_the_public_profiles_too(client, db):
+    """EM-026: the v1 admin list of the members left the EM; an admin reads the directory."""
     toto, admin = make_secret_member(db), make_user(db, role="admin")
     entry = members_of(client, admin)[str(toto.id)]
-    assert entry["email"] == NEVER["login e-mail"] and entry["address"] == NEVER["address"]
+    assert "email" not in entry and "address" not in entry
 
 
 # ---------------------------------------------------------------- every route that shows other members

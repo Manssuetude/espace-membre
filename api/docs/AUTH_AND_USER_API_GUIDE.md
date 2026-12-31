@@ -318,280 +318,25 @@ Authorization: Bearer <access_token>
 
 ---
 
-## User Management Endpoints (Admin)
+## Directory of the members
 
-Base URL: `/api/v1/users`
+> **EM-026 : l'admin v1 des membres a quitté l'EM.** La liste, la fiche, les statuts et le
+> passage d'un invité à membre sont dans l'Espace Bureau (EB-020, EB-021, EB-022, EB-035) ;
+> les coordonnées d'un membre ne sont modifiées que par lui-même (`PATCH /users/me`). Un nouveau
+> membre vient toujours d'un invité validé dans l'EB : il n'y a plus de création directe.
+> `GET /users/{id}`, `POST /users`, `PATCH /users/{id}` et `POST /users/{id}/upgrade` n'existent
+> plus, ni les mails de bienvenue, d'invité promu, de changement d'adresse et de suspension
+> (l'EB envoie les siens).
 
-All endpoints in this section require **Admin or Super Admin** access.
+### 7. Get the directory
 
-### 7. Get All Users
+**GET** `/api/v1/users?search=&page=1&limit=10`
 
-**GET** `/api/v1/users?status=all&search=&page=1&limit=10`
+**Access**: authenticated members (guests get 403). Everyone, admins included, reads the same
+directory: active members only, public profiles (EM-009, EM-014), ordered by last name, first
+name, then id. `search` looks in the first and last names only. `status` is ignored.
 
-Get a paginated list of all users with filtering options.
-
-**Access**: authenticated members (guests are refused). What comes back depends on the caller (EM-009):
-
-- **A member** gets the other members as `MemberPublicProfile` (`app/services/member_directory.py`): `id`, `firstName`, `lastName`, `name`, `avatar`, `bio`, `memberSince`, `role`, `commissions` (`[{id, name}]`), and `phone`, `personalEmail`, `city`, `birthDate`, `jobTitle`, `links`, `cvUrl` only when the owner set the matching key of `directory_visibility` to true (all false by default; `null` otherwise). Never the login e-mail, the address, the postal code, the emergency contact, the status or the last login. Only active members are listed (no guest, no suspended member), `status` is ignored, and `search` matches names only.
-- **The v1 admin** (admin, super_admin) gets the full schema below, until EM-026.
-
-A member reads all of their own data with `GET /api/v1/users/me` (v2 fields included: `personalEmail`, `birthDate`, `emergencyContact`, `jobTitle`, `links`, `cvUrl`, `directoryVisibility`).
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Query Parameters**:
-- `status` (optional): Filter by status - `all`, `active`, `suspended` (default: `all`)
-- `search` (optional): Search term to filter by name or email
-- `page` (optional): Page number (default: 1, minimum: 1)
-- `limit` (optional): Items per page (default: 10, minimum: 1, maximum: 100)
-
-**Example Request**:
-```
-GET /api/v1/users?status=active&search=john&page=1&limit=20
-```
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "data": {
-    "data": [
-      {
-        "id": "550e8400-e29b-41d4-a716-446655440000",
-        "email": "john@example.com",
-        "firstName": "John",
-        "lastName": "Doe",
-        "phone": "+33123456789",
-        "address": "123 Main St",
-        "avatar": "https://example.com/avatar.jpg",
-        "role": "member",
-        "status": "active",
-        "memberSince": "2024-01-15T10:00:00Z",
-        "createdAt": "2024-01-15T10:00:00Z",
-        "updatedAt": "2024-01-15T10:00:00Z",
-        "lastLogin": "2024-12-15T14:30:00Z"
-      }
-    ],
-    "total": 150,
-    "page": 1,
-    "limit": 20,
-    "totalPages": 8
-  }
-}
-```
-
----
-
-### 8. Get User by ID
-
-**GET** `/api/v1/users/{user_id}`
-
-Get detailed information about a specific user.
-
-**Access**: Admin or Super Admin
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Path Parameters**:
-- `user_id` (UUID): The ID of the user to retrieve
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "email": "user@example.com",
-    "firstName": "John",
-    "lastName": "Doe",
-    "phone": "+33123456789",
-    "address": "123 Main St",
-    "avatar": "https://example.com/avatar.jpg",
-    "role": "member",
-    "status": "active",
-    "memberSince": "2024-01-15T10:00:00Z",
-    "createdAt": "2024-01-15T10:00:00Z",
-    "updatedAt": "2024-01-15T10:00:00Z",
-    "lastLogin": "2024-12-15T14:30:00Z"
-  }
-}
-```
-
-**Error Responses**:
-
-- **404 Not Found**:
-```json
-{
-  "success": false,
-  "message": "User not found"
-}
-```
-
----
-
-### 9. Create User
-
-**POST** `/api/v1/users`
-
-Create a new user account. The user will be able to log in via OTP.
-
-**Access**: Admin or Super Admin
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Request Body**:
-```json
-{
-  "email": "newuser@example.com",
-  "firstName": "Jane",
-  "lastName": "Smith",
-  "phone": "+33987654321",
-  "address": "456 Oak Ave",
-  "avatar": "https://example.com/avatar.jpg",
-  "role": "member"
-}
-```
-
-**Field Descriptions**:
-- `email` (required): Unique email address
-- `firstName` (required): User's first name
-- `lastName` (required): User's last name
-- `phone` (optional): Phone number
-- `address` (optional): Physical address
-- `avatar` (optional): URL to avatar image
-- `role` (optional): User role - `member`, `admin`, or `super_admin` (default: `member`)
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "data": {
-    "id": "660e8400-e29b-41d4-a716-446655440001",
-    "email": "newuser@example.com",
-    "firstName": "Jane",
-    "lastName": "Smith",
-    "phone": "+33987654321",
-    "address": "456 Oak Ave",
-    "avatar": "https://example.com/avatar.jpg",
-    "role": "member",
-    "status": "active",
-    "memberSince": "2024-12-15T15:00:00Z",
-    "createdAt": "2024-12-15T15:00:00Z",
-    "updatedAt": "2024-12-15T15:00:00Z",
-    "lastLogin": null
-  },
-  "message": "User créé avec succès"
-}
-```
-
-**Error Responses**:
-
-- **400 Bad Request** - Email already exists:
-```json
-{
-  "success": false,
-  "message": "Email already registered"
-}
-```
-
----
-
-### 10. Update User
-
-**PATCH** `/api/v1/users/{user_id}`
-
-Update a user's information.
-
-**Access**: Admin or Super Admin
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Path Parameters**:
-- `user_id` (UUID): The ID of the user to update
-
-**Request Body** (all fields optional):
-```json
-{
-  "firstName": "Updated",
-  "lastName": "Name",
-  "email": "updated@example.com",
-  "phone": "+33111111111",
-  "address": "New Address",
-  "avatar": "https://example.com/new-avatar.jpg",
-  "role": "admin",
-  "status": "active"
-}
-```
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "email": "updated@example.com",
-    "firstName": "Updated",
-    "lastName": "Name",
-    "phone": "+33111111111",
-    "address": "New Address",
-    "avatar": "https://example.com/new-avatar.jpg",
-    "role": "admin",
-    "status": "active",
-    "memberSince": "2024-01-15T10:00:00Z",
-    "createdAt": "2024-01-15T10:00:00Z",
-    "updatedAt": "2024-12-15T16:00:00Z",
-    "lastLogin": "2024-12-15T14:30:00Z"
-  },
-  "message": "User mis à jour avec succès"
-}
-```
-
-**Error Responses**:
-
-- **403 Forbidden** - Admin trying to update admin role/status:
-```json
-{
-  "success": false,
-  "message": "Seuls les super administrateurs peuvent modifier le rôle d'autres administrateurs"
-}
-```
-
-or
-
-```json
-{
-  "success": false,
-  "message": "Seuls les super administrateurs peuvent modifier le statut d'autres administrateurs"
-}
-```
-
-**Permission Rules**:
-- **Admin** can update any user EXCEPT:
-  - Cannot change `role` of admins or super_admins
-  - Cannot change `status` of admins or super_admins
-- **Super Admin** can update any user including admins
-
----
-
-### 11 et 12. Suspendre, réactiver, supprimer : dans l'EB
-
-EM-026 : `POST /api/v1/users/{user_id}/suspend`, `POST /api/v1/users/{user_id}/unsuspend` et
-`DELETE /api/v1/users/{user_id}` sont retirées de l'EM. L'Espace Bureau suspend et réactive
-(EB-022) : il écrit `public.users.status`, que l'EM lit à chaque requête (un membre suspendu
-ne se connecte plus, ses jetons sont refusés et il n'apparaît pas dans l'annuaire).
-`PATCH /api/v1/users/{user_id}` n'écrit plus le statut.
+**Success Response** (200): `{data: [MemberPublicProfile], total, page, limit, totalPages, stats: {activeMembers}}`.
 
 ---
 
@@ -615,18 +360,11 @@ ne se connecte plus, ses jetons sont refusés et il n'apparaît pas dans l'annua
 
 ### Permission Matrix
 
-| Action | Member | Admin | Super Admin |
-|--------|--------|-------|-------------|
-| View own profile | ✅ | ✅ | ✅ |
-| Update own profile | ✅ | ✅ | ✅ |
-| View all users | ❌ | ✅ | ✅ |
-| Create users | ❌ | ✅ | ✅ |
-| Update members | ❌ | ✅ | ✅ |
-| Update admins | ❌ | ❌ | ✅ |
-| Suspend members | ❌ | ✅ | ✅ |
-| Suspend admins | ❌ | ❌ | ✅ |
-| Delete members | ❌ | ✅ | ✅ |
-| Delete admins | ❌ | ❌ | ✅ |
+| Action | Member | Admin v1 |
+|--------|--------|----------|
+| View and update own profile | ✅ | ✅ |
+| Read the directory (public profiles) | ✅ | ✅ (same answer) |
+| Create, update, suspend or delete a member | ❌ (Espace Bureau) | ❌ (Espace Bureau) |
 
 ---
 
@@ -693,67 +431,6 @@ ne se connecte plus, ses jetons sont refusés et il n'apparaît pas dans l'annua
   lastLogin: string | null;      // ISO 8601 timestamp
 }
 ```
-
-#### UserCreate
-```typescript
-{
-  email: string;          // Required, unique
-  firstName: string;      // Required
-  lastName: string;       // Required
-  phone?: string;
-  address?: string;
-  postalCode?: string;
-  city?: string;
-  bio?: string;
-  avatar?: string;
-  role?: string;          // Default: "member"
-}
-```
-
-#### UserUpdate
-```typescript
-{
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-  postalCode?: string;
-  city?: string;
-  bio?: string;
-  avatar?: string;
-  role?: string;          // Requires super_admin for admins
-  status?: string;        // Requires super_admin for admins
-}
-```
-
----
-
-## Error Handling
-
-### Standard Error Response Format
-
-```json
-{
-  "success": false,
-  "message": "Error message description",
-  "errors": {
-    "field_name": ["Specific error detail"]
-  }
-}
-```
-
-### HTTP Status Codes
-
-- **200 OK** - Successful request
-- **400 Bad Request** - Invalid input or business rule violation
-- **401 Unauthorized** - Missing or invalid authentication token
-- **403 Forbidden** - Insufficient permissions
-- **404 Not Found** - Resource not found
-- **409 Conflict** - Resource conflict (e.g., duplicate email)
-- **422 Unprocessable Entity** - Validation errors
-
-### Common Error Scenarios
 
 #### 1. Invalid Token
 ```json
@@ -872,29 +549,6 @@ curl -X PATCH http://localhost:8000/api/v1/users/me \
   -d '{
     "firstName": "Jane",
     "phone": "+33987654321"
-  }'
-```
-
----
-
-### Admin User Management
-
-#### List All Users
-```bash
-curl -X GET "http://localhost:8000/api/v1/users?status=active&page=1&limit=20" \
-  -H "Authorization: Bearer <admin_token>"
-```
-
-#### Create New User
-```bash
-curl -X POST http://localhost:8000/api/v1/users \
-  -H "Authorization: Bearer <admin_token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "newuser@example.com",
-    "firstName": "New",
-    "lastName": "User",
-    "role": "member"
   }'
 ```
 
