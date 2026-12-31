@@ -258,6 +258,9 @@ const Dashboard = () => {
             <div className="space-y-3">
               <QuickActionButton icon="fa-comment-dots" label="Envoyer un feedback" color="primary" to="/feedback" />
               <QuickActionButton icon="fa-calendar-days" label="Voir les sessions" color="accent" to="/sessions" />
+              {(dashboardData?.quickActions?.canPublishResources || dashboardData?.quickActions?.canPublishMinutes) && (
+                <QuickActionButton icon="fa-upload" label="Publier une ressource" color="primary" to="/ressources" />
+              )}
               <QuickActionButton icon="fa-lightbulb" label="Proposer un thème" color="secondary" to="/proposer-theme" />
               <QuickActionButton
                 icon="fa-user-plus"
@@ -297,7 +300,14 @@ const Dashboard = () => {
                       key={resource.id}
                       icon={iconMap[resource.type] || "fa-file"}
                       title={resource.title}
-                      type={resource.category || translateResourceType(resource.type)}
+                      type={[
+                        resource.kind === "minutes"
+                          ? "Compte rendu"
+                          : resource.category || translateResourceType(resource.type),
+                        resource.sessionTitle,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                       color={colorMap[resource.type] || "primary"}
                       to="/ressources"
                     />

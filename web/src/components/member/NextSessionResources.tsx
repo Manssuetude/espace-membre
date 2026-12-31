@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { useSessions } from "../../services/hooks/useSessions";
 import { useResources } from "../../services/hooks/useResources";
+import { ResourcePublicationRights } from "../../types/resource";
+import RemoveResourceButton from "./RemoveResourceButton";
 import { translateResourceType } from "../../utils/resourceUtils";
 
-const NextSessionResources = () => {
+const NextSessionResources = ({ rights }: { rights?: ResourcePublicationRights }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [expandedDescriptions, setExpandedDescriptions] = useState<Record<number, boolean>>({});
 
@@ -70,6 +72,8 @@ const NextSessionResources = () => {
         : false;
 
       return {
+        id: resource.id,
+        kind: resource.kind,
         icon: getIcon(resource.type),
         title: resource.title,
         description: resource.description,
@@ -223,6 +227,7 @@ const NextSessionResources = () => {
                         ? "Accéder"
                         : "Télécharger"}
                 </a>
+                <RemoveResourceButton resourceId={resource.id} kind={resource.kind} rights={rights} />
               </div>
             );
           })}

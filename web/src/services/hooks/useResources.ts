@@ -1,7 +1,12 @@
 import { useQuery, useMutation, useQueryClient, UseQueryOptions } from "@tanstack/react-query";
 import { resourcesApi } from "../api/resources";
 import { queryKeys } from "../api/queryKeys";
-import { CreateResourceRequest, UpdateResourceRequest, UpdateResourceStatusRequest } from "../../types/resource";
+import {
+  CreateResourceRequest,
+  ResourceKind,
+  UpdateResourceRequest,
+  UpdateResourceStatusRequest,
+} from "../../types/resource";
 import { useAuth } from "../../contexts/AuthContext";
 import { toast } from "sonner";
 import { ApiResponse, PaginatedResponse } from "../../types/api";
@@ -48,6 +53,7 @@ export const usePendingResources = () => {
 
 export const useResourceSessionsHistory = (
   params?: {
+    theme?: string;
     page?: number;
     limit?: number;
   },
@@ -152,6 +158,38 @@ export const useDeleteResource = () => {
     },
     onError: () => {
       // Error toast is handled by API client interceptor
+    },
+  });
+};
+
+// What the member may publish (EM-021): the publish button only shows when allowed.
+export const useResourcePublicationRights = () => {
+  return useQuery({
+    queryKey: queryKeys.resourcePublicationRights,
+    queryFn: () => resourcesApi.getPublicationRights(),
+    select: (response) => response.data,
+  });
+};
+
+// Themes of the sessions that have resources, to browse by theme (EM-021).
+export const useResourceThemes = () => {
+  return useQuery({
+    queryKey: queryKeys.resourceThemes,
+    queryFn: () => resourcesApi.getResourceThemes(),
+    select: (response) => response.data,
+  });
+};
+
+// Publication by a commission that holds the capability (EM-021): visible at once.
+export const usePublishResource = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreateResourceRequest & { file?: File; kind?: ResourceKind }) =>
+      resourcesApi.createResource(data),
+    onSuccess: (response) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.resources });
+      toast.success(response.message || "Ressource publiée");
     },
   });
 };

@@ -1,13 +1,18 @@
 import { useMemo, useState } from "react";
-import { useResourceSessionsHistory } from "../../services/hooks/useResources";
+import { useResourceSessionsHistory, useResourceThemes } from "../../services/hooks/useResources";
 import { translateResourceType } from "../../utils/resourceUtils";
+import { ResourcePublicationRights } from "../../types/resource";
+import RemoveResourceButton from "./RemoveResourceButton";
 
-const PastSessionResources = () => {
+const PastSessionResources = ({ rights }: { rights?: ResourcePublicationRights }) => {
   const PAGE_LIMIT = 6;
   const [currentPage, setCurrentPage] = useState(1);
   const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
 
+  const [theme, setTheme] = useState("");
+  const { data: themes } = useResourceThemes();
   const { data: historyData, isLoading: isLoadingHistory } = useResourceSessionsHistory({
+    theme: theme || undefined,
     page: currentPage,
     limit: PAGE_LIMIT,
   });
@@ -61,6 +66,8 @@ const PastSessionResources = () => {
           }
 
           return {
+            id: resource.id,
+            kind: resource.kind,
             icon: getIcon(resource.type),
             title: resource.title,
             description: resource.description,
@@ -93,6 +100,27 @@ const PastSessionResources = () => {
       });
   }, [historyData]);
 
+  // Browse by theme (EM-021): themes of the sessions that have resources.
+  const themeFilter =
+    themes && themes.length > 0 ? (
+      <select
+        aria-label="Filtrer par thème"
+        value={theme}
+        onChange={(e) => {
+          setTheme(e.target.value);
+          setCurrentPage(1);
+        }}
+        className="ml-4 px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white"
+      >
+        <option value="">Tous les thèmes</option>
+        {themes.map((value) => (
+          <option key={value} value={value}>
+            {value}
+          </option>
+        ))}
+      </select>
+    ) : null;
+
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || newPage > totalPages || newPage === currentPage) {
       return;
@@ -114,6 +142,7 @@ const PastSessionResources = () => {
         <div className="flex items-center mb-4">
           <div className="w-1 h-6 bg-gradient-to-b from-gray-400 to-gray-600 rounded-full mr-3"></div>
           <h2 className="text-xl font-bold text-gray-900">Sessions passées</h2>
+          {themeFilter}
         </div>
         <div className="text-center py-12 bg-white/80 backdrop-blur-xl rounded-2xl shadow-lg border border-gray-200/50 p-6">
           <div className="w-16 h-16 bg-gradient-to-br from-secondary/10 to-orange-600/10 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -133,6 +162,7 @@ const PastSessionResources = () => {
       <div className="flex items-center mb-4">
         <div className="w-1 h-6 bg-gradient-to-b from-gray-400 to-gray-600 rounded-full mr-3"></div>
         <h2 className="text-xl font-bold text-gray-900">Sessions passées</h2>
+        {themeFilter}
         {totalItems > 0 && (
           <span className="ml-auto text-sm text-gray-500">
             Page {historyData?.page ?? currentPage}/{totalPages} • {totalItems} sessions
@@ -232,6 +262,7 @@ const PastSessionResources = () => {
                   >
                     {resource.icon === "fa-video" ? "Regarder" : resource.icon === "fa-link" ? "Accéder" : "Consulter"}
                   </a>
+                  <RemoveResourceButton resourceId={resource.id} kind={resource.kind} rights={rights} />
                 </div>
               );
             })}

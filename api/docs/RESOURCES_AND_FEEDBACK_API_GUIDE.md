@@ -23,6 +23,19 @@ Complete documentation for resource management and feedback submission endpoints
 
 ## Overview
 
+> **EM-021 (v2): publication by the commissions.** No proposal and no validation any more.
+> - `POST /api/v1/resources` (multipart) is open only to a current member (or the leader) of an active
+>   commission that holds the capability, not revoked, in `commission_permissions`:
+>   `publish_session_resources` for `kind=session_resource` (default), `publish_minutes` for
+>   `kind=minutes` (comptes rendus). 403 otherwise. `sessionId` is required and must exist (400).
+>   The resource is stored `approved` and visible at once; reads have no cache.
+> - `PATCH` and `DELETE /api/v1/resources/{id}`: the same capability, for the kind of the resource
+>   (any member of such a commission, not only the author). The v1 admin keeps its access until EM-026.
+> - `GET /api/v1/resources/permissions` → `{canPublishResources, canPublishMinutes}` for the buttons.
+> - Browse by theme: `theme` on `GET /api/v1/resources` and `/sessions/history`, list of themes on
+>   `GET /api/v1/resources/themes`; `kind` filter on `GET /api/v1/resources`; `kind` in every resource.
+> - The sections below describe the v1 circuit (pending, approve, reject) still used by the v1 admin.
+
 The Resources and Feedback APIs provide functionality for:
 - **Resources**: Managing files, videos, audio, links, and folders that can be linked to sessions
 - **Feedback**: Submitting and managing user feedback (suggestions, compliments, complaints) related to sessions or general topics

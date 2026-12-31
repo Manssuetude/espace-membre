@@ -19,6 +19,7 @@ from app.schemas.session import (
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.em_parameters import get_parameter
+from app.services.session_cancellations import cancellation_reason
 from app.core.audit_context import set_audit_reason
 from app.services.bulk_email_service import BulkEmailService
 from app.services.session_status import (
@@ -685,6 +686,7 @@ class SessionService:
             }
         
         registered = self._registration_count(session.id)
+        status = session_status(session)
         result = SessionResponse(
             id=str(session.id),
             title=session.title,
@@ -700,9 +702,10 @@ class SessionService:
             maxParticipants=session.max_participants,
             objectives=[obj.objective for obj in sorted(session.objectives, key=lambda x: x.order_index)] if session.objectives else [],
             registered=registered,
-            status=session_status(session),
+            status=status,
             attendanceRate=self._attendance_rate(session.id, registered),
-            cancellationReason=None,  # given by a read-only view of the EB, to come
+            # EB-025: read only for a cancelled session (none for a v1 admin cancellation).
+            cancellationReason=cancellation_reason(self.db, session.id) if status == CANCELLED else None,
             averageGrade=self._average_grade(session.id),
             duration=session.duration,
             isRegistered=is_registered,
