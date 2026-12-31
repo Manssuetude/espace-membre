@@ -4,7 +4,6 @@ Resend is the fake of conftest.py (FakeResend): no real e-mail leaves these test
 """
 import logging
 import time
-from datetime import date
 
 import pytest
 
@@ -15,14 +14,13 @@ RESEND_LATENCY = 0.05  # seconds for one simulated call to Resend
 MEMBERS = 40
 
 
-def poll_payload():
-    return {
-        "title": "Sondage de test",
-        "questions": [
-            {"question": "Quelle date ?", "options": [{"label": "Samedi"}, {"label": "Dimanche"}]}
-        ],
-        "startDate": date.today().isoformat(),
-    }
+# A grouped mail of the EM sent by a route: the opening of a theme proposal window, to every
+# active member (the poll creation that the first version used left the EM with EM-026).
+GROUPED_ROUTE = "/api/v1/themes/window/open"
+
+
+def window_payload():
+    return {"duration": 7}
 
 
 @pytest.fixture
@@ -32,12 +30,12 @@ def admin_and_members(db):
     return admin, members
 
 
-def test_poll_creation_answers_without_waiting_for_each_mail(client, db, resend, admin_and_members):
+def test_a_grouped_mail_answers_without_waiting_for_each_mail(client, db, resend, admin_and_members):
     admin, members = admin_and_members
     resend.latency = RESEND_LATENCY
 
     started = time.perf_counter()
-    response = client.post("/api/v1/polls", json=poll_payload(), headers=auth_headers(admin))
+    response = client.post(GROUPED_ROUTE, json=window_payload(), headers=auth_headers(admin))
     elapsed = time.perf_counter() - started
 
     assert response.status_code == 200, response.text
@@ -52,7 +50,7 @@ def test_each_recipient_is_handled_once(client, db, resend, admin_and_members):
     guest = make_user(db, role="guest")
     suspended = make_user(db, role="member", status="suspended")
 
-    response = client.post("/api/v1/polls", json=poll_payload(), headers=auth_headers(admin))
+    response = client.post(GROUPED_ROUTE, json=window_payload(), headers=auth_headers(admin))
     assert response.status_code == 200
 
     expected = {admin.email} | {m.email for m in members}
@@ -70,7 +68,7 @@ def test_batches_hold_at_most_100_messages(db, resend):
     result = BulkEmailService().send_to_each(
         "test",
         users,
-        lambda mail, user: mail.send_poll_created_email(
+        lambda mail, user: mail.send_theme_poll_created_email(
             to_email=user.email, to_name="Toto Durand", poll_title="T", poll_question="Q"
         ),
     )
@@ -89,27 +87,25 @@ def test_a_refused_mail_does_not_stop_the_others(client, db, resend, admin_and_m
     resend.refused = {refused.email}
 
     with caplog.at_level(logging.INFO):
-        response = client.post(
-            "/api/v1/polls",
-            json=poll_payload(),
-            headers=auth_headers(admin),
-        )
+        response = client.post(GROUPED_ROUTE, json=window_payload(), headers=auth_headers(admin))
     assert response.status_code == 200
-    poll_id = response.json()["data"]["id"]
     assert len(resend.recipients) == MEMBERS + 1  # every message was handed over
 
-    # The reminder reports the counts: one refused, the others sent.
-    resend.calls.clear()
-    reminder = client.post(f"/api/v1/polls/{poll_id}/remind", headers=auth_headers(admin))
-    assert reminder.status_code == 200, reminder.text
-    data = reminder.json()["data"]
-    assert data["emailsFailed"] == 1
-    assert data["emailsSent"] == MEMBERS
-
     logs = caplog.text
-    assert "Grouped e-mail poll_reminder: refused for" in logs  # the failure is logged...
+    assert "Grouped e-mail theme_window_opened: refused for" in logs  # the failure is logged...
     assert refused.email not in logs  # ...without the full address
-    assert "Quelle date ?" not in logs  # nor the content
+
+    # The counts: one refused, the others sent.
+    resend.calls.clear()
+    result = BulkEmailService().send_to_each(
+        "test",
+        [admin, *members],
+        lambda mail, user: mail.send_theme_poll_created_email(
+            to_email=user.email, to_name="Toto Durand", poll_title="T", poll_question="Quelle date ?"
+        ),
+    )
+    assert (result.failed, result.sent) == (1, MEMBERS)
+    assert "Quelle date ?" not in caplog.text  # nor the content
 
 
 def test_a_failed_batch_is_retried_once_with_the_same_key(db, resend):
@@ -119,7 +115,7 @@ def test_a_failed_batch_is_retried_once_with_the_same_key(db, resend):
     result = BulkEmailService().send_to_each(
         "test",
         users,
-        lambda mail, user: mail.send_poll_created_email(
+        lambda mail, user: mail.send_theme_poll_created_email(
             to_email=user.email, to_name="Toto Durand", poll_title="T", poll_question="Q"
         ),
     )
@@ -138,7 +134,7 @@ def test_a_batch_down_twice_does_not_stop_the_next_batches(db, resend, caplog):
         result = BulkEmailService().send_to_each(
             "test",
             users,
-            lambda mail, user: mail.send_poll_created_email(
+            lambda mail, user: mail.send_theme_poll_created_email(
                 to_email=user.email, to_name="Toto Durand", poll_title="T", poll_question="Q"
             ),
         )
@@ -155,7 +151,7 @@ def test_a_template_error_skips_only_that_recipient(db, resend):
     def compose(mail, user):
         if user is users[1]:
             raise RuntimeError("broken template")
-        mail.send_poll_created_email(to_email=user.email, to_name="T", poll_title="T", poll_question="Q")
+        mail.send_theme_poll_created_email(to_email=user.email, to_name="T", poll_title="T", poll_question="Q")
 
     result = BulkEmailService().send_to_each("test", users, compose)
 
@@ -172,7 +168,7 @@ def test_no_call_without_api_key(db, resend, monkeypatch):
     result = BulkEmailService().send_to_each(
         "test",
         users,
-        lambda mail, user: mail.send_poll_created_email(
+        lambda mail, user: mail.send_theme_poll_created_email(
             to_email=user.email, to_name="T", poll_title="T", poll_question="Q"
         ),
     )
@@ -231,7 +227,7 @@ def test_grouped_mail_skips_addresses_outside_the_list(client, db, resend, allow
     others = [make_user(db, role="member") for _ in range(5)]  # @example.com
 
     with caplog.at_level(logging.INFO):
-        response = client.post("/api/v1/polls", json=poll_payload(), headers=auth_headers(admin))
+        response = client.post(GROUPED_ROUTE, json=window_payload(), headers=auth_headers(admin))
 
     assert response.status_code == 200, response.text
     assert sorted(resend.recipients) == sorted([admin.email, tester.email])
@@ -281,7 +277,7 @@ def test_production_ignores_the_variable(db, resend, allow_only, environment):
     result = BulkEmailService().send_to_each(
         "test",
         users,
-        lambda mail, user: mail.send_poll_created_email(
+        lambda mail, user: mail.send_theme_poll_created_email(
             to_email=user.email, to_name="T", poll_title="T", poll_question="Q"
         ),
     )

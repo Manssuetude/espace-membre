@@ -37,6 +37,8 @@ The Locations API manages physical and virtual locations used for sessions. Loca
 
 ## Location CRUD Operations
 
+> **EM-026 (étape séances) :** la création, la modification et la suppression des salles ne sont plus dans l'EM : elles se font dans l'écran Paramètres de l'Espace Bureau (EB-030). L'EM garde la lecture.
+
 Base URL: `/api/v1/locations`
 
 ### 1. Get All Locations
@@ -133,163 +135,6 @@ Get detailed information about a specific location.
   "message": "Location not found"
 }
 ```
-
----
-
-### 3. Create Location
-
-**POST** `/api/v1/locations`
-
-Create a new location. Only admins can create locations.
-
-**Access**: Admin or Super Admin only
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Request Body**:
-```json
-{
-  "name": "Main Conference Room",
-  "address": "123 Main Street, Paris, France",
-  "instructions": "Enter through the main door, take elevator to 3rd floor",
-  "googlePlaceId": "ChIJN1t_tDeuEmsRUsoyG83frY4"
-}
-```
-
-**Field Descriptions**:
-- `name` (optional): Location name/identifier
-- `address` (required): Physical address of the location
-- `instructions` (optional): Additional instructions for finding the location
-- `googlePlaceId` (optional): Google Places API place ID for integration
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "name": "Main Conference Room",
-    "address": "123 Main Street, Paris, France",
-    "instructions": "Enter through the main door, take elevator to 3rd floor",
-    "googlePlaceId": "ChIJN1t_tDeuEmsRUsoyG83frY4",
-    "createdAt": "2024-12-10T10:00:00Z",
-    "updatedAt": "2024-12-10T10:00:00Z"
-  },
-  "message": "Lieu créé avec succès"
-}
-```
-
-**Google Places Integration**:
-- `googlePlaceId` links location to Google Places
-- Enables map integration, directions, and place details
-- Can be obtained from Google Places API search
-
----
-
-### 4. Update Location
-
-**PATCH** `/api/v1/locations/{location_id}`
-
-Update an existing location. Only admins can update locations.
-
-**Access**: Admin or Super Admin only
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Path Parameters**:
-- `location_id` (UUID): The ID of the location to update
-
-**Request Body**: All fields optional
-```json
-{
-  "name": "Updated Conference Room",
-  "address": "456 New Street, Paris, France",
-  "instructions": "Updated instructions",
-  "googlePlaceId": "ChIJNewPlaceId123"
-}
-```
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "name": "Updated Conference Room",
-    "address": "456 New Street, Paris, France",
-    "instructions": "Updated instructions",
-    "googlePlaceId": "ChIJNewPlaceId123",
-    "createdAt": "2024-12-10T10:00:00Z",
-    "updatedAt": "2024-12-10T15:30:00Z"
-  },
-  "message": "Lieu mis à jour avec succès"
-}
-```
-
-**Error Responses**:
-
-- **404 Not Found**:
-```json
-{
-  "success": false,
-  "message": "Location not found"
-}
-```
-
----
-
-### 5. Delete Location
-
-**DELETE** `/api/v1/locations/{location_id}`
-
-Permanently delete a location. Only admins can delete locations. Locations cannot be deleted if they are used by any sessions.
-
-**Access**: Admin or Super Admin only
-
-**Headers**:
-```
-Authorization: Bearer <admin_access_token>
-```
-
-**Path Parameters**:
-- `location_id` (UUID): The ID of the location to delete
-
-**Success Response** (200):
-```json
-{
-  "success": true,
-  "message": "Lieu supprimé avec succès"
-}
-```
-
-**Error Responses**:
-
-- **404 Not Found**:
-```json
-{
-  "success": false,
-  "message": "Location not found"
-}
-```
-
-- **400 Bad Request** - Location in use:
-```json
-{
-  "success": false,
-  "message": "Cannot delete location that is used by active sessions"
-}
-```
-
-**Business Logic**:
-- Checks if location is referenced by any sessions
-- Prevents deletion if location is in use
-- Protects data integrity by preventing orphaned session references
 
 ---
 
@@ -607,9 +452,6 @@ curl -X GET "http://localhost:8000/api/v1/locations?search=123 Main"
 |----------|--------|--------|-------------|
 | `/locations` | GET | Public | List locations (paginated, searchable) |
 | `/locations/{id}` | GET | Public | Get location by ID |
-| `/locations` | POST | Admin | Create location |
-| `/locations/{id}` | PATCH | Admin | Update location |
-| `/locations/{id}` | DELETE | Admin | Delete location (if not in use) |
 
 ---
 

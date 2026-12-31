@@ -87,34 +87,6 @@ const AdminSidebar = ({ isOpen, onClose }: AdminSidebarProps) => {
                 {/* Activités - section repliable */}
                 <CollapsibleSection title="Activités" icon="fa-calendar-check">
                   <NavLink
-                    to="/admin/sessions"
-                    onClick={onClose}
-                    className={({ isActive }) =>
-                      `flex items-center px-4 py-2 rounded-lg transition-all text-sm ${
-                        isActive
-                          ? "text-white bg-gradient-to-r from-primary to-red-500 font-medium shadow-lg shadow-red-500/30"
-                          : "text-gray-300 hover:text-white hover:bg-gray-700/50"
-                      }`
-                    }
-                  >
-                    <i className="fa-solid fa-calendar-days w-4 mr-2"></i>
-                    Sessions
-                  </NavLink>
-                  <NavLink
-                    to="/admin/sondages"
-                    onClick={onClose}
-                    className={({ isActive }) =>
-                      `flex items-center px-4 py-2 rounded-lg transition-all text-sm ${
-                        isActive
-                          ? "text-white bg-gradient-to-r from-primary to-red-500 font-medium shadow-lg shadow-red-500/30"
-                          : "text-gray-300 hover:text-white hover:bg-gray-700/50"
-                      }`
-                    }
-                  >
-                    <i className="fa-solid fa-square-poll-vertical w-4 mr-2"></i>
-                    Sondages
-                  </NavLink>
-                  <NavLink
                     to="/admin/questionnaires"
                     onClick={onClose}
                     className={({ isActive }) =>

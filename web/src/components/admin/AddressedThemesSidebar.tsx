@@ -1,5 +1,3 @@
-import { Link } from "react-router-dom";
-
 interface AddressedTheme {
   title: string;
   lastSession: string;
@@ -49,13 +47,6 @@ const AddressedThemesSidebar = ({ themes }: AddressedThemesSidebarProps) => {
                   </span>
                 )}
               </div>
-              <Link
-                to={`/admin/sessions?search=${encodeURIComponent(theme.title)}`}
-                className="w-full px-3 sm:px-4 py-2 bg-gradient-to-r from-accent to-blue-600 text-white rounded-lg hover:shadow-lg transition-all text-xs sm:text-sm font-medium flex items-center justify-center"
-              >
-                <i className="fa-solid fa-eye mr-2"></i>
-                Voir sessions
-              </Link>
             </div>
           ))
         )}

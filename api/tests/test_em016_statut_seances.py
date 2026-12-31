@@ -223,13 +223,9 @@ def test_attendance_and_guest_paths_no_longer_write_the_counters(client, db):
     session = make_session(db, now_paris().date() - timedelta(days=1), time(19, 0), time(21, 0))
     before = stored(db, session)
 
-    # v1 admin marks a member present (creates the registration).
-    marked = client.post(
-        f"/api/v1/sessions/{session.id}/attendance/{member.id}",
-        json={"attended": True},
-        headers=auth_headers(admin),
-    )
-    assert marked.status_code == 200, marked.text
+    # A member registered (the v1 admin entry of presences left the EM with EM-026).
+    db.add(SessionRegistration(session_id=session.id, user_id=member.id))
+    db.commit()
     # A guest is added to the session (invitation path).
     assert InviteService(db).add_session_to_guest(str(guest.id), str(session.id)) is True
 
@@ -238,8 +234,7 @@ def test_attendance_and_guest_paths_no_longer_write_the_counters(client, db):
 
     detail = client.get(f"/api/v1/sessions/{session.id}", headers=auth_headers(admin)).json()["data"]
     assert detail["registered"] == 2
-    # EM-017: presences are read in session_attendances; the v1 admin still writes
-    # session_registrations.attended, which no longer counts.
+    # EM-017: presences are read in session_attendances only.
     assert detail["attendanceRate"] is None
     record_attendance(session, member)  # as the EB or the QR scan does
     detail = client.get(f"/api/v1/sessions/{session.id}", headers=auth_headers(admin)).json()["data"]

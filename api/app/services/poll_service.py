@@ -1,22 +1,18 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_, func, text
-from typing import Optional, List
-from datetime import datetime, date, timezone, timedelta
-from app.services.bulk_email_service import BulkEmailService
+from typing import Optional
+from datetime import date, timedelta
 
-from app.models.poll import Poll, PollQuestion, PollOption, PollVote
+from app.models.poll import Poll, PollQuestion, PollVote
 from app.models.user import User
-from app.models.session import SessionRegistration, Session
+from app.models.session import Session
 from app.schemas.poll import (
-    CreatePollRequest,
-    UpdatePollRequest,
     PollResponse,
     PollDetailResponse,
     PollQuestionResponse,
     PollOptionResponse,
     VoteRequest,
     VoteResponse,
-    SingleVoteRequest,
     SingleVoteResponse
 )
 from app.schemas.common import PaginatedResponse
@@ -311,106 +307,6 @@ class PollService:
         # Polls are always anonymous (EM-019): never the list of voters, whoever asks.
         return self._poll_to_dict(poll, include_details=True, include_voters=False, user_id=user_id)
     
-    def create_poll(self, data: CreatePollRequest) -> PollResponse:
-        """Create a new poll with multiple questions and their options"""
-        poll = Poll(
-            title=data.title,
-            description=data.description,
-            results_visibility=data.resultsVisibility,
-            anonymous=data.anonymous,
-            start_date=data.startDate,
-            end_date=data.endDate,
-            session_id=data.sessionId,
-            status="active"
-        )
-        self.db.add(poll)
-        self.db.flush()  # Get poll ID
-        
-        # Create questions with their options
-        colors = ["primary", "accent", "secondary", "success"]
-        for question_idx, question_data in enumerate(data.questions):
-            question = PollQuestion(
-                poll_id=poll.id,
-                question=question_data.question,
-                description=question_data.description,
-                single_response=question_data.singleResponse,
-                order_index=question_idx
-            )
-            self.db.add(question)
-            self.db.flush()  # Get question ID
-            
-            # Create options for this question
-            for option_idx, option_data in enumerate(question_data.options):
-                option = PollOption(
-                    question_id=question.id,
-                    label=option_data.label,
-                    color=option_data.color or colors[option_idx % len(colors)],
-                    order_index=option_idx
-                )
-                self.db.add(option)
-        
-        self.db.commit()
-        self.db.refresh(poll)
-        
-        # Invalidate caches
-        self._invalidate_cache()
-        
-        # Send email notifications to all active members, in batches (EM-012)
-        from app.models.user import User
-        active_users = self.db.query(User).filter(
-            User.status == "active",
-            User.role != "guest"
-        ).all()
-        
-        end_date_str = None
-        if poll.end_date:
-            end_date_str = poll.end_date.strftime("%d/%m/%Y")
-        
-        # Use first question for email notification
-        first_question_text = data.questions[0].question if data.questions else "Nouveau sondage"
-        
-        BulkEmailService().send_to_each(
-            "poll_created",
-            active_users,
-            lambda mail, user: mail.send_poll_created_email(
-                to_email=user.email,
-                to_name=f"{user.first_name} {user.last_name}",
-                poll_title=poll.title,
-                poll_question=first_question_text,
-                end_date=end_date_str
-            ),
-        )
-        
-        return self._poll_to_dict(poll, include_details=True)
-    
-    def update_poll(
-        self,
-        poll_id: str,
-        data: UpdatePollRequest
-    ) -> Optional[PollResponse]:
-        """Update poll"""
-        poll = self.db.query(Poll).filter(Poll.id == poll_id).first()
-        if not poll:
-            return None
-        
-        if data.title is not None:
-            poll.title = data.title
-        if data.description is not None:
-            poll.description = data.description
-        if data.status is not None:
-            poll.status = data.status
-        if data.resultsVisibility is not None:
-            poll.results_visibility = data.resultsVisibility
-        if data.endDate is not None:
-            poll.end_date = data.endDate
-        
-        poll.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(poll)
-        self._invalidate_cache()
-        
-        return self._poll_to_dict(poll, include_details=True)
-    
     # A member has one week to answer a poll without an end date (EM-019).
     ANSWER_WINDOW = timedelta(days=7)
 
@@ -497,128 +393,6 @@ class PollService:
         self._invalidate_cache()
         return VoteResponse(message="Votes enregistrés avec succès", pollId=str(poll.id), votes=responses)
 
-    def close_poll(self, poll_id: str) -> Optional[PollResponse]:
-        """Close a poll by setting status to completed"""
-        poll = self.db.query(Poll).filter(Poll.id == poll_id).first()
-        if not poll:
-            return None
-        
-        poll.status = "completed"
-        poll.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(poll)
-        self._invalidate_cache()
-        
-        return self._poll_to_dict(poll, include_details=True)
-    
-    def delete_poll(self, poll_id: str) -> bool:
-        """Delete poll"""
-        poll = self.db.query(Poll).filter(Poll.id == poll_id).first()
-        if not poll:
-            return False
-        
-        self.db.delete(poll)
-        self.db.commit()
-        self._invalidate_cache()
-        return True
-    
-    def send_poll_reminders(
-        self,
-        poll_id: str,
-        session_only: bool = False
-    ) -> dict:
-        """
-        Send reminder emails to members who haven't voted on a poll.
-        
-        Args:
-            poll_id: Poll ID
-            session_only: If True and poll is linked to a session, only notify registered users
-        
-        Returns:
-            dict with counts of emails sent
-        """
-        poll = self.db.query(Poll).filter(Poll.id == poll_id).first()
-        if not poll:
-            raise ValueError("Poll not found")
-        
-        if poll.status != "active":
-            raise ValueError("Can only send reminders for active polls")
-        
-        # Get users who have voted
-        from sqlalchemy import and_
-        from app.models.user import User
-        from app.models.session import SessionRegistration
-        
-        voted_votes = self.db.query(PollVote.user_id).filter(
-            PollVote.poll_id == poll_id
-        ).distinct().all()
-        voted_user_ids = {str(v[0]) for v in voted_votes}
-        
-        # Determine target users
-        if session_only and poll.session_id:
-            # Only notify users registered for the session who haven't voted
-            registrations = self.db.query(SessionRegistration).filter(
-                SessionRegistration.session_id == poll.session_id
-            ).all()
-            registered_user_ids = {str(reg.user_id) for reg in registrations}
-            target_user_ids = registered_user_ids - voted_user_ids
-            
-            if not target_user_ids:
-                target_users = []
-            else:
-                target_users = self.db.query(User).filter(
-                    and_(
-                        User.id.in_(list(target_user_ids)),
-                        User.status == "active",
-                        User.role != "guest"
-                    )
-                ).all()
-        else:
-            # Notify all active users who haven't voted
-            if voted_user_ids:
-                target_users = self.db.query(User).filter(
-                    and_(
-                        User.status == "active",
-                        User.role != "guest",
-                        ~User.id.in_(list(voted_user_ids))
-                    )
-                ).all()
-            else:
-                # No one has voted yet, notify all active users
-                target_users = self.db.query(User).filter(
-                    and_(
-                        User.status == "active",
-                        User.role != "guest"
-                    )
-                ).all()
-        
-        # Send reminder emails, in batches (EM-012)
-        
-        end_date_str = None
-        if poll.end_date:
-            end_date_str = poll.end_date.strftime("%d/%m/%Y")
-        
-        # Use first question for email notification
-        first_question_text = poll.questions[0].question if poll.questions else "Nouveau sondage"
-        
-        sent = BulkEmailService().send_to_each(
-            "poll_reminder",
-            target_users,
-            lambda mail, user: mail.send_poll_reminder_email(
-                to_email=user.email,
-                to_name=f"{user.first_name} {user.last_name}",
-                poll_title=poll.title,
-                poll_question=first_question_text,
-                end_date=end_date_str
-            ),
-        )
-        
-        return {
-            "emailsSent": sent.sent,
-            "emailsFailed": sent.failed,
-            "totalTargeted": len(target_users)
-        }
-    
     def _poll_to_dict(self, poll: Poll, include_details: bool = False, include_voters: bool = False, user_id: Optional[str] = None, respect_results_visibility: bool = False) -> PollResponse:
         """Convert Poll model to PollResponse
         
