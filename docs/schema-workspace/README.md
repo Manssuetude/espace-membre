@@ -210,6 +210,13 @@ EM (commissions qui ont la capacité).
   choix du créateur ; le membre le voit avant de répondre. Défaut true :
   les questionnaires existants passent à true
 
+**award_categories** : Awards : catégories. Écrite par : EB.
+
+- **edition_year** (integer) : Édition du prix : même année que
+  award_settings.edition_year de cette édition. Index. Les prix
+  existants passent à 2026. Nominations et vote : édition en cours
+  seulement ; palmarès et trophées : toutes les éditions
+
 ### Nouvelles tables
 
 **member_consents** : Historique des consentements. Écrite par : EM. Lue
@@ -473,7 +480,7 @@ poll_questions, poll_options, poll_votes, questionnaire_questions,
 questionnaire_options, questionnaire_responses,
 questionnaire_answers, themes, theme_proposal_windows, books,
 book_requests, book_loans, book_wishlist_items, book_notifications,
-award_categories, award_nominations, award_candidates, award_votes,
+award_nominations, award_candidates, award_votes,
 award_settings, award_winners, user_award_wins, alembic_version,
 sessions.
 

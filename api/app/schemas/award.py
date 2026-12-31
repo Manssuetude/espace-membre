@@ -95,6 +95,8 @@ class CeremonySessionInfo(BaseModel):
 
 class CategoryResponse(BaseModel):
     id: str
+    # Edition of the prize: the year of award_settings.edition_year when it was created.
+    editionYear: int = Field(..., alias="edition_year")
     name: Optional[str] = None
     description: Optional[str] = None
     icon: Optional[str] = None
@@ -213,3 +215,21 @@ class CeremonyCategoryItem(BaseModel):
 
     class Config:
         populate_by_name = True
+
+
+class PalmaresWinner(BaseModel):
+    id: str
+    name: str
+    avatarUrl: Optional[str] = None
+
+
+class PalmaresCategory(BaseModel):
+    """A published prize of any edition, for the palmarès (no score, no vote count)."""
+    id: str
+    editionYear: int
+    name: str
+    description: Optional[str] = None
+    icon: Optional[str] = None
+    targetType: str
+    isCoWinner: bool = False
+    winners: List[PalmaresWinner] = Field(default_factory=list)

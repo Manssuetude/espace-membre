@@ -39,6 +39,7 @@ public,feedbacks,"Existante, modifiée",response,text,Non,,,,Réponse du Bureau,
 public,feedbacks,"Existante, modifiée",responded_by,uuid,Non,,FK,public.users.id,Qui a répondu,Non,"EM (envoi), EB (traitement)"
 public,feedbacks,"Existante, modifiée",responded_at,timestamptz,Non,,,,Date de la réponse,Non,"EM (envoi), EB (traitement)"
 public,questionnaires,"Existante, modifiée",is_anonymous,boolean,Oui,true,,,"Réponses anonymes ou nominatives, au choix du créateur ; le membre le voit avant de répondre. Les questionnaires existants passent à true",Non,EB
+public,award_categories,"Existante, modifiée",edition_year,integer,Oui,,INDEX,,"Édition du prix : même année que award_settings.edition_year de cette édition. Les prix existants passent à 2026. Nominations et vote : édition en cours seulement ; palmarès et trophées : toutes les éditions",Non,EB
 public,member_consents,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EM
 public,member_consents,Nouvelle,user_id,uuid,Oui,,"FK, ON DELETE CASCADE",public.users.id,Membre,Non,EM
 public,member_consents,Nouvelle,consent_type,text,Oui,,"CHECK IN ('image_rights','terms_privacy')",,Droit à l'image ou CGU et confidentialité,Non,EM

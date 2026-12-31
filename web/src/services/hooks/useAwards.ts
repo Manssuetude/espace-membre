@@ -21,6 +21,15 @@ export const useAwardCategories = () => {
   });
 };
 
+// Palmarès of every edition (the nominations and the vote only show the edition in progress).
+export const useAwardPalmares = () => {
+  return useQuery({
+    queryKey: queryKeys.awardPalmares,
+    queryFn: () => awardsApi.getPalmares(),
+    select: (response) => response.data,
+  });
+};
+
 export const useIsAwardManager = (options?: { enabled?: boolean }) => {
   return useQuery({
     queryKey: queryKeys.awardIsManager,

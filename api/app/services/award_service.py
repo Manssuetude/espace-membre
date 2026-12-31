@@ -17,6 +17,8 @@ from app.schemas.award import (
     CreateCategoryRequest,
     UpdateCategoryRequest,
     CategoryResponse,
+    PalmaresCategory,
+    PalmaresWinner,
     CeremonySessionInfo,
     AwardSettingsResponse,
     UpdateAwardSettingsRequest,
@@ -57,8 +59,14 @@ class AwardService:
     # Internal helpers
     # ------------------------------------------------------------------
 
+    def _current_categories(self):
+        """Categories of the edition in progress: same edition_year as award_settings. Every
+        action of the EM (nominations, vote, management, ceremony) works on these only; past
+        editions are read in the palmarès (get_palmares)."""
+        return self.db.query(AwardCategory).filter(AwardCategory.edition_year == self._get_settings().edition_year)
+
     def _get_category_or_404(self, category_id: str) -> AwardCategory:
-        category = self.db.query(AwardCategory).filter(AwardCategory.id == category_id).first()
+        category = self._current_categories().filter(AwardCategory.id == category_id).first()
         if not category:
             raise NotFoundException("Catégorie introuvable")
         return category
@@ -149,14 +157,14 @@ class AwardService:
             return "vote"
         if not settings.vote_end_at:
             return "vote"
-        has_published = self.db.query(AwardCategory.id).filter(AwardCategory.results_published_at.isnot(None)).first() is not None
+        has_published = self._current_categories().filter(AwardCategory.results_published_at.isnot(None)).first() is not None
         return "published" if has_published else "ceremony_pending"
 
     def _sync_commission_candidates(self) -> None:
         """Commission categories have no member proposals: every active commission is nominated
         automatically. Keeps their shortlist equal to the active commissions until the first vote
         (or published results) freezes it, so commissions created/archived mid-cycle are followed."""
-        categories = self.db.query(AwardCategory).filter(
+        categories = self._current_categories().filter(
             AwardCategory.target_type == "commission",
             AwardCategory.results_published_at.is_(None),
         ).all()
@@ -323,6 +331,7 @@ class AwardService:
 
         return CategoryResponse(
             id=str(category.id),
+            editionYear=category.edition_year,
             name=name_out,
             description=description_out,
             icon=icon_out,
@@ -354,7 +363,7 @@ class AwardService:
         settings = self._get_settings()
         now = datetime.utcnow()
         edition_phase = self._compute_edition_phase(settings, now)
-        categories = self.db.query(AwardCategory).order_by(AwardCategory.order_index, AwardCategory.created_at).all()
+        categories = self._current_categories().order_by(AwardCategory.order_index, AwardCategory.created_at).all()
         if not include_hidden:
             categories = [c for c in categories if not self._is_category_hidden_from_members(c, settings, now)]
         return [
@@ -364,7 +373,7 @@ class AwardService:
 
     def get_category(self, category_id: str, user_id: Optional[str] = None, is_manager: bool = False, include_hidden: bool = False) -> Optional[CategoryResponse]:
         self._sync_commission_candidates()
-        category = self.db.query(AwardCategory).filter(AwardCategory.id == category_id).first()
+        category = self._current_categories().filter(AwardCategory.id == category_id).first()
         if not category:
             return None
         settings = self._get_settings()
@@ -373,8 +382,44 @@ class AwardService:
             return None
         return self._category_to_response(category, user_id=user_id, is_manager=is_manager, now=now)
 
+    def get_palmares(self) -> List[PalmaresCategory]:
+        """Published prizes of every edition, the most recent first, with their year and
+        winners (no score). The nominations and the vote only show the edition in progress."""
+        categories = (
+            self.db.query(AwardCategory)
+            .filter(AwardCategory.results_published_at.isnot(None))
+            .order_by(
+                AwardCategory.edition_year.desc(),
+                func.coalesce(AwardCategory.ceremony_order, AwardCategory.order_index),
+                AwardCategory.created_at,
+            )
+            .all()
+        )
+        return [self._palmares_item(category) for category in categories]
+
+    def _palmares_item(self, category: AwardCategory) -> PalmaresCategory:
+        rows = self.db.query(AwardWinner).options(
+            joinedload(AwardWinner.candidate).joinedload(AwardCandidate.nominated_user),
+            joinedload(AwardWinner.candidate).joinedload(AwardCandidate.nominated_commission),
+        ).filter(AwardWinner.category_id == category.id).all()
+        winners = []
+        for row in rows:
+            name, avatar = self._nominee_display(row.candidate.nominated_user, row.candidate.nominated_commission)
+            winners.append(PalmaresWinner(id=str(row.candidate.id), name=name, avatarUrl=avatar))
+        return PalmaresCategory(
+            id=str(category.id),
+            editionYear=category.edition_year,
+            name=category.name,
+            description=category.description,
+            icon=category.icon,
+            targetType=category.target_type,
+            isCoWinner=len(winners) > 1,
+            winners=winners,
+        )
+
     def create_category(self, data: CreateCategoryRequest) -> CategoryResponse:
         category = AwardCategory(
+            edition_year=self._get_settings().edition_year,
             name=data.name,
             description=data.description,
             icon=data.icon,
@@ -427,20 +472,24 @@ class AwardService:
     def get_participation(self) -> dict:
         """Distinct people who nominated / voted, per category and overall (a total is not a sum:
         one member usually acts in several categories)."""
+        category_ids = [c.id for c in self._current_categories().with_entities(AwardCategory.id).all()]
         nominators = dict(
             self.db.query(AwardNomination.category_id, func.count(func.distinct(AwardNomination.proposed_by_user_id)))
+            .filter(AwardNomination.category_id.in_(category_ids))
             .group_by(AwardNomination.category_id)
             .all()
         )
         voters = dict(
             self.db.query(AwardVote.category_id, func.count(func.distinct(AwardVote.voter_user_id)))
+            .filter(AwardVote.category_id.in_(category_ids))
             .group_by(AwardVote.category_id)
             .all()
         )
-        category_ids = [c.id for c in self.db.query(AwardCategory.id).all()]
         return {
-            "totalNominators": self.db.query(func.count(func.distinct(AwardNomination.proposed_by_user_id))).scalar() or 0,
-            "totalVoters": self.db.query(func.count(func.distinct(AwardVote.voter_user_id))).scalar() or 0,
+            "totalNominators": self.db.query(func.count(func.distinct(AwardNomination.proposed_by_user_id)))
+            .filter(AwardNomination.category_id.in_(category_ids)).scalar() or 0,
+            "totalVoters": self.db.query(func.count(func.distinct(AwardVote.voter_user_id)))
+            .filter(AwardVote.category_id.in_(category_ids)).scalar() or 0,
             "activeMembers": self.db.query(User).filter(User.status == "active", User.role != "guest").count(),
             "perCategory": {
                 str(cid): {"nominators": nominators.get(cid, 0), "voters": voters.get(cid, 0)} for cid in category_ids
@@ -454,7 +503,7 @@ class AwardService:
         if settings.nomination_start_at <= settings.teasing_start_at:
             raise BadRequestException("Le début des nominations doit être après le début du teasing")
 
-        categories = self.db.query(AwardCategory).order_by(AwardCategory.order_index).all()
+        categories = self._current_categories().order_by(AwardCategory.order_index).all()
         n = len(categories)
         if n == 0:
             return {"updatedCount": 0}
@@ -563,7 +612,7 @@ class AwardService:
         return [NominationStatItem(**item) for item in items]
 
     def close_all_nominations(self) -> dict:
-        categories = self.db.query(AwardCategory).filter(AwardCategory.nominations_open.is_(True)).all()
+        categories = self._current_categories().filter(AwardCategory.nominations_open.is_(True)).all()
         for category in categories:
             category.nominations_open = False
         self.db.commit()
@@ -580,7 +629,7 @@ class AwardService:
         return self._category_to_response(category, is_manager=True)
 
     def reopen_all_nominations(self) -> dict:
-        categories = self.db.query(AwardCategory).filter(AwardCategory.nominations_open.is_(False)).all()
+        categories = self._current_categories().filter(AwardCategory.nominations_open.is_(False)).all()
         reopened = []
         for category in categories:
             if not self._has_locked_shortlist(category):
@@ -675,7 +724,7 @@ class AwardService:
     # ------------------------------------------------------------------
 
     def _categories_awaiting_ceremony(self, settings: AwardSettings, now: datetime) -> List[AwardCategory]:
-        categories = self.db.query(AwardCategory).all()
+        categories = self._current_categories().all()
         return [c for c in categories if self._compute_status(c, settings, now) == "awaiting_ceremony"]
 
     def get_ceremony_preparation(self) -> List[PreparationCategoryItem]:
@@ -727,11 +776,11 @@ class AwardService:
         now = datetime.utcnow()
 
         for index, category_id in enumerate(data.order):
-            category = self.db.query(AwardCategory).filter(AwardCategory.id == category_id).first()
+            category = self._current_categories().filter(AwardCategory.id == category_id).first()
             if category:
                 category.ceremony_order = index
 
-        categories = self.db.query(AwardCategory).filter(AwardCategory.id.in_(data.order)).all()
+        categories = self._current_categories().filter(AwardCategory.id.in_(data.order)).all()
         for category in categories:
             if self._compute_status(category, settings, now) != "awaiting_ceremony":
                 continue
@@ -836,7 +885,7 @@ class AwardService:
                     UserAwardService(self.db).record_win(
                         award_name=category.name,
                         award_icon=category.icon,
-                        year=settings.edition_year,
+                        year=category.edition_year,
                         user_id=str(candidate.nominated_user_id) if candidate.nominated_user_id else None,
                         commission_id=str(candidate.nominated_commission_id) if candidate.nominated_commission_id else None,
                         is_co_winner=is_co_winner,
@@ -863,22 +912,27 @@ class AwardService:
         """Wipes all nominations, candidates, votes and recorded winners, and resets every category
         and the global settings' timers to their initial state. Keeps edition_year, ceremony_session_id
         and email_mode (event configuration, not test state). Destructive and irreversible - super admin only."""
-        votes_deleted = self.db.query(AwardVote).delete()
-        winners_deleted = self.db.query(AwardWinner).delete()
-        candidates_deleted = self.db.query(AwardCandidate).delete()
-        nominations_deleted = self.db.query(AwardNomination).delete()
+        # Only the edition in progress: the palmarès of the past editions is kept.
+        category_ids = [row[0] for row in self._current_categories().with_entities(AwardCategory.id).all()]
+        in_edition = {"synchronize_session": False}
+        votes_deleted = self.db.query(AwardVote).filter(AwardVote.category_id.in_(category_ids)).delete(**in_edition)
+        winners_deleted = self.db.query(AwardWinner).filter(AwardWinner.category_id.in_(category_ids)).delete(**in_edition)
+        candidates_deleted = self.db.query(AwardCandidate).filter(AwardCandidate.category_id.in_(category_ids)).delete(**in_edition)
+        nominations_deleted = self.db.query(AwardNomination).filter(AwardNomination.category_id.in_(category_ids)).delete(**in_edition)
 
         # Also clear any award wins this reset produced (matched by name, since UserAwardWin
         # is a permanent table decoupled from AwardCategory on purpose - real wins from a
         # completed event would use the same category names, so only wipe when re-testing).
-        category_names = [row[0] for row in self.db.query(AwardCategory.name).all()]
+        settings_row = self._get_settings()
+        category_names = [row[0] for row in self._current_categories().with_entities(AwardCategory.name).all()]
         wins_deleted = 0
         if category_names:
             wins_deleted = self.db.query(UserAwardWin).filter(
-                UserAwardWin.award_name.in_(category_names)
+                UserAwardWin.award_name.in_(category_names),
+                UserAwardWin.year == settings_row.edition_year,
             ).delete(synchronize_session=False)
 
-        self.db.query(AwardCategory).update({
+        self._current_categories().update({
             "nominations_open": True,
             "results_published_at": None,
             "ceremony_order": None,
@@ -992,10 +1046,10 @@ class AwardService:
         if phase == "not_started":
             return None
 
-        total_categories = self.db.query(AwardCategory).count()
+        total_categories = self._current_categories().count()
 
         if phase == "published":
-            latest_pub = self.db.query(func.max(AwardCategory.results_published_at)).scalar()
+            latest_pub = self._current_categories().with_entities(func.max(AwardCategory.results_published_at)).scalar()
             if latest_pub and (now - latest_pub) > timedelta(days=30):
                 return None
             return {
@@ -1005,7 +1059,7 @@ class AwardService:
             }
 
         if phase == "teasing":
-            latest_revealed = self.db.query(AwardCategory).filter(
+            latest_revealed = self._current_categories().filter(
                 AwardCategory.reveal_at.isnot(None), AwardCategory.reveal_at <= now
             ).order_by(AwardCategory.reveal_at.desc()).first()
             return {
@@ -1157,7 +1211,7 @@ class AwardService:
         if settings.reminder_sent_at and settings.reminder_sent_at >= reminder_window_start:
             return {"sent": False, "reason": "reminder already sent for this window"}
 
-        categories = self.db.query(AwardCategory).all()
+        categories = self._current_categories().all()
         votable_category_ids = [c.id for c in categories if self._compute_status(c, settings, now) == "vote_open"]
         if not votable_category_ids:
             return {"sent": False, "reason": "no category currently open for voting"}

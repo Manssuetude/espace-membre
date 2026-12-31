@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   useAwardCategories,
   useAwardSettings,
+  useAwardPalmares,
   useNominate,
   useRemoveNomination,
   useVoteAward,
@@ -16,6 +17,7 @@ import SearchableDropdown from "../../components/SearchableDropdown";
 import AwardCountdown from "../../components/awards/AwardCountdown";
 import AwardProposeSheet from "../../components/awards/AwardProposeSheet";
 import AwardWinnerCard from "../../components/awards/AwardWinnerCard";
+import PastEditionsPalmares from "../../components/awards/PastEditionsPalmares";
 import { useAwardFont } from "../../components/awards/useAwardFont";
 import { parseApiDate, formatWindowDate } from "../../utils/awardWindow";
 import { AWARD_EDITION_PHASE_LABELS, AWARD_EDITION_STEP_INDEX, computeEditionPhase } from "../../utils/awardStatus";
@@ -41,6 +43,7 @@ const Awards = () => {
   useAwardFont();
   const { data: categories, isLoading } = useAwardCategories();
   const { data: settings } = useAwardSettings();
+  const { data: palmares } = useAwardPalmares();
   const { data: isManager } = useIsAwardManager();
   const { data: membersData } = useMembers({ status: "active", limit: 100 });
   const { data: commissionsData } = useCommissions({ status: "active", limit: 100 });
@@ -133,9 +136,12 @@ const Awards = () => {
   // ------------------------------------------------------------------
   if (phase === "not_started") {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 text-center">
-        <i className="fa-solid fa-trophy text-4xl text-gray-300 mb-3"></i>
-        <p className="text-gray-500">Les Awards arrivent bientôt.</p>
+      <div className="space-y-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 text-center">
+          <i className="fa-solid fa-trophy text-4xl text-gray-300 mb-3"></i>
+          <p className="text-gray-500">Les Awards arrivent bientôt.</p>
+        </div>
+        <PastEditionsPalmares prizes={palmares || []} currentYear={year} />
       </div>
     );
   }
@@ -558,6 +564,8 @@ const Awards = () => {
           </p>
         </>
       )}
+
+      <PastEditionsPalmares prizes={palmares || []} currentYear={year} />
     </div>
   );
 };

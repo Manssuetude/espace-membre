@@ -35,6 +35,7 @@ export interface AwardCandidate {
 
 export interface AwardCategory {
   id: string;
+  editionYear: number; // edition of the prize, same year as AwardSettings.editionYear
   name: string | null; // null while locked during teasing, for non-organizers
   description: string | null;
   icon: string | null;
@@ -177,4 +178,22 @@ export interface AwardParticipation {
   totalVoters: number;
   activeMembers: number;
   perCategory: Record<string, { nominators: number; voters: number }>;
+}
+
+// A published prize of any edition (GET /awards/palmares), most recent edition first.
+export interface PalmaresWinner {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+}
+
+export interface PalmaresCategory {
+  id: string;
+  editionYear: number;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  targetType: AwardTargetType;
+  isCoWinner: boolean;
+  winners: PalmaresWinner[];
 }
