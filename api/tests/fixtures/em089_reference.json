@@ -78,41 +78,6 @@
    "name": "delete_resource"
   },
   {
-   "path": "/api/v1/questionnaires",
-   "methods": [
-    "GET"
-   ],
-   "name": "list_questionnaires"
-  },
-  {
-   "path": "/api/v1/questionnaires",
-   "methods": [
-    "POST"
-   ],
-   "name": "create_questionnaire"
-  },
-  {
-   "path": "/api/v1/questionnaires/{questionnaire_id}",
-   "methods": [
-    "GET"
-   ],
-   "name": "get_questionnaire"
-  },
-  {
-   "path": "/api/v1/questionnaires/{questionnaire_id}",
-   "methods": [
-    "PATCH"
-   ],
-   "name": "update_questionnaire"
-  },
-  {
-   "path": "/api/v1/questionnaires/{questionnaire_id}",
-   "methods": [
-    "DELETE"
-   ],
-   "name": "delete_questionnaire"
-  },
-  {
    "path": "/api/v1/questionnaires/me/unanswered",
    "methods": [
     "GET"
@@ -139,20 +104,6 @@
     "POST"
    ],
    "name": "submit_my_questionnaire_answers"
-  },
-  {
-   "path": "/api/v1/questionnaires/{questionnaire_id}/responses",
-   "methods": [
-    "GET"
-   ],
-   "name": "list_questionnaire_responses"
-  },
-  {
-   "path": "/api/v1/questionnaires/{questionnaire_id}/responses/{user_id}",
-   "methods": [
-    "GET"
-   ],
-   "name": "get_questionnaire_response_detail"
   }
  ],
  "scenario": [

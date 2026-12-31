@@ -1,4 +1,4 @@
-"""Mails about feedback and questionnaires. Mixin of ResendEmailService (app/services/email_service.py), EM-086."""
+"""Mails about feedback (the questionnaire mail left with the questionnaires admin, EM-026). Mixin of ResendEmailService (app/services/email_service.py), EM-086."""
 from typing import Optional
 
 
@@ -29,33 +29,6 @@ class FeedbackQuestionnaireEmails:
             details=details,
             action_text="Voir les feedbacks",
             action_url="https://membre.manssuetude.com/feedbacks"
-        )
-        return self._send_email(
-            to_email=to_email,
-            to_name=to_name,
-            subject=subject,
-            html_content=html_content
-        )
-    
-    def send_questionnaire_published_email(
-        self,
-        to_email: str,
-        to_name: str,
-        questionnaire_title: str,
-        end_date: Optional[str] = None
-    ) -> bool:
-        """Send email when a questionnaire is published."""
-        end_date_text = f" jusqu'au {end_date}" if end_date else ""
-        subject = f"Nouveau questionnaire : {questionnaire_title} - {self.from_name}"
-        html_content = self._render_notification_template(
-            name=to_name,
-            title="Nouveau questionnaire",
-            message=f"Un nouveau questionnaire est disponible{end_date_text}. Merci de prendre quelques minutes pour le compléter.",
-            details={
-                "Titre": questionnaire_title
-            },
-            action_text="Répondre au questionnaire",
-            action_url="https://membre.manssuetude.com/questionnaires"
         )
         return self._send_email(
             to_email=to_email,

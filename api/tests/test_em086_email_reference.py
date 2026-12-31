@@ -19,8 +19,6 @@ CASES = {
     "otp": ("send_otp_email", {"otp_code": "123456"}),
     "feedback": ("send_feedback_created_email", {"subject_line": "Une idée", "category": "suggestion", "feedback_type": "idea", "rating": 4}),
     "feedback_no_rating": ("send_feedback_created_email", {"subject_line": "Une idée", "category": "suggestion", "feedback_type": "idea", "rating": None}),
-    "questionnaire": ("send_questionnaire_published_email", {"questionnaire_title": "Bilan", "end_date": "31/01/2027"}),
-    "questionnaire_no_end": ("send_questionnaire_published_email", {"questionnaire_title": "Bilan", "end_date": None}),
     "award_teasing": ("send_award_teasing_started_email", {"test_mode": False, "test_note": None}),
     "award_teasing_test": ("send_award_teasing_started_email", {"test_mode": True, "test_note": "Essai"}),
     "award_nominations": ("send_award_nominations_open_email", {"nomination_end_date": "10/02/2027", "test_mode": False, "test_note": None}),

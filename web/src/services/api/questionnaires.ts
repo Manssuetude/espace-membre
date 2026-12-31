@@ -2,9 +2,6 @@ import apiClient from "./client";
 import { ApiResponse } from "../../types/api";
 import {
   Questionnaire,
-  QuestionnaireListResponse,
-  CreateQuestionnaireRequest,
-  UpdateQuestionnaireRequest,
   QuestionnaireUnansweredListResponse,
   QuestionnaireMeResponse,
   QuestionnaireResponseWithAnswers,
@@ -12,70 +9,6 @@ import {
 } from "../../types/questionnaire";
 
 export const questionnairesApi = {
-  // Admin: list questionnaires
-  getQuestionnaires: async (params?: {
-    status?: "all" | "draft" | "published" | "closed";
-    page?: number;
-    limit?: number;
-  }): Promise<ApiResponse<QuestionnaireListResponse>> => {
-    const response = await apiClient.get("/api/v1/questionnaires", {
-      params,
-    });
-    return response.data;
-  },
-
-  // Admin: get questionnaire details
-  getQuestionnaire: async (id: string): Promise<ApiResponse<Questionnaire>> => {
-    const response = await apiClient.get(`/api/v1/questionnaires/${id}`);
-    return response.data;
-  },
-
-  // Admin: create questionnaire
-  createQuestionnaire: async (data: CreateQuestionnaireRequest): Promise<ApiResponse<Questionnaire>> => {
-    const response = await apiClient.post("/api/v1/questionnaires", data);
-    return response.data;
-  },
-
-  // Admin: update questionnaire metadata
-  updateQuestionnaire: async (id: string, data: UpdateQuestionnaireRequest): Promise<ApiResponse<Questionnaire>> => {
-    const response = await apiClient.patch(`/api/v1/questionnaires/${id}`, data);
-    return response.data;
-  },
-
-  // Admin: delete questionnaire
-  deleteQuestionnaire: async (id: string): Promise<ApiResponse<{ message: string }>> => {
-    const response = await apiClient.delete(`/api/v1/questionnaires/${id}`);
-    return response.data;
-  },
-
-  // Admin: list responses for a questionnaire (summary)
-  getQuestionnaireResponses: async (
-    id: string,
-    params?: { page?: number; limit?: number },
-  ): Promise<
-    ApiResponse<{
-      data: QuestionnaireResponseWithAnswers[];
-      total: number;
-      page: number;
-      limit: number;
-      totalPages: number;
-    }>
-  > => {
-    const response = await apiClient.get(`/api/v1/questionnaires/${id}/responses`, {
-      params,
-    });
-    return response.data;
-  },
-
-  // Admin: get detailed response for a specific user
-  getQuestionnaireUserResponse: async (
-    questionnaireId: string,
-    userId: string,
-  ): Promise<ApiResponse<QuestionnaireResponseWithAnswers>> => {
-    const response = await apiClient.get(`/api/v1/questionnaires/${questionnaireId}/responses/${userId}`);
-    return response.data;
-  },
-
   // Member: list unanswered questionnaires for current user
   getMyUnansweredQuestionnaires: async (params?: {
     page?: number;

@@ -375,6 +375,7 @@ groupés ne partent plus de l'EM.
 | Thèmes : fenêtre de propositions ouverte | Membres actifs | Retiré avec l'admin des thèmes (EM-026) : à envoyer depuis l'EB |
 | Thèmes : fenêtre de propositions fermée | Membres actifs | Retiré avec l'admin des thèmes (EM-026) : à envoyer depuis l'EB |
 | Thèmes : vote de thèmes créé | Membres actifs | Retiré avec l'admin des thèmes (EM-026) : à envoyer depuis l'EB |
+| Nouveau questionnaire | Membres actifs | Retiré avec la publication de l'admin des questionnaires (EM-026) : à envoyer depuis l'EB |
 
 Les autres mails automatiques des Awards (annonces des phases, rappel J-1) sont coupés par
 `AWARDS_CRON_EMAILS_ENABLED` (faux par défaut, EM-024). Côté EB, la liste est dans son README,

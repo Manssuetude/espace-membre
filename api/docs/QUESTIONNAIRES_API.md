@@ -1,404 +1,30 @@
 ## Questionnaires API Documentation
 
-> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter.
+Côté membre seulement depuis EM-026. L'Espace Bureau crée les questionnaires (publiés aussitôt),
+les clôture et en lit les résultats (`questionnaires`, `questionnaire_questions`,
+`questionnaire_options` : écrits par l'EB). L'EM garde les réponses des membres
+(`questionnaire_responses`, `questionnaire_answers`).
+
+Routes retirées avec l'admin v1 (EM-026) : `GET /questionnaires`, `POST /questionnaires`,
+`GET`, `PATCH` et `DELETE /questionnaires/{id}`, `GET /{id}/responses` et
+`GET /{id}/responses/{user_id}`. Le mail « Nouveau questionnaire » est parti avec la publication :
+voir « Mails suspendus » dans le README.
 
 Base URL: `/api/v1/questionnaires`
 
-All endpoints require authentication via Bearer token in the `Authorization` header.
+All endpoints require authentication via Bearer token in the `Authorization` header. Guests are refused.
 
-- **Admin**: `admin`, `super_admin`
-- **Member**: `member`
-- **Guest**: `guest`
-
-Every questionnaire returned (list, detail, member views) carries **`isAnonymous`** (boolean,
-`public.questionnaires.is_anonymous`, default `true`): answers anonymous or with the names, chosen
-by the creator in the Espace Bureau. It is read only in the EM (not in the create or update
-requests), and the member page shows it before the questions.
+Every questionnaire returned carries **`isAnonymous`** (boolean, `public.questionnaires.is_anonymous`,
+default `true`): answers anonymous or with the names, chosen by the creator in the Espace Bureau.
+The member page shows it before the questions.
 
 ---
 
-## 1. Admin endpoints
-
-### 1.1 GET `/api/v1/questionnaires`
-
-List questionnaires with filtering and pagination.
-
-- **Access**: Admin only (`admin` or `super_admin`)
-
-**Headers**:
-
-```text
-Authorization: Bearer <admin_access_token>
-```
-
-**Query parameters**:
-
-- **`status`** (optional, string, default: `"all"`):  
-  - Allowed values: `"all"`, `"draft"`, `"published"`, `"closed"`
-- **`page`** (optional, integer, default: `1`, minimum: `1`): Page number
-- **`limit`** (optional, integer, default: `10`, minimum: `1`, maximum: `100`): Items per page
-
-**Example request**:
-
-```text
-GET /api/v1/questionnaires?status=published&page=1&limit=20
-```
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "data": {
-    "data": [
-      {
-        "id": "c1f1b0a2-1234-4b8d-9e0d-111111111111",
-        "title": "Onboarding questionnaire",
-        "description": "Collect some basic information about new members",
-        "status": "published",
-        "startDate": "2026-01-28",
-        "endDate": "2026-02-15",
-        "editWindowMinutes": 1440,
-        "hasResponse": false,
-        "isSubmitted": false,
-        "createdAt": "2026-01-28T10:00:00Z",
-        "updatedAt": "2026-01-28T10:00:00Z"
-      },
-      {
-        "id": "d2f2c0b3-2345-4b8d-9e0d-222222222222",
-        "title": "Satisfaction questionnaire - January",
-        "description": "Feedback on recent activities",
-        "status": "closed",
-        "startDate": "2026-01-01",
-        "endDate": "2026-01-15",
-        "editWindowMinutes": 60,
-        "hasResponse": true,
-        "isSubmitted": true,
-        "createdAt": "2026-01-01T08:00:00Z",
-        "updatedAt": "2026-01-16T09:30:00Z"
-      }
-    ],
-    "total": 2,
-    "page": 1,
-    "limit": 20,
-    "totalPages": 1
-  }
-}
-```
-
-Notes:
-
-- `hasResponse` / `isSubmitted` refer to the **current admin user** if they have answered (usually not used, but consistent with member view).
-
----
-
-### 1.2 POST `/api/v1/questionnaires`
-
-Create a new questionnaire (questions + options).
-
-- **Access**: Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <admin_access_token>
-Content-Type: application/json
-```
-
-**Request body**:
-
-```json
-{
-  "title": "Onboarding questionnaire",
-  "description": "Collect some basic information about new members",
-  "startDate": "2026-01-28",
-  "endDate": "2026-02-15",
-  "editWindowMinutes": 1440,
-  "questions": [
-    {
-      "question": "How did you hear about us?",
-      "description": "Choose the main source",
-      "type": "single_choice",
-      "required": true,
-      "orderIndex": 0,
-      "options": [
-        { "label": "Friend or family" },
-        { "label": "Social media" },
-        { "label": "Event" },
-        { "label": "Other" }
-      ]
-    },
-    {
-      "question": "Which topics are you interested in?",
-      "description": "Select one or more",
-      "type": "multiple_choice",
-      "required": false,
-      "orderIndex": 1,
-      "options": [
-        { "label": "Philosophy" },
-        { "label": "Psychology" },
-        { "label": "Politics" },
-        { "label": "Science" }
-      ]
-    },
-    {
-      "question": "Tell us a bit about yourself",
-      "type": "text",
-      "required": false,
-      "orderIndex": 2
-    },
-    {
-      "question": "How comfortable are you with public speaking?",
-      "type": "rating",
-      "required": false,
-      "orderIndex": 3
-    }
-  ]
-}
-```
-
-**Field descriptions**:
-
-- **`title`** (required, string): Questionnaire title (max 255 chars).
-- **`description`** (optional, string): Description shown to members.
-- **`startDate`** (optional, string, `YYYY-MM-DD`): First day it becomes active when status = `published`. If `null`, active immediately after publish.
-- **`endDate`** (optional, string, `YYYY-MM-DD`): Last day for answering. After this, questionnaire is considered over.
-- **`editWindowMinutes`** (optional, integer): How long a user can edit their answers after first submission (per user). If `null`, defaults to 60 minutes in the service.
-- **`questions`** (required, array): List of question definitions:
-  - `question` (required, string): Question text.
-  - `description` (optional, string): Helper text.
-  - `type` (required, string): One of:
-    - `"single_choice"`
-    - `"multiple_choice"`
-    - `"text"`
-    - `"rating"`
-    - `"number"`
-    - `"date"`
-  - `required` (optional, boolean, default: `false`): If `true`, question is mandatory from a UX point of view (backend does not yet enforce per-question required logic).
-  - `orderIndex` (optional, integer, default: `0`): Display order.
-  - `options` (required for choice types, optional otherwise):
-    - Each option:
-      - `label` (required, string)
-      - `value` (optional, string): Internal code; if omitted, frontend can just use label.
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Questionnaire créé avec succès",
-  "data": {
-    "id": "c1f1b0a2-1234-4b8d-9e0d-111111111111",
-    "title": "Onboarding questionnaire",
-    "description": "Collect some basic information about new members",
-    "status": "draft",
-    "startDate": "2026-01-28",
-    "endDate": "2026-02-15",
-    "editWindowMinutes": 1440,
-    "hasResponse": false,
-    "isSubmitted": false,
-    "createdAt": "2026-01-28T10:00:00Z",
-    "updatedAt": "2026-01-28T10:00:00Z",
-    "questions": [
-      {
-        "id": "11111111-1111-1111-1111-111111111111",
-        "question": "How did you hear about us?",
-        "description": "Choose the main source",
-        "type": "single_choice",
-        "required": true,
-        "orderIndex": 0,
-        "options": [
-          {
-            "id": "aaaaaaa1-1111-1111-1111-111111111111",
-            "label": "Friend or family",
-            "value": null,
-            "orderIndex": 0
-          },
-          {
-            "id": "aaaaaaa2-1111-1111-1111-111111111111",
-            "label": "Social media",
-            "value": null,
-            "orderIndex": 1
-          }
-        ]
-      }
-      // ... other questions ...
-    ]
-  }
-}
-```
-
-**Error responses**:
-
-- **401 Unauthorized** – missing or invalid token.
-- **403 Forbidden** – user is not admin.
-- **422 Validation Error** – invalid body (e.g. missing `questions` or invalid type).
-
----
-
-### 1.3 GET `/api/v1/questionnaires/{id}`
-
-Get questionnaire details (admin).
-
-- **Access**: Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <admin_access_token>
-```
-
-**Path parameters**:
-
-- `id` (string, UUID): Questionnaire ID.
-
-**Example request**:
-
-```text
-GET /api/v1/questionnaires/c1f1b0a2-1234-4b8d-9e0d-111111111111
-```
-
-**Success response** (200): same shape as the `data` section in the create response above, including `questions`.
-
-**Error responses**:
-
-- **404 Not Found** – questionnaire does not exist.
-- **401 / 403** – auth / permission errors.
-
----
-
-### 1.4 PATCH `/api/v1/questionnaires/{id}`
-
-Update questionnaire metadata (status, dates, edit window, title, description).
-
-- **Access**: Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <admin_access_token>
-Content-Type: application/json
-```
-
-**Path parameters**:
-
-- `id` (string, UUID): Questionnaire ID.
-
-**Request body** (all fields optional):
-
-```json
-{
-  "title": "Updated onboarding questionnaire",
-  "description": "Updated description",
-  "status": "published",
-  "startDate": "2026-01-29",
-  "endDate": "2026-02-20",
-  "editWindowMinutes": 120
-}
-```
-
-Notes:
-
-- `status` allowed values: `"draft"`, `"published"`, `"closed"`.
-- Changing `status` to `"published"` + valid date range will make it visible to members.
-
-**Success response** (200): same shape as GET by id.
-
-**Error responses**:
-
-- **404 Not Found** – questionnaire not found.
-
----
-
-### 1.5 DELETE `/api/v1/questionnaires/{id}`
-
-Delete a questionnaire and all its responses.
-
-- **Access**: Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <admin_access_token>
-```
-
-**Path parameters**:
-
-- `id` (string, UUID): Questionnaire ID.
-
-**Example request**:
-
-```text
-DELETE /api/v1/questionnaires/c1f1b0a2-1234-4b8d-9e0d-111111111111
-```
-
-**Success response** (200):
-
-```json
-{
-  "success": true,
-  "message": "Questionnaire supprimé avec succès"
-}
-```
-
-**Error responses**:
-
-- **404 Not Found** – questionnaire not found.
-
----
-
-### 1.6 GET `/api/v1/questionnaires/{id}/responses`
-
-List responses for a questionnaire (one per user).
-
-- **Access**: Admin only
-
-**Headers**:
-
-```text
-Authorization: Bearer <admin_access_token>
-```
-
-**Query parameters**:
-
-- `page`, `limit`: same pagination as above.
-
-**Example response** (200):
-
-```json
-{
-  "success": true,
-  "data": {
-    "data": [
-      {
-        "id": "r1-1111-1111-1111-111111111111",
-        "questionnaireId": "c1f1b0a2-1234-4b8d-9e0d-111111111111",
-        "userId": "u1-1111-1111-1111-111111111111",
-        "status": "submitted",
-        "createdAt": "2026-01-28T10:15:00Z",
-        "submittedAt": "2026-01-28T10:17:00Z",
-        "editUntil": "2026-01-29T10:17:00Z"
-      }
-    ],
-    "total": 1,
-    "page": 1,
-    "limit": 10,
-    "totalPages": 1
-  }
-}
-```
-
-Note:
-
-- This endpoint returns **summary-level responses**, not the full answers. Use member/history or a separate admin detail view built on top of user id + questionnaire id to see answers.
-
----
-
-## 2. Member endpoints
+## 1. Member endpoints
 
 All member endpoints require a logged-in user (member or guest).
 
-### 2.1 GET `/api/v1/questionnaires/me/unanswered`
+### 1.1 GET `/api/v1/questionnaires/me/unanswered`
 
 Get **active** questionnaires which the current user has **not yet submitted**.
 
@@ -456,7 +82,7 @@ Notes:
 
 ---
 
-### 2.2 GET `/api/v1/questionnaires/{id}/me`
+### 1.2 GET `/api/v1/questionnaires/{id}/me`
 
 Get questionnaire details plus **current user's response** (if any).
 
@@ -547,7 +173,7 @@ If the user has **no response yet**, `response` will be `null`.
 
 ---
 
-### 2.3 POST `/api/v1/questionnaires/{id}/me/answers`
+### 1.3 POST `/api/v1/questionnaires/{id}/me/answers`
 
 Create or update the current user’s answers for a questionnaire.
 
@@ -678,7 +304,7 @@ Notes:
 
 ---
 
-### 2.4 GET `/api/v1/questionnaires/me/history`
+### 1.4 GET `/api/v1/questionnaires/me/history`
 
 Get a **history** of questionnaires where the current user has **any response** (draft or submitted), including their answers.
 
@@ -741,9 +367,9 @@ Notes:
 
 ---
 
-## 3. Data model summary
+## 2. Data model summary
 
-### 3.1 Questionnaire fields
+### 2.1 Questionnaire fields
 
 | Field              | Type              | Required | Description                                                    |
 |--------------------|-------------------|----------|----------------------------------------------------------------|
@@ -759,7 +385,7 @@ Notes:
 | `hasResponse`      | boolean           | auto     | Whether current user has a response (in some responses)        |
 | `isSubmitted`      | boolean           | auto     | Whether current user’s response is submitted                   |
 
-### 3.2 Question fields
+### 2.2 Question fields
 
 | Field         | Type              | Required | Description                                  |
 |---------------|-------------------|----------|----------------------------------------------|
@@ -771,7 +397,7 @@ Notes:
 | `orderIndex` | integer           | no       | Display order                                |
 | `options`    | array \| null     | depends  | For choice types, list of possible options   |
 
-### 3.3 Option fields
+### 2.3 Option fields
 
 | Field        | Type              | Required | Description                     |
 |--------------|-------------------|----------|---------------------------------|
@@ -780,7 +406,7 @@ Notes:
 | `value`     | string \| null    | no       | Internal code                   |
 | `orderIndex`| integer           | no       | Option display order            |
 
-### 3.4 Response fields
+### 2.4 Response fields
 
 | Field           | Type              | Description                                              |
 |-----------------|-------------------|----------------------------------------------------------|
@@ -793,7 +419,7 @@ Notes:
 | `editUntil`    | string (datetime) | Last time user can edit answers after submission        |
 | `answers`      | array             | One item per question answered                          |
 
-### 3.5 Answer payload format
+### 2.5 Answer payload format
 
 For each `answers[]` entry, payload shape depends on `type`:
 
@@ -871,6 +497,6 @@ For each `answers[]` entry, payload shape depends on `type`:
 
 ---
 
-This document should give you everything needed to integrate questionnaires on the frontend: creation by admins, listing unanswered questionnaires, answering/editing within the allowed window, and browsing per-member history. 
+This document should give you everything needed to integrate questionnaires on the member side: listing unanswered questionnaires, answering/editing within the allowed window, and browsing per-member history. 
 
 

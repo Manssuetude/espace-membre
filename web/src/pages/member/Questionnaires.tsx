@@ -29,11 +29,11 @@ const MemberQuestionnaires = () => {
       const map: Record<string, { title: string; description?: string | null }> = {};
       for (const qid of questionnaireIds) {
         try {
-          const res = await questionnairesApi.getQuestionnaire(qid);
-          if (res.data) {
+          const res = await questionnairesApi.getQuestionnaireForMe(qid);
+          if (res.data?.questionnaire) {
             map[qid] = {
-              title: res.data.title,
-              description: res.data.description,
+              title: res.data.questionnaire.title,
+              description: res.data.questionnaire.description,
             };
           }
         } catch (e) {
