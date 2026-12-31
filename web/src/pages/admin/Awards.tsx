@@ -52,7 +52,6 @@ const AdminAwards = () => {
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [showPublishModal, setShowPublishModal] = useState(false);
 
-  const [editionYear, setEditionYear] = useState("");
   const [teasingStart, setTeasingStart] = useState("");
   const [nominationStart, setNominationStart] = useState("");
   const [nominationEnd, setNominationEnd] = useState("");
@@ -60,7 +59,6 @@ const AdminAwards = () => {
   const [voteEnd, setVoteEnd] = useState("");
   const [ceremonySessionId, setCeremonySessionId] = useState("");
 
-  const currentEditionYear = editionYear || String(settings?.editionYear ?? new Date().getFullYear());
   const currentTeasingStart = teasingStart || toInputValue(settings?.teasingStartAt);
   const currentNominationStart = nominationStart || toInputValue(settings?.nominationStartAt);
   const currentNominationEnd = nominationEnd || toInputValue(settings?.nominationEndAt);
@@ -79,7 +77,6 @@ const AdminAwards = () => {
 
   const handleSaveCalendar = () => {
     updateSettings.mutate({
-      editionYear: Number(currentEditionYear),
       teasingStartAt: currentTeasingStart ? new Date(currentTeasingStart).toISOString() : undefined,
       nominationStartAt: currentNominationStart ? new Date(currentNominationStart).toISOString() : undefined,
       nominationEndAt: currentNominationEnd ? new Date(currentNominationEnd).toISOString() : undefined,
@@ -223,12 +220,15 @@ const AdminAwards = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
             <div>
               <label className="block text-xs text-gray-500 mb-1">Édition (année)</label>
+              {/* Read-only: the edition changes in the Espace Bureau since EB-036. */}
               <input
                 type="number"
-                value={currentEditionYear}
-                onChange={(e) => setEditionYear(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                value={settings?.editionYear ?? ""}
+                readOnly
+                disabled
+                className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-gray-50 text-gray-500"
               />
+              <p className="text-xs text-gray-400 mt-1">L'édition se change dans l'Espace Bureau.</p>
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Séance de la cérémonie</label>

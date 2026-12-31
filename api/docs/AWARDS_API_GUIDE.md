@@ -22,6 +22,10 @@ la même que `award_settings.edition_year` de son édition ; les prix existants 
 `/categories`, les nominations, le vote, la cérémonie et la publication. Un prix d'une
 autre année y répond 404. Un nouveau prix prend l'année des réglages.
 
+L'année de l'édition (`award_settings.edition_year`) se change dans l'Espace Bureau seulement
+(EB-036) : `PATCH /settings` répond 400 si `editionYear` diffère de l'année en cours, et ne
+modifie rien. L'écran d'admin v1 l'affiche en lecture seule.
+
 `GET /palmares` renvoie les prix publiés de **toutes** les éditions, la plus récente
 d'abord, avec leur année et leurs lauréats (sans score). Les trophées
 (`user_award_wins`, `GET /api/v1/award-wins/...`) gardent aussi toutes les éditions,

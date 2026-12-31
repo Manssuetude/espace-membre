@@ -1,5 +1,10 @@
 # Historique
 
+## 2026-12-31 · EM-024 · Correction d'un identifiant de commit
+
+- 536f6e0 / 4f3c54d (feat EM-018) : relève en réalité d'EM-024, Awards par édition.
+  Le message est gardé tel quel dans `develop`, sans réécriture de l'historique.
+
 ## 2026-12-29 · EM-066 · Un projet Vercel en Services
 
 Branche `feature/EM-066-vercel-services`, PR vers `develop`. Même topologie que l'EB.
