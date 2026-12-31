@@ -497,6 +497,9 @@ class LibraryService:
         book = self.db.query(Book).filter(Book.id == book_id).first()
         if book:
             self._notify_owner_request_ready(book, next_req)
+        # Availability alert (EM-022): the first of the waiting list learns that the book
+        # is now for them (notification in the app and mail).
+        self._notify_queue_offer(next_req)
         return next_req
 
     def _expire_overdue_offers(self, book_id: str):
