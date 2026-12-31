@@ -14,7 +14,7 @@ import {
   CommissionWithSnakeCaseFallback,
 } from "../../types/commission";
 import Pagination from "../../components/Pagination";
-import { lastRejectedApplication, pendingApplication } from "../../utils/commissionUtils";
+import { lastRejectedApplication, leaderNames, pendingApplication } from "../../utils/commissionUtils";
 
 const Commissions = () => {
   const navigate = useNavigate();
@@ -289,8 +289,7 @@ const Commissions = () => {
                 const memberCount = commission.memberCount ?? commission.member_count ?? 0;
                 const maxMembers = commission.maxMembers ?? commission.max_members;
                 const createdAt = commission.createdAt || commission.created_at || "";
-                const leaderFirstName = commission.leader?.firstName || commission.leader?.first_name || "";
-                const leaderLastName = commission.leader?.lastName || commission.leader?.last_name || "";
+                const leadersLabel = leaderNames(commission);
                 const isFull = maxMembers !== null && maxMembers !== undefined && memberCount >= maxMembers;
 
                 return (
@@ -307,10 +306,10 @@ const Commissions = () => {
                             <span className="px-2 py-0.5 bg-gray-200 text-gray-600 text-xs rounded-full">Archivée</span>
                           )}
                         </div>
-                        {commission.leader && (
+                        {leadersLabel && (
                           <p className="text-sm text-gray-500 mt-1">
                             <i className="fa-solid fa-crown text-yellow-500 mr-1"></i>
-                            {leaderFirstName} {leaderLastName}
+                            {leadersLabel}
                           </p>
                         )}
                       </div>
@@ -420,11 +419,11 @@ const Commissions = () => {
                 {selectedCommission.description && (
                   <p className="text-sm text-gray-600 whitespace-pre-line">{selectedCommission.description}</p>
                 )}
-                {selectedCommission.leader && (
+                {leaderNames(selectedCommission) && (
                   <p className="text-sm text-gray-500 mt-2">
                     <i className="fa-solid fa-crown text-yellow-500 mr-1"></i>
-                    Leader: {selectedCommission.leader.firstName || selectedCommission.leader.first_name}{" "}
-                    {selectedCommission.leader.lastName || selectedCommission.leader.last_name}
+                    {(selectedCommission.leaders ?? []).length > 1 ? "Leaders" : "Leader"}:{" "}
+                    {leaderNames(selectedCommission)}
                   </p>
                 )}
               </div>

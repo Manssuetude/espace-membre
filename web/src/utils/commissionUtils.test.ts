@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MyCommissionApplication } from "../types/commission";
-import { lastRejectedApplication, pendingApplication } from "./commissionUtils";
+import { lastRejectedApplication, leaderNames, pendingApplication } from "./commissionUtils";
 
 const app = (overrides: Partial<MyCommissionApplication>): MyCommissionApplication => ({
   id: "a1",
@@ -42,5 +42,25 @@ describe("lastRejectedApplication", () => {
     const asSent = fromApi as unknown as MyCommissionApplication;
     expect(lastRejectedApplication([asSent], "c1")?.rejectionReason).toBe("Pas cette année.");
     expect(pendingApplication([{ ...asSent, status: "pending" }], "c1")?.id).toBe("a1");
+  });
+});
+
+describe("leaderNames", () => {
+  const commission = (leaders: { id: string; firstName: string; lastName: string }[]) =>
+    ({ leaders }) as unknown as Parameters<typeof leaderNames>[0];
+
+  it("joins the two leaders, seat 1 first", () => {
+    expect(
+      leaderNames(
+        commission([
+          { id: "u1", firstName: "Toto", lastName: "Durand" },
+          { id: "u2", firstName: "Titi", lastName: "Martin" },
+        ]),
+      ),
+    ).toBe("Toto Durand et Titi Martin");
+  });
+
+  it("is empty without a leader", () => {
+    expect(leaderNames(commission([]))).toBe("");
   });
 });

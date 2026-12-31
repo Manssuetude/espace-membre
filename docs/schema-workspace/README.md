@@ -156,8 +156,10 @@ EB.
 - **kind** (text) : Le Bureau existe comme une commission pour recevoir
   les dépenses générales. CHECK kind IN ('commission','bureau') ; une
   seule ligne bureau
-- **leader_id** (uuid) : Ancien responsable unique. Gardée pour la v1,
-  recopiée dans commission_members.role à la MEP
+- **leader_id** (uuid) : Ancien responsable unique. Plus lue ni écrite
+  par l'EM (EB-116) : recopiée dans commission_members.role = leader
+  (migration 4c6e8a0b2d14), gardée pour une migration de l'EB qui la lit,
+  supprimée après la mise en production
 - **applications_open** (boolean) : Candidatures ouvertes. Défaut true.
   Pas encore lue par l'EM (EM-015)
 - **whatsapp_url** (text) : Lien du groupe WhatsApp. Jamais montré aux
@@ -177,8 +179,13 @@ EB.
 Écrite par : EB.
 
 - **role** (text) : Responsable, vice-responsable ou membre. CHECK role
-  IN ('leader','vice','member') ; un seul leader et un seul vice actifs
-  par commission (index unique partiel where left_at is null)
+  IN ('leader','vice','member') ; deux leaders et un seul vice actifs
+  par commission (EB-116 : index unique partiel sur (commission_id,
+  role, coalesce(lead_seat, 1)) where role in ('leader','vice') and
+  left_at is null)
+- **lead_seat** (smallint) : Place du responsable, 1 ou 2 (EB-116).
+  Vide par défaut ; CHECK : vide, ou 1 ou 2 seulement pour role =
+  leader. Une place vide d'un leader compte comme la place 1
 - **left_at** (timestamptz) : Départ ou changement de rôle : la ligne
   est fermée et une nouvelle est ouverte. UNIQUE (commission_id,
   user_id) where left_at is null

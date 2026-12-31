@@ -18,7 +18,7 @@ public,otps,"Existante, modifiée",attempts,integer,Oui,0,CHECK >= 0,,Nombre d'e
 public,otps,"Existante, modifiée",locked_until,timestamptz,Non,,,,Blocage après 5 essais faux,Non,EM
 public,otps,"Existante, modifiée",code,varchar,Non,,Supprimée à la MEP,,Ancien code en clair (v1),Non,EM
 public,commissions,"Existante, modifiée",kind,text,Oui,'commission',"CHECK kind IN ('commission','bureau') ; une seule ligne bureau",,Le Bureau existe comme une commission pour recevoir les dépenses générales,Non,EB
-public,commissions,"Existante, modifiée",leader_id,uuid,Non,,"Gardée pour la v1, recopiée dans commission_members.role à la MEP",public.users.id,Ancien responsable unique,Non,EB
+public,commissions,"Existante, modifiée",leader_id,uuid,Non,,"Plus lue ni écrite par l'EM (EB-116) : recopiée dans commission_members.role = leader, gardée pour une migration de l'EB, supprimée après la MEP",public.users.id,Ancien responsable unique,Non,EB
 public,commissions,"Existante, modifiée",applications_open,boolean,Oui,true,,,"Candidatures ouvertes (EB-010). Pas encore lue par l'EM (EM-015)",Non,EB
 public,commissions,"Existante, modifiée",whatsapp_url,text,Non,,,,"Lien du groupe WhatsApp (EB-010). Jamais montré aux non-membres ; pas encore renvoyé par l'API de l'EM (EM-015)",Non,EB
 public,commissions,"Existante, modifiée",drive_url,text,Non,,,,Lien du dossier Drive de la commission (EB-010),Non,EB
@@ -26,8 +26,9 @@ public,commissions,"Existante, modifiée",google_group_email,text,Non,,,,Adresse
 public,commissions,"Existante, modifiée",archived_at,timestamptz,Non,,"CHECK archived_by et archive_reason vides si archived_at est vide ; pas liée à status (l'admin v1 archive sans raison)",,Archivage de la commission (EB-010),Non,EB
 public,commissions,"Existante, modifiée",archived_by,uuid,Non,,"FK, ON DELETE SET NULL",public.users.id,Qui a archivé la commission,Non,EB
 public,commissions,"Existante, modifiée",archive_reason,text,Non,,CHECK jamais vide ni blanc (btrim),,Raison de l'archivage,Non,EB
-public,commission_members,"Existante, modifiée",role,text,Oui,'member',"CHECK role IN ('leader','vice','member') ; un seul leader et un seul vice actifs par commission (index unique partiel where left_at is null)",,"Responsable, vice-responsable ou membre",Non,EB
+public,commission_members,"Existante, modifiée",role,text,Oui,'member',"CHECK role IN ('leader','vice','member') ; deux leaders et un seul vice actifs par commission (index unique partiel sur (commission_id, role, coalesce(lead_seat, 1)) where left_at is null, EB-116)",,"Responsable, vice-responsable ou membre",Non,EB
 public,commission_members,"Existante, modifiée",left_at,timestamptz,Non,,"UNIQUE (commission_id, user_id) where left_at is null",,Départ ou changement de rôle : la ligne est fermée et une nouvelle est ouverte,Non,EB
+public,commission_members,"Existante, modifiée",lead_seat,smallint,Non,,"CHECK lead_seat vide, ou 1 ou 2 seulement pour role = 'leader' ; une place vide d'un leader compte comme la place 1",,"Place du responsable (EB-116), pour deux responsables par commission",Non,EB
 public,session_registrations,"Existante, modifiée",source,text,Oui,'app',"CHECK source IN ('app','on_site')",,Inscrit dans l'app ou ajouté sur place par le Bureau,Non,"EM (inscription), EB (inscrit sur place)"
 public,session_registrations,"Existante, modifiée",attended,boolean,Non,,"Gardée pour la v1, recopiée dans session_attendances à la MEP",,Ancienne présence,Non,"EM (inscription), EB (inscrit sur place)"
 public,session_invites,"Existante, modifiée",origin,text,Oui,'integration',"CHECK origin IN ('member_request','integration','website_form')",,D'où vient l'invitation,Non,EB

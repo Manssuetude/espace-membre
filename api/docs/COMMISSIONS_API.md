@@ -1,8 +1,8 @@
 ## Commissions API Documentation
 
-> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écarts v2 : le responsable n'est plus `commissions.leader_id` mais `commission_members.role = leader` ; les candidatures sont envoyées depuis l'EM et décidées dans l'EB.
+> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écarts v2 : les responsables ne sont plus `commissions.leader_id` (plus lue par l'EM, EB-116) mais les lignes actives de `commission_members` avec `role = leader`, deux au plus (`lead_seat` 1 et 2) ; les candidatures sont envoyées depuis l'EM et décidées dans l'EB.
 
-> **Administration retirée (EM-026, étape 1).** La création, la modification, la suppression, l'archivage d'une commission, son responsable, son vice et l'ajout ou le retrait d'un membre se font dans l'Espace Bureau. Les routes `POST /commissions`, `PATCH` et `DELETE /commissions/{id}`, `PUT` et `DELETE /commissions/{id}/leader`, `POST /commissions/{id}/members` et `DELETE /commissions/{id}/members/{userId}` n'existent plus (404 ou 405). L'EM lit ce que l'EB écrit (`leader_id`, lignes de `commission_members`, `status`). Seule la décision sur les candidatures reste ici jusqu'à EB-023 (section 2).
+> **Administration retirée (EM-026, étape 1).** La création, la modification, la suppression, l'archivage d'une commission, son responsable, son vice et l'ajout ou le retrait d'un membre se font dans l'Espace Bureau. Les routes `POST /commissions`, `PATCH` et `DELETE /commissions/{id}`, `PUT` et `DELETE /commissions/{id}/leader`, `POST /commissions/{id}/members` et `DELETE /commissions/{id}/members/{userId}` n'existent plus (404 ou 405). L'EM lit ce que l'EB écrit (lignes de `commission_members`, `status`). Seule la décision sur les candidatures reste ici jusqu'à EB-023 (section 2).
 
 > **Membres actuels (EB-010).** L'EB ferme une ligne de `commission_members` (`left_at`) au lieu de la supprimer. Dans l'EM, seules les lignes où `left_at` est vide sont des membres : listes, détail, nombre de membres, `isMember`, « mes commissions », contrôle « déjà membre » et `maxMembers`. Une personne partie peut recandidater, et son approbation ouvre une nouvelle ligne ; l'ancienne reste comme historique. Les colonnes ajoutées par EB-010 (`applications_open`, liens, archivage) ne sont pas encore renvoyées (EM-015).
 
@@ -14,7 +14,7 @@ All endpoints require authentication via Bearer token in the `Authorization` hea
 
 - **Super Admin**: `super_admin` – Can decide applications (until EB-023)
 - **Admin**: `admin` – Can view commissions
-- **Commission Leader**: User set as `leader_id` of a commission by the Espace Bureau – Can decide the applications to their commission (until EB-023)
+- **Commission Leader**: One of the (up to two) active rows of `commission_members` with `role = leader`, set by the Espace Bureau (EB-116) – Can decide the applications to their commission (until EB-023)
 - **Member**: `member` – Can view and apply to commissions
 - **Guest**: `guest` – Can view commissions but cannot apply
 
@@ -88,12 +88,14 @@ GET /api/v1/commissions?status=active&page=1&limit=10
         "maxMembers": 5,
         "memberCount": 3,
         "pendingApplicationsCount": 2,
-        "leader": {
-          "id": "u1234567-89ab-cdef-0123-456789abcdef",
-          "firstName": "John",
-          "lastName": "Doe",
-          "avatarUrl": null
-        },
+        "leaders": [
+          {
+            "id": "u1234567-89ab-cdef-0123-456789abcdef",
+            "firstName": "John",
+            "lastName": "Doe",
+            "avatarUrl": null
+          }
+        ],
         "createdAt": "2026-01-15T08:00:00Z",
         "updatedAt": "2026-02-06T10:00:00Z"
       },
@@ -105,7 +107,7 @@ GET /api/v1/commissions?status=active&page=1&limit=10
         "maxMembers": null,
         "memberCount": 5,
         "pendingApplicationsCount": 0,
-        "leader": null,
+        "leaders": [],
         "createdAt": "2026-01-10T09:00:00Z",
         "updatedAt": "2026-01-20T14:00:00Z"
       }
@@ -157,12 +159,14 @@ GET /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111
     "maxMembers": 5,
     "memberCount": 3,
     "pendingApplicationsCount": 2,
-    "leader": {
-      "id": "u1234567-89ab-cdef-0123-456789abcdef",
-      "firstName": "John",
-      "lastName": "Doe",
-      "avatarUrl": null
-    },
+    "leaders": [
+      {
+        "id": "u1234567-89ab-cdef-0123-456789abcdef",
+        "firstName": "John",
+        "lastName": "Doe",
+        "avatarUrl": null
+      }
+    ],
     "createdAt": "2026-01-15T08:00:00Z",
     "updatedAt": "2026-02-06T10:00:00Z",
     "members": [
@@ -209,7 +213,7 @@ GET /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111
 **Notes**:
 - `applications` array is only included if the current user is a super admin or the commission leader. Otherwise, it's `null`.
 - `isMember` indicates if the current user is a member of this commission.
-- `isLeader` indicates if the current user is the leader of this commission.
+- `isLeader` indicates if the current user is one of the leaders of this commission.
 - `myPendingApplication` contains the current user's pending application (if any).
 - `showcase` (EM-015) : la vitrine écrite dans l'Espace Bureau (EB-024), lue dans `bureau.v_vitrines_commissions` et `bureau.v_objectifs_commissions` :
   `{"activities": "Ce que fait la commission", "media": [{"title": "…", "url": "https://drive.google.com/…"}], "objectives": [{"id": "…", "year": 2027, "title": "…", "status": "open"}]}`.
@@ -278,7 +282,7 @@ Content-Type: application/json
 }
 ```
 
-**Email notification**: An email is sent to the commission leader (if assigned) and all super admins notifying them of the new application.
+**Email notification**: An email is sent to the active leaders of the commission (up to two) and all super admins notifying them of the new application.
 
 **Error responses**:
 
@@ -442,7 +446,7 @@ GET /api/v1/commissions/me/applications
 | `maxMembers` | integer \| null | Maximum members allowed (null = unlimited) |
 | `memberCount` | integer | Current number of members |
 | `pendingApplicationsCount` | integer | Number of pending applications |
-| `leader` | object \| null | Leader user summary (see below) |
+| `leaders` | array | Active leaders, up to two, seat 1 first (EB-116); user summaries (see below) |
 | `createdAt` | string (datetime) | Creation timestamp |
 | `updatedAt` | string (datetime) | Last update timestamp |
 
@@ -453,7 +457,7 @@ GET /api/v1/commissions/me/applications
 | `members` | array | List of commission members |
 | `applications` | array \| null | Pending applications (only for super admin/leader) |
 | `isMember` | boolean | Whether current user is a member |
-| `isLeader` | boolean | Whether current user is the leader |
+| `isLeader` | boolean | Whether current user is one of the leaders |
 | `myPendingApplication` | object \| null | Current user's pending application |
 | `showcase` | object | Vitrine de l'EB : `activities`, `media`, `objectives` (EM-015) |
 
@@ -511,7 +515,7 @@ of another member are always visible.
 | `name` | string | Commission name |
 | `description` | string \| null | Description |
 | `status` | string | `"active"` or `"archived"` |
-| `isLeader` | boolean | Whether user is the leader |
+| `isLeader` | boolean | Whether user is one of the leaders |
 | `memberCount` | integer | Current number of members |
 | `joinedAt` | string (datetime) | « Membre depuis » : entrée dans la commission, la plus ancienne `joined_at` de la période d'appartenance en cours. Un changement de rôle dans l'EB (membre, vice, responsable) ferme une ligne et en ouvre une autre sans interruption : la date reste celle de l'entrée. Après un départ (écart de plus d'une minute entre `left_at` et le `joined_at` suivant), une nouvelle période commence. |
 
@@ -536,7 +540,7 @@ The following email notifications are automatically sent:
 
 | Event | Recipients | Email Content |
 |-------|------------|---------------|
-| Application created | Commission leader + all super admins | Notification of new application with applicant name and commission; the link opens the member page `/association/commissions/{id}` |
+| Application created | Active leaders (up to two) + all super admins | Notification of new application with applicant name and commission; the link opens the member page `/association/commissions/{id}` |
 
 ---
 

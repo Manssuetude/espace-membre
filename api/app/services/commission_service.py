@@ -49,8 +49,7 @@ class CommissionService:
             return cached_data
         
         query = self.db.query(Commission).options(
-            joinedload(Commission.leader),
-            joinedload(Commission.active_members),
+            joinedload(Commission.active_members).joinedload(CommissionMember.user),
             joinedload(Commission.applications)
         )
         
@@ -82,7 +81,6 @@ class CommissionService:
     ) -> Optional[CommissionDetailResponse]:
         """Get commission by ID with full details"""
         commission = self.db.query(Commission).options(
-            joinedload(Commission.leader),
             joinedload(Commission.active_members).joinedload(CommissionMember.user),
             joinedload(Commission.applications).joinedload(CommissionApplication.user),
             joinedload(Commission.applications).joinedload(CommissionApplication.reviewed_by)
@@ -186,7 +184,7 @@ class CommissionService:
                 name=commission.name,
                 description=commission.description,
                 status=commission.status,
-                isLeader=str(commission.leader_id) == user_id if commission.leader_id else False,
+                isLeader=membership.role == "leader",
                 memberCount=len(commission.active_members),
                 joinedAt=self._membership_start(membership).isoformat()
             ))
@@ -264,6 +262,9 @@ class CommissionService:
             avatarUrl=user.avatar_url
         )
     
+    def _leaders(self, commission: Commission) -> List[CommissionUserSummary]:
+        return [self._user_to_summary(m.user) for m in commission.leaders]
+
     def _member_to_response(self, member: CommissionMember) -> CommissionMemberResponse:
         """Convert CommissionMember to response"""
         return CommissionMemberResponse(
@@ -297,7 +298,7 @@ class CommissionService:
             maxMembers=commission.max_members,
             memberCount=len(commission.active_members),
             pendingApplicationsCount=pending_count,
-            leader=self._user_to_summary(commission.leader) if commission.leader else None,
+            leaders=self._leaders(commission),
             createdAt=commission.created_at.isoformat() if commission.created_at else datetime.utcnow().isoformat(),
             updatedAt=commission.updated_at.isoformat() if commission.updated_at else datetime.utcnow().isoformat()
         )
@@ -316,7 +317,7 @@ class CommissionService:
         my_pending_app = None
         
         if current_user_id:
-            is_leader = str(commission.leader_id) == current_user_id if commission.leader_id else False
+            is_leader = any(str(m.user_id) == current_user_id for m in commission.leaders)
             is_member = any(str(m.user_id) == current_user_id for m in commission.active_members)
             
             if commission.applications:
@@ -336,7 +337,7 @@ class CommissionService:
             maxMembers=commission.max_members,
             memberCount=len(members),
             pendingApplicationsCount=pending_count,
-            leader=self._user_to_summary(commission.leader) if commission.leader else None,
+            leaders=self._leaders(commission),
             createdAt=commission.created_at.isoformat() if commission.created_at else datetime.utcnow().isoformat(),
             updatedAt=commission.updated_at.isoformat() if commission.updated_at else datetime.utcnow().isoformat(),
             members=members,
@@ -354,16 +355,14 @@ class CommissionService:
         applicant_name = f"{applicant.first_name} {applicant.last_name}".strip() or applicant.email
         commission_id = str(commission.id)
         
-        # The commission leader (if any) and all super admins, each once, in one batch (EM-012)
-        recipients = [commission.leader] if commission.leader else []
+        # The active leaders (up to two, EB-116) and all super admins, each once, in one batch (EM-012)
+        recipients = [m.user for m in commission.leaders if m.user.status == "active"]
         super_admins = self.db.query(User).filter(
             User.status == "active",
             User.role == "super_admin"
         ).all()
-        recipients += [
-            admin for admin in super_admins
-            if not (commission.leader_id and str(commission.leader_id) == str(admin.id))
-        ]
+        already = {u.id for u in recipients}
+        recipients += [admin for admin in super_admins if admin.id not in already]
         
         BulkEmailService().send_to_each(
             "commission_application_created",
