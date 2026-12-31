@@ -55,6 +55,16 @@ dépôt : ces projets les lisent depuis leur Root Directory, et le projet Servic
 L'ancien projet de dev ne construit plus `develop` depuis le renommage des dossiers (PR #40) ;
 le nouveau projet le remplace.
 
+**Déploiements v1 coupés sur `develop` (EM-083).** Le Root Directory des deux projets v1 est
+encore `manssu_frontend-main/` et `manssu_backend-main/`. Ces dossiers n'existaient plus sur
+`develop`, donc chaque push y créait deux déploiements v1 en échec, comptés dans la limite de
+100 déploiements par jour. Sur `develop`, chacun de ces dossiers ne contient plus qu'un
+`vercel.json` avec `"git": { "deploymentEnabled": false }` : Vercel ne crée plus de déploiement
+v1 pour `develop` ni pour ses branches, sans qu'on touche aux réglages des projets. Le projet
+Services ne lit pas ces dossiers. **Supprimer `manssu_frontend-main/` et `manssu_backend-main/`
+de `develop` avant de fusionner `develop` dans `main`** : sinon, ils couperaient aussi les
+déploiements de la prod v1.
+
 **À la mise en production**, deux choix possibles. Le premier : passer la prod sur ce projet,
 avec les domaines de prod, et arrêter les deux anciens projets. Le second : garder les anciens
 projets, et changer leur Root Directory en `api` et `web` le jour de la fusion de `develop` dans
