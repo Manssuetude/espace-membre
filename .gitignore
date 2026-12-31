@@ -11,3 +11,6 @@ Claude outputs/
 
 # Finder duplicates ("README 2.md", ".env 2.example"...)
 * 2.*
+
+# Copies SQL locales des migrations (non utilisées)
+api/migrations_sql/
