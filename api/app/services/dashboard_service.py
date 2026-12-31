@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, and_, or_
-from typing import Dict
+from typing import Dict, List
+from uuid import UUID
 from datetime import datetime, timedelta, timezone
 
 from app.models.theme import Theme
@@ -14,6 +15,7 @@ from app.services.award_service import AwardService
 from app.services.member_home import active_polls, recent_resources
 from app.services.presence import registration_is_present
 from app.services.resource_publication import publication_rights
+from app.services.session_responses import location_out
 from app.services.session_status import COMPLETED, ONGOING, UPCOMING, session_status, status_is
 
 
@@ -46,132 +48,77 @@ class DashboardService:
     def __init__(self, db: Session):
         self.db = db
     
-    def get_member_dashboard(self, user_id: str) -> Dict:
-        """
-        Get member dashboard data.
-        
-        Args:
-            user_id: Current user ID
-        
-        Returns:
-            Dictionary with user-specific dashboard data
-        """
-        # No cache (EM-016): a session created or cancelled in the Espace Bureau shows at
-        # the next read, and its status is computed at read time.
-        now = datetime.now(timezone.utc)
-        seven_days_ago = now - timedelta(days=7)
-        
-        # Stats
-        active_members = self.db.query(User).filter(
-            User.status == "active",
-            User.role != "guest"
-        ).count()  # Active members + admins (guests are not members)
-        
-        # Total completed sessions count (only completed, not cancelled)
-        completed_sessions = self.db.query(Session).filter(status_is(COMPLETED)).count()
-        
-        # New resources in last 7 days
-        # Compare dates to avoid timezone issues
-        new_resources = self.db.query(Resource).filter(
-            and_(
-                Resource.status == "approved",
-                func.date(Resource.created_at) >= seven_days_ago.date()
-            )
-        ).count()
-        
-        # Global participation rate for sessions (%), computed at read time.
-        participation_rate = _participation_rate(self.db)
-        
-        # Next sessions (EM-025): ongoing and upcoming, status computed in Paris time.
-        # Eager load location to avoid N+1 queries
-        upcoming_sessions = self.db.query(Session).options(
-            joinedload(Session.location)
-        ).filter(
+    def _member_stats(self, active_members: int) -> Dict:
+        """Active members (admins included, no guest), completed sessions, resources published
+        in the last 7 days and the participation rate, computed at read time."""
+        seven_days_ago = datetime.now(timezone.utc) - timedelta(days=7)
+        return {
+            "activeMembers": active_members,
+            "sessionsCompleted": self.db.query(Session).filter(status_is(COMPLETED)).count(),
+            "newResources": self.db.query(Resource).filter(
+                and_(Resource.status == "approved", func.date(Resource.created_at) >= seven_days_ago.date())
+            ).count(),
+            "participationRate": _participation_rate(self.db),
+        }
+
+    def _next_sessions(self, user_id: str) -> List[Dict]:
+        """The next three sessions (EM-025): ongoing and upcoming, status in Paris time."""
+        sessions = self.db.query(Session).options(joinedload(Session.location)).filter(
             or_(status_is(ONGOING), status_is(UPCOMING))
         ).order_by(Session.date.asc(), Session.start_time.asc()).limit(3).all()
-        registered_counts = _registration_counts(self.db, [s.id for s in upcoming_sessions])
-        
-        # Get all session IDs for batch registration check (keep as UUIDs)
-        session_ids = [s.id for s in upcoming_sessions]
-        
-        # Batch query all registrations for this user and these sessions
-        registered_session_ids = set()
-        if session_ids:
-            # Convert user_id to UUID if it's a string
-            from uuid import UUID as UUIDType
-            user_uuid = UUIDType(user_id) if isinstance(user_id, str) else user_id
-            
-            registrations = self.db.query(SessionRegistration.session_id).filter(
-                and_(
-                    SessionRegistration.session_id.in_(session_ids),
-                    SessionRegistration.user_id == user_uuid
-                )
-            ).all()
-            registered_session_ids = {reg.session_id for reg in registrations}
-        
-        # Build sessions list
-        upcoming_sessions_list = []
-        for session in upcoming_sessions:
-            is_registered = session.id in registered_session_ids
-            
-            # Get location (already eager loaded)
-            location = None
-            if session.location:
-                location = {
-                    "id": str(session.location.id),
-                    "name": session.location.name,
-                    "address": session.location.address,
-                    "instructions": session.location.instructions,
-                    "latitude": float(session.location.latitude) if session.location.latitude is not None else None,
-                    "longitude": float(session.location.longitude) if session.location.longitude is not None else None,
-                    "googlePlaceId": session.location.google_place_id
-                }
-            
-            upcoming_sessions_list.append({
+        registered_counts = _registration_counts(self.db, [s.id for s in sessions])
+        registered_ids = set()
+        if sessions:
+            user_uuid = UUID(user_id) if isinstance(user_id, str) else user_id
+            registered_ids = {
+                reg.session_id
+                for reg in self.db.query(SessionRegistration.session_id).filter(
+                    and_(SessionRegistration.session_id.in_([s.id for s in sessions]),
+                         SessionRegistration.user_id == user_uuid)
+                ).all()
+            }
+        return [
+            {
                 "id": str(session.id),
                 "title": session.title,
                 "date": session.date.isoformat() if session.date else None,
                 "startTime": session.start_time.strftime("%H:%M") if session.start_time else None,
                 "endTime": session.end_time.strftime("%H:%M") if session.end_time else None,
-                "location": location,
+                "location": location_out(session.location),
                 "registered": registered_counts.get(session.id, 0),
                 "maxParticipants": session.max_participants,
-                "isRegistered": is_registered,
-                "status": session_status(session)
-            })
-        
-        # Active polls and latest resources (EM-025, app/services/member_home.py)
-        active_polls_list = active_polls(self.db, user_id, active_members)
-        recent_resources_list = recent_resources(self.db)
+                "isRegistered": session.id in registered_ids,
+                "status": session_status(session),
+            }
+            for session in sessions
+        ]
 
-        # Theme window status
+    def _theme_window(self) -> Dict:
         from app.services.theme_service import ThemeService
-        theme_service = ThemeService(self.db)
-        window_status = theme_service.get_window_status()
-        
-        theme_window = {
-            "isOpen": window_status.isOpen,
-            "closesAt": window_status.endDate if window_status.isOpen else None,
-            "daysUntilClose": window_status.daysRemaining if window_status.isOpen else None
+
+        status = ThemeService(self.db).get_window_status()
+        return {
+            "isOpen": status.isOpen,
+            "closesAt": status.endDate if status.isOpen else None,
+            "daysUntilClose": status.daysRemaining if status.isOpen else None,
         }
-        
-        result = {
-            "stats": {
-                "activeMembers": active_members,
-                "sessionsCompleted": completed_sessions,
-                "newResources": new_resources,
-                "participationRate": participation_rate
-            },
-            "upcomingSessions": upcoming_sessions_list,
-            "activePolls": active_polls_list,
-            "recentResources": recent_resources_list,
-            "themeWindow": theme_window,
+
+    def get_member_dashboard(self, user_id: str) -> Dict:
+        """The member home page. No cache (EM-016): a session created or cancelled in the
+        Espace Bureau shows at the next read, and its status is computed at read time."""
+        active_members = self.db.query(User).filter(User.status == "active", User.role != "guest").count()
+        return {
+            "stats": self._member_stats(active_members),
+            "upcomingSessions": self._next_sessions(user_id),
+            # Active polls and latest resources (EM-025, app/services/member_home.py)
+            "activePolls": active_polls(self.db, user_id, active_members),
+            "recentResources": recent_resources(self.db),
+            "themeWindow": self._theme_window(),
             # Quick actions that depend on the member's rights (EM-025, EM-021).
             "quickActions": publication_rights(self.db, self.db.query(User).filter(User.id == user_id).first()),
-            "awards": AwardService(self.db).get_dashboard_summary(user_id)
+            "awards": AwardService(self.db).get_dashboard_summary(user_id),
         }
-        return result
-    
+
     def get_admin_dashboard(self) -> Dict:
         """
         Get admin dashboard data.

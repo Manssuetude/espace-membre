@@ -344,6 +344,32 @@ class InviteService:
         
         return True
     
+    def _check_invitation_request(self, email: str, session_id: str) -> None:
+        """Refuses a request for an unknown session, a member's address or a pending duplicate."""
+        # Check if session exists
+        session = self.db.query(Session).filter(Session.id == session_id).first()
+        if not session:
+            raise ValueError("Session introuvable")
+        
+        # Check if user already exists and is member/admin (not guest)
+        existing_user = self.db.query(User).filter(User.email == email).first()
+        if existing_user and existing_user.role in ["member", "admin", "super_admin"]:
+            raise ValueError("Un utilisateur avec cet email existe déjà en tant que membre ou administrateur")
+        # Said at once to the member: the invitation could not be sent anyway.
+        ensure_guest_can_be_invited(self.db, email)
+        
+        # Check if there's already a pending request for this email and session
+        pending_request = self.db.query(InvitationRequest).filter(
+            and_(
+                InvitationRequest.email == email,
+                InvitationRequest.session_id == session_id,
+                InvitationRequest.status == "pending"
+            )
+        ).first()
+        
+        if pending_request:
+            raise ValueError("Une demande d'invitation en attente existe déjà pour cet email et cette session")
+
     def create_invitation_request(
         self,
         email: str,
@@ -368,30 +394,8 @@ class InviteService:
         Raises:
             ValueError: If session not found, user already exists as member/admin, or pending request exists
         """
-        # Check if session exists
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if not session:
-            raise ValueError("Session introuvable")
-        
-        # Check if user already exists and is member/admin (not guest)
-        existing_user = self.db.query(User).filter(User.email == email).first()
-        if existing_user and existing_user.role in ["member", "admin", "super_admin"]:
-            raise ValueError("Un utilisateur avec cet email existe déjà en tant que membre ou administrateur")
-        # Said at once to the member: the invitation could not be sent anyway.
-        ensure_guest_can_be_invited(self.db, email)
-        
-        # Check if there's already a pending request for this email and session
-        pending_request = self.db.query(InvitationRequest).filter(
-            and_(
-                InvitationRequest.email == email,
-                InvitationRequest.session_id == session_id,
-                InvitationRequest.status == "pending"
-            )
-        ).first()
-        
-        if pending_request:
-            raise ValueError("Une demande d'invitation en attente existe déjà pour cet email et cette session")
-        
+        self._check_invitation_request(email, session_id)
+
         # Create request
         request = InvitationRequest(
             email=email,

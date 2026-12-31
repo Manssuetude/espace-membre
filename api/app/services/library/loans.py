@@ -63,6 +63,18 @@ class LoanMixin:
             .count()
         )
 
+    def _loan_schedule(self, book: Book, payload: Optional[CreateLoanRequest]):
+        """Loan length in days and planned start, from the request or the book."""
+        due_days = book.default_loan_days or self._calculate_default_loan_days(book.page_count)
+        if payload and payload.dueDays is not None:
+            if payload.dueDays < 1 or payload.dueDays > 120:
+                raise ValueError("dueDays must be between 1 and 120")
+            due_days = payload.dueDays
+        planned_start_at = None
+        if payload and payload.plannedStartAt:
+            planned_start_at = self._parse_datetime(payload.plannedStartAt)
+        return due_days, planned_start_at
+
     def create_loan_from_request(
         self,
         request_id: str,
@@ -94,16 +106,7 @@ class LoanMixin:
                 f"Borrower has reached the maximum number of concurrent loans ({max_concurrent_loans})"
             )
 
-        due_days = book.default_loan_days or self._calculate_default_loan_days(book.page_count)
-        if payload and payload.dueDays is not None:
-            if payload.dueDays < 1 or payload.dueDays > 120:
-                raise ValueError("dueDays must be between 1 and 120")
-            due_days = payload.dueDays
-
-        planned_start_at = None
-        if payload and payload.plannedStartAt:
-            planned_start_at = self._parse_datetime(payload.plannedStartAt)
-
+        due_days, planned_start_at = self._loan_schedule(book, payload)
         now = datetime.utcnow()
         loan = BookLoan(
             book_id=book.id,

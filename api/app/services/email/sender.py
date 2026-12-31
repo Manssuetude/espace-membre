@@ -126,6 +126,10 @@ class EmailSender:
         logger.debug(f"   HTML content length: {len(html_content)} chars")
 
         payload = self._build_payload(to_email, to_name, subject, html_content, text_content, reply_to)
+        return self._post(payload, to_email)
+
+    def _post(self, payload: dict, to_email: str) -> bool:
+        """POST /emails to Resend; True on 200 or 201."""
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",

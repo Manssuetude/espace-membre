@@ -20,31 +20,8 @@ logger = logging.getLogger(__name__)
 
 
 class BookMixin:
-    def get_books(
-        self,
-        search: Optional[str] = None,
-        category: Optional[str] = None,
-        status: Optional[str] = "all",
-        owner_id: Optional[str] = None,
-        exclude_owner_id: Optional[str] = None,
-        viewer_user_id: Optional[str] = None,
-        available_only: bool = False,
-        page: int = 1,
-        limit: int = 10,
-    ) -> PaginatedResponse[BookResponse]:
-        cache_key = (
-            f"library_books_list_search:{search or ''}_category:{category or ''}"
-            f"_status:{status or 'all'}_owner:{owner_id or ''}_exclude_owner:{exclude_owner_id or ''}"
-            f"_viewer:{viewer_user_id or ''}"
-            f"_available:{available_only}"
-            f"_page:{page}_limit:{limit}"
-        )
-        cached_data = list_cache.get(cache_key)
-        if cached_data is not None:
-            return cached_data
-
-        query = self.db.query(Book)
-
+    @staticmethod
+    def _filtered_books(query, search, category, status, owner_id, exclude_owner_id, available_only):
         if search:
             search_term = f"%{search.lower()}%"
             query = query.filter(
@@ -77,6 +54,35 @@ class BookMixin:
                     Book.available_from <= now,
                 ),
             )
+
+        return query
+
+    def get_books(
+        self,
+        search: Optional[str] = None,
+        category: Optional[str] = None,
+        status: Optional[str] = "all",
+        owner_id: Optional[str] = None,
+        exclude_owner_id: Optional[str] = None,
+        viewer_user_id: Optional[str] = None,
+        available_only: bool = False,
+        page: int = 1,
+        limit: int = 10,
+    ) -> PaginatedResponse[BookResponse]:
+        cache_key = (
+            f"library_books_list_search:{search or ''}_category:{category or ''}"
+            f"_status:{status or 'all'}_owner:{owner_id or ''}_exclude_owner:{exclude_owner_id or ''}"
+            f"_viewer:{viewer_user_id or ''}"
+            f"_available:{available_only}"
+            f"_page:{page}_limit:{limit}"
+        )
+        cached_data = list_cache.get(cache_key)
+        if cached_data is not None:
+            return cached_data
+
+        query = self._filtered_books(
+            self.db.query(Book), search, category, status, owner_id, exclude_owner_id, available_only
+        )
 
         total = query.count()
         offset = (page - 1) * limit

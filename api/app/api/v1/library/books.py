@@ -19,6 +19,18 @@ from app.api.v1.library.access import _ensure_library_member, _ensure_owner_or_a
 router = APIRouter()
 
 
+def _uploaded_image(image: Optional[UploadFile], owner_id: str) -> Optional[str]:
+    """Upload the book picture to R2; a refused file is a 400."""
+    storage_service = R2StorageService()
+    if not image:
+        return None
+    try:
+        image_url, _ = storage_service.upload_upload_file(image, folder="library", owner_id=owner_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return image_url
+
+
 @router.get("/books", response_model=APIResponse)
 async def get_books(
     search: Optional[str] = Query(None, description="Search by title, author or description"),
@@ -107,18 +119,7 @@ async def create_book(
 ):
     _ensure_library_member(current_user)
     service = LibraryService(db)
-    storage_service = R2StorageService()
-
-    image_url = None
-    if image:
-        try:
-            image_url, _ = storage_service.upload_upload_file(
-                image,
-                folder="library",
-                owner_id=str(current_user.id),
-            )
-        except ValueError as e:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    image_url = _uploaded_image(image, str(current_user.id))
 
     data = CreateBookRequest(
         title=title,
@@ -169,23 +170,10 @@ async def update_book(
     service = LibraryService(db)
     existing = service.get_book_by_id(book_id)
     if not existing:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Book not found",
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Book not found")
     _ensure_owner_or_admin(current_user, existing.ownerId)
 
-    storage_service = R2StorageService()
-    image_url = None
-    if image:
-        try:
-            image_url, _ = storage_service.upload_upload_file(
-                image,
-                folder="library",
-                owner_id=str(current_user.id),
-            )
-        except ValueError as e:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    image_url = _uploaded_image(image, str(current_user.id))
 
     data = UpdateBookRequest(
         title=title,
@@ -208,10 +196,7 @@ async def update_book(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
     if not book:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Book not found",
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Book not found")
 
     return APIResponse(
         success=True,

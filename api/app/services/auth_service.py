@@ -142,6 +142,60 @@ class AuthService:
         delivery = OTPDelivery(to_email=email, to_name="", code=otp_code) if otp_code else None
         return self._generic_response(), delivery
 
+    def _guest_account(self, email: str, first_name: str, last_name: str) -> Optional[User]:
+        """The guest's account, created or renamed; None when the address is not a guest's."""
+        # Check if user already exists (as guest)
+        user = self.db.query(User).filter(User.email == email).first()
+        
+        if user:
+            # User exists - check if they're a guest
+            if user.role != "guest":
+                return None
+            
+            set_audit_actor(self.db, user.id)
+            # Update guest info
+            user.first_name = first_name
+            user.last_name = last_name
+            user.last_login = datetime.utcnow()
+        else:
+            # Create new guest user
+            user = User(
+                email=email,
+                first_name=first_name,
+                last_name=last_name,
+                role="guest",
+                status="active",
+                password_hash=None  # No password for guests
+            )
+            self.db.add(user)
+            self.db.commit()
+            self.db.refresh(user)
+            set_audit_actor(self.db, user.id)
+        return user
+
+    def _register_guest_to_session(self, session_id, user: User) -> None:
+        """Registers the guest to the invitation's session, once."""
+        # Auto-register for session
+        from app.models.session import Session
+        session = self.db.query(Session).filter(Session.id == session_id).first()
+        if session:
+            # Check if already registered
+            existing_reg = self.db.query(SessionRegistration).filter(
+                and_(
+                    SessionRegistration.session_id == session_id,
+                    SessionRegistration.user_id == str(user.id)
+                )
+            ).first()
+            
+            if not existing_reg:
+                registration = SessionRegistration(
+                    session_id=session_id,
+                    user_id=str(user.id)
+                )
+                self.db.add(registration)
+                # No sessions.registered counter: registrations are counted at read time.
+                self.db.commit()
+
     def register_guest(self, code: str, first_name: str, last_name: str, otp_code: str) -> Optional[VerifyOTPResponse]:
         """
         Register a guest user using invite code and OTP.
@@ -171,55 +225,11 @@ class AuthService:
         # EM-084: written by the guest who registers (author known once the account exists).
         set_audit_reason(self.db, "Inscription d'un invité par invitation")
 
-        # Check if user already exists (as guest)
-        user = self.db.query(User).filter(User.email == email).first()
-        
-        if user:
-            # User exists - check if they're a guest
-            if user.role != "guest":
-                return None  # User exists but is not a guest
-            
-            set_audit_actor(self.db, user.id)
-            # Update guest info
-            user.first_name = first_name
-            user.last_name = last_name
-            user.last_login = datetime.utcnow()
-        else:
-            # Create new guest user
-            user = User(
-                email=email,
-                first_name=first_name,
-                last_name=last_name,
-                role="guest",
-                status="active",
-                password_hash=None  # No password for guests
-            )
-            self.db.add(user)
-            self.db.commit()
-            self.db.refresh(user)
-            set_audit_actor(self.db, user.id)
-        
-        # Auto-register for session
-        from app.models.session import Session
-        session = self.db.query(Session).filter(Session.id == session_id).first()
-        if session:
-            # Check if already registered
-            existing_reg = self.db.query(SessionRegistration).filter(
-                and_(
-                    SessionRegistration.session_id == session_id,
-                    SessionRegistration.user_id == str(user.id)
-                )
-            ).first()
-            
-            if not existing_reg:
-                registration = SessionRegistration(
-                    session_id=session_id,
-                    user_id=str(user.id)
-                )
-                self.db.add(registration)
-                # No sessions.registered counter: registrations are counted at read time.
-                self.db.commit()
-        
+        user = self._guest_account(email, first_name, last_name)
+        if user is None:
+            return None  # User exists but is not a guest
+        self._register_guest_to_session(session_id, user)
+
         # Mark invite as used
         invite_service.mark_invite_used(code, str(user.id))
         
