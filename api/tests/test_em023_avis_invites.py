@@ -10,7 +10,7 @@ import pytest
 from app.api.v1 import auth as auth_routes
 from app.core.cache import list_cache
 from app.models.session import SessionRegistration
-from tests.conftest import auth_headers, make_user
+from tests.conftest import auth_headers, make_user, record_attendance
 from tests.test_em020_ratings import ended_session, rate
 
 
@@ -30,8 +30,10 @@ def sent_codes(monkeypatch):
 
 def guest_of(db, session, attended=True):
     guest = make_user(db, role="guest")
-    db.add(SessionRegistration(session_id=session.id, user_id=guest.id, attended=attended))
+    db.add(SessionRegistration(session_id=session.id, user_id=guest.id))
     db.commit()
+    if attended:
+        record_attendance(session, guest)  # present: a row of session_attendances (EM-017)
     return guest
 
 

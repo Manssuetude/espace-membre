@@ -12,6 +12,7 @@ from app.models.poll import Poll, PollVote
 from app.core.cache import dashboard_cache
 from app.services.award_service import AwardService
 from app.services.member_home import active_polls, recent_resources
+from app.services.presence import registration_is_present
 from app.services.resource_publication import publication_rights
 from app.services.session_status import COMPLETED, ONGOING, UPCOMING, session_status, status_is
 
@@ -28,14 +29,14 @@ def _registration_counts(db, session_ids) -> Dict:
 
 def _participation_rate(db) -> int:
     """Average, over the completed sessions where attendance was taken (at least one person
-    marked present), of the share of registered people who attended. Computed at read time:
+    present in session_attendances, EM-017), of the share of registered people who attended. Computed at read time:
     the EM no longer writes sessions.attendance_rate."""
     per_session = db.query(
-        (func.count().filter(SessionRegistration.attended.is_(True)) * 100.0 / func.count()).label("rate")
+        (func.count().filter(registration_is_present()) * 100.0 / func.count()).label("rate")
     ).select_from(SessionRegistration).join(Session, Session.id == SessionRegistration.session_id).filter(
         status_is(COMPLETED)
     ).group_by(SessionRegistration.session_id).having(
-        func.count().filter(SessionRegistration.attended.is_(True)) > 0
+        func.count().filter(registration_is_present()) > 0
     ).subquery()
     average = db.query(func.avg(per_session.c.rate)).scalar()
     return round(float(average)) if average is not None else 0

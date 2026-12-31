@@ -13,7 +13,7 @@ from sqlalchemy import text
 from app.core.cache import list_cache
 from app.models.session import Session as SessionModel, SessionRegistration
 from app.services.session_service import SESSION_TIMEZONE
-from tests.conftest import auth_headers, make_user, test_engine
+from tests.conftest import auth_headers, make_user, record_attendance, test_engine
 
 
 @pytest.fixture(autouse=True)
@@ -41,9 +41,12 @@ def ended_session(db, ended_ago: timedelta, status="completed"):
 
 
 def attendee(db, session, attended=True):
+    """Registered; present means a row of session_attendances (EM-017)."""
     user = make_user(db)
-    db.add(SessionRegistration(session_id=session.id, user_id=user.id, attended=attended))
+    db.add(SessionRegistration(session_id=session.id, user_id=user.id))
     db.commit()
+    if attended:
+        record_attendance(session, user)
     return user
 
 

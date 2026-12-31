@@ -131,7 +131,7 @@ that:
 - `POST /api/v1/auth/verify-otp` refuses the e-mail login with the same message.
 
 **Exception: the guest's opinion (decision of 31/12).** During the 7 days after the end of a
-session, a guest registered to it and marked present (`session_registrations.attended`, the same
+session, a guest registered to it and present (a row of `public.session_attendances`, the same
 rule as for a member, EM-020) who has not given their opinion yet:
 
 - can still log in by code; `verify-otp` then returns `guestRatingSession` (`id`, `title`), and the
