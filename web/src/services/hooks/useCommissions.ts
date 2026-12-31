@@ -69,10 +69,11 @@ export const useMyCommissions = () => {
 };
 
 // Get my applications
-export const useMyApplications = () => {
+export const useMyApplications = (options?: { enabled?: boolean }) => {
   return useQuery({
     queryKey: queryKeys.myCommissionApplications,
     queryFn: () => commissionsApi.getMyApplications(),
     select: (response) => response.data,
+    enabled: options?.enabled ?? true,
   });
 };

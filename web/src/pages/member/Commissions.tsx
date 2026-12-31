@@ -9,12 +9,12 @@ import {
   useWithdrawApplication,
 } from "../../services/hooks/useCommissions";
 import {
-  MyCommissionApplication,
   MyCommissionWithSnakeCaseFallback,
   MyCommissionApplicationWithSnakeCaseFallback,
   CommissionWithSnakeCaseFallback,
 } from "../../types/commission";
 import Pagination from "../../components/Pagination";
+import { lastRejectedApplication, pendingApplication } from "../../utils/commissionUtils";
 
 const Commissions = () => {
   const navigate = useNavigate();
@@ -63,10 +63,6 @@ const Commissions = () => {
         setWithdrawCommissionId(null);
       },
     });
-  };
-
-  const getMyPendingApplication = (commissionId: string): MyCommissionApplication | undefined => {
-    return myApplications?.find((app) => app.commissionId === commissionId && app.status === "pending");
   };
 
   const isMemberOf = (commissionId: string): boolean => {
@@ -287,7 +283,8 @@ const Commissions = () => {
           <>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {(commissionsData.data as CommissionWithSnakeCaseFallback[]).map((commission) => {
-                const pendingApp = getMyPendingApplication(commission.id);
+                const pendingApp = pendingApplication(myApplications, commission.id);
+                const rejectedApp = lastRejectedApplication(myApplications, commission.id);
                 const isMember = isMemberOf(commission.id);
                 const memberCount = commission.memberCount ?? commission.member_count ?? 0;
                 const maxMembers = commission.maxMembers ?? commission.max_members;
@@ -332,6 +329,14 @@ const Commissions = () => {
                       </p>
                     )}
 
+                    {!isMember && rejectedApp && (
+                      <p className="text-sm text-red-600 mb-3 line-clamp-2">
+                        <i className="fa-solid fa-circle-info mr-1"></i>
+                        Candidature refusée
+                        {rejectedApp.rejectionReason ? ` : ${rejectedApp.rejectionReason}` : ""}
+                      </p>
+                    )}
+
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-3 border-t border-gray-100">
                       {isMember ? (
                         <span className="px-3 py-1.5 bg-green-100 text-green-700 text-sm font-medium rounded-lg">
@@ -359,7 +364,7 @@ const Commissions = () => {
                           className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors"
                         >
                           <i className="fa-solid fa-paper-plane mr-2"></i>
-                          Candidater
+                          {rejectedApp ? "Candidater de nouveau" : "Candidater"}
                         </button>
                       )}
 
