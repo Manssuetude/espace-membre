@@ -211,6 +211,9 @@ GET /api/v1/commissions/a1b2c3d4-5678-90ab-cdef-111111111111
 - `isMember` indicates if the current user is a member of this commission.
 - `isLeader` indicates if the current user is the leader of this commission.
 - `myPendingApplication` contains the current user's pending application (if any).
+- `showcase` (EM-015) : la vitrine écrite dans l'Espace Bureau (EB-024), lue dans `bureau.v_vitrines_commissions` et `bureau.v_objectifs_commissions` :
+  `{"activities": "Ce que fait la commission", "media": [{"title": "…", "url": "https://drive.google.com/…"}], "objectives": [{"id": "…", "year": 2027, "title": "…", "status": "open"}]}`.
+  Objectifs triés de l'année la plus récente à la plus ancienne, sans le bilan. Un média sans adresse est ignoré ; un média sans titre prend son adresse pour titre. Sans vitrine, commission archivée ou vues absentes : `{"activities": null, "media": [], "objectives": []}`. Aucun cache : une modification dans l'EB se voit à la lecture suivante.
 
 **Error responses**:
 
@@ -452,6 +455,7 @@ GET /api/v1/commissions/me/applications
 | `isMember` | boolean | Whether current user is a member |
 | `isLeader` | boolean | Whether current user is the leader |
 | `myPendingApplication` | object \| null | Current user's pending application |
+| `showcase` | object | Vitrine de l'EB : `activities`, `media`, `objectives` (EM-015) |
 
 ### 4.3 User Summary
 
