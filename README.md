@@ -206,9 +206,12 @@ La limite de Vercel est de 100 déploiements par jour pour tout le compte. Le `v
 déploie donc plus aucune branche à chaque push, sauf `main` :
 `"git": { "deploymentEnabled": { "**": false, "develop": false, "main": true } }`.
 
-**Déployer la dev : `gh workflow run deploy-dev.yml --ref develop`**, puis
-`gh run watch` pour le suivre. Le workflow [`deploy-dev.yml`](.github/workflows/deploy-dev.yml),
-lancé seulement à la main (`workflow_dispatch`), fait un `POST` sur le Deploy Hook de `develop`.
+**Déployer la dev : mettre `[deploy]` dans le titre de la PR fusionnée dans `develop`, ou
+`gh workflow run deploy-dev.yml --ref develop`**, puis `gh run watch` pour le suivre. Le workflow
+[`deploy-dev.yml`](.github/workflows/deploy-dev.yml) fait un `POST` sur le Deploy Hook de
+`develop`. Il tourne à chaque push sur `develop`, mais n'appelle le hook que si le message du
+commit contient `[deploy]` : le commit de fusion d'une PR reprend son titre. Lancé à la main
+(`workflow_dispatch`), il appelle toujours le hook.
 L'URL du hook est un secret, qui ne s'affiche jamais. Si le secret manque, le workflow échoue avec
 un message clair.
 
@@ -222,8 +225,8 @@ Mise en place, une fois :
    ni dans `api/.env` (`api/app/core/config.py` refuse toute variable inconnue de son `.env`, et
    l'API ne démarrerait plus).
 
-**Quand :** seulement à la fin d'une série, une fois la PR `serie/<nom>` fusionnée dans
-`develop`, ou à la demande de Wilfried. Jamais après chaque PR de tâche. Voir
+**Règle :** seule la PR de fin de série (`serie/<nom>` vers `develop`) porte `[deploy]` dans son
+titre. À la main, seulement à la demande de Wilfried. Jamais après chaque PR de tâche. Voir
 [CONTRIBUTING.md](CONTRIBUTING.md) pour les branches de série. Après le déploiement, faire les
 vérifications de l'étape 8 ci-dessous.
 
@@ -313,7 +316,7 @@ Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de 
    « Canceled » dans Deployments.
 6. Settings > **Deployment Protection** > Vercel Authentication : **désactivé**. Sinon l'adresse de
    dev demande une connexion Vercel, et `/api/v1/health` ne répond pas.
-7. Deployments > dernier déploiement de `develop` > **Redeploy**, ou `gh workflow run deploy-dev.yml --ref develop` (voir « Déployer la dev » ci-dessous). Un push sur `develop` ne déploie plus.
+7. Deployments > dernier déploiement de `develop` > **Redeploy**, ou le workflow `deploy-dev.yml` (voir « Déployer la dev » ci-dessous). Un push sur `develop` ne déploie plus.
 
    **Pour mettre à jour la dev** (après un changement de variable, par exemple) : redéployer le
    **déploiement le plus récent de `develop`**, celui du dernier commit, en haut de la liste
