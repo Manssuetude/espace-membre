@@ -22,7 +22,7 @@ do $$
 declare
   r record;
   n int;
-  -- Droits attendus, repris des migrations 27ec4af28567, 534af3be8470, 9e1f3a5c7b20 et b3d5f7a9c1e2 (et du tableau qui_ecrit_quoi.csv).
+  -- Droits attendus, repris des migrations 27ec4af28567, 534af3be8470, 9e1f3a5c7b20, b3d5f7a9c1e2 et c5e7a9b1d3f4 (et du tableau qui_ecrit_quoi.csv).
   expected_write text[] := array[
     -- v2
     'activity_templates','session_objectives','work_groups','work_group_members',
@@ -52,6 +52,8 @@ declare
     'member_sessions',
     -- le membre retire sa candidature
     'commission_applications',
+    -- EM-071 (c5e7a9b1d3f4) : Activités refait les groupes et retire un absent
+    'work_groups','work_group_members',
     -- admin v1, jusqu'à la fin d'EM-026 (séances, objectifs, groupes, sondages, commissions,
     -- membres de commission, salles et membres retirés par 9e1f3a5c7b20) ; resources sert
     -- aussi au membre d'une commission qui retire une ressource (EM-021)

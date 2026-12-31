@@ -78,7 +78,22 @@ export interface WorkGroup {
   letter: string;
   color: "primary" | "accent" | "secondary" | "success";
   members: GroupMember[];
-  sessionId: string;
+}
+
+// EM-071: the screen of the commission that holds manage_session_plan (Activités).
+export interface WorkGroupRegistrant extends GroupMember {
+  groupId: string | null;
+}
+
+export interface WorkGroupsToManage {
+  groups: WorkGroup[];
+  registrants: WorkGroupRegistrant[];
+  isCancelled: boolean;
+}
+
+export interface WorkGroupPlacement {
+  groupId?: string | null;
+  isLeader?: boolean;
 }
 
 export interface GroupMember {

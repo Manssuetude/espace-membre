@@ -86,6 +86,15 @@ def _grant_em_api_rights():
         spec.loader.exec_module(contenus_migration)
         for statement in contenus_migration.revoke_statements():
             connection.execute(text(statement))
+        # EM-071: DELETE on the work groups again, for the Activités commission (c5e7a9b1d3f4).
+        spec = importlib.util.spec_from_file_location(
+            "grant_work_groups",
+            Path(__file__).resolve().parents[1] / "alembic" / "versions" / "c5e7a9b1d3f4_em_api_delete_work_groups.py",
+        )
+        work_groups_migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(work_groups_migration)
+        for statement in work_groups_migration.grant_statements():
+            connection.execute(text(statement))
 
 
 @pytest.fixture(scope="session", autouse=True)

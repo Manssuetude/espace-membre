@@ -3,6 +3,8 @@ export const queryKeys = {
   // Sessions
   sessions: ["sessions"] as const,
   session: (id: string) => ["sessions", id] as const,
+  workGroupPermissions: (sessionId: string) => ["sessions", sessionId, "groups", "permissions"] as const,
+  workGroupsToManage: (sessionId: string) => ["sessions", sessionId, "groups", "manage"] as const,
 
   // Sondages
   sondages: ["sondages"] as const,

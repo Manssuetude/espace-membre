@@ -33,8 +33,8 @@ from app.schemas.session import (
     UpdateSessionRequest,
     SessionResponse,
     SessionDetailResponse,
-    WorkGroupCreateRequest,
-    WorkGroupResponse,
+    WorkGroupDrawRequest,
+    WorkGroupPlaceRequest,
 )
 
 # Theme schemas
@@ -128,8 +128,8 @@ __all__ = [
     "UpdateSessionRequest",
     "SessionResponse",
     "SessionDetailResponse",
-    "WorkGroupCreateRequest",
-    "WorkGroupResponse",
+    "WorkGroupDrawRequest",
+    "WorkGroupPlaceRequest",
     # Theme
     "ThemeBase",
     "CreateThemeRequest",

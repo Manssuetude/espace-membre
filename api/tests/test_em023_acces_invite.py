@@ -64,7 +64,9 @@ def test_the_guest_sees_its_session_and_its_resources_only(client, db):
     assert [r["title"] for r in data["resources"]] == ["Texte de la séance"]
     assert data["workGroups"] == [] and data["polls"] == [] and data["attendants"] == []
     assert client.get(f"/api/v1/sessions/{other.id}", headers=headers).status_code == 404
-    assert client.get(f"/api/v1/sessions/{session.id}/groups", headers=headers).status_code == 403
+    # EM-071: the registrants of the session see its work groups, the guest included.
+    assert client.get(f"/api/v1/sessions/{session.id}/groups", headers=headers).status_code == 200
+    assert client.get(f"/api/v1/sessions/{other.id}/groups", headers=headers).status_code == 403
     assert client.get("/api/v1/resources", headers=headers).status_code == 403
 
 
