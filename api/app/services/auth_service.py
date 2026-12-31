@@ -210,9 +210,7 @@ class AuthService:
                     user_id=str(user.id)
                 )
                 self.db.add(registration)
-                
-                # Update registered count
-                session.registered += 1
+                # No sessions.registered counter: registrations are counted at read time.
                 self.db.commit()
         
         # Mark invite as used

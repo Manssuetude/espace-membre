@@ -330,9 +330,7 @@ class InviteService:
             user_id=guest_id
         )
         self.db.add(registration)
-        
-        # Update registered count
-        session.registered += 1
+        # No sessions.registered counter: registrations are counted at read time.
         self.db.commit()
         
         return True

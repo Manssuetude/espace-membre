@@ -5,6 +5,7 @@ from datetime import datetime, timezone, date as date_type
 
 from app.models.resource import Resource
 from app.models.session import Session as SessionModel
+from app.services.session_status import STATUSES, session_status as computed_session_status, status_is
 from app.schemas.resource import (
     CreateResourceRequest,
     UpdateResourceRequest,
@@ -372,7 +373,10 @@ class ResourceService:
                     and_(SessionModel.date.isnot(None), SessionModel.date < today)
                 )
             elif session_status != "all":
-                base_query = base_query.filter(SessionModel.status == session_status)
+                # Computed status, Paris time (EM-016), never the stored column.
+                base_query = base_query.filter(
+                    status_is(session_status) if session_status in STATUSES else False
+                )
         if only_past_sessions:
             base_query = base_query.filter(
                 or_(
@@ -474,7 +478,7 @@ class ResourceService:
         return SessionResourceSummary(
             id=str(session.id),
             title=session.title,
-            status=session.status,
+            status=computed_session_status(session),
             date=session.date.isoformat() if session.date else None,
             type=session.type,
             theme=session.theme,

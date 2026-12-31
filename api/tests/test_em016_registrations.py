@@ -192,10 +192,11 @@ def test_started_session_refuses_registration_and_unregistration(client, db):
     assert registrations(db, session) == 1
 
 
-@pytest.mark.parametrize("status", ["cancelled", "completed"])
-def test_cancelled_or_ended_session_refuses_registration(client, db, status):
+@pytest.mark.parametrize("starts_in, status", [(timedelta(days=2), "cancelled"), (timedelta(days=-2), "upcoming")])
+def test_cancelled_or_ended_session_refuses_registration(client, db, starts_in, status):
+    """Cancelled in the EB, or over by its date (the stored status is never "completed")."""
     member = make_user(db)
-    session = make_session(db, now_paris() + timedelta(days=2), status=status)
+    session = make_session(db, now_paris() + starts_in, status=status)
     assert register(client, session, member).status_code == 400
 
 

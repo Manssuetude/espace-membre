@@ -89,6 +89,7 @@ const SessionDetail = () => {
             placesRemaining={session.placesRemaining}
             isRegistered={session.isRegistered}
             status={session.status}
+            cancellationReason={session.cancellationReason}
           />
           <SessionDescription description={session.description} objectives={session.objectives} />
           <SessionLocation location={session.location} isOnline={session.isOnline} />

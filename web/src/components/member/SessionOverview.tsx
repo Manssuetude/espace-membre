@@ -11,6 +11,7 @@ interface SessionOverviewProps {
   placesRemaining?: number;
   isRegistered?: boolean;
   status?: "upcoming" | "ongoing" | "completed" | "cancelled";
+  cancellationReason?: string | null;
 }
 
 const SessionOverview = ({
@@ -24,6 +25,7 @@ const SessionOverview = ({
   placesRemaining,
   isRegistered,
   status = "upcoming",
+  cancellationReason,
 }: SessionOverviewProps) => {
   const getStatusBadge = () => {
     switch (status) {
@@ -86,6 +88,12 @@ const SessionOverview = ({
         {title}
       </h2>
       <p className="text-gray-700 text-lg mb-6">Thème: {theme || "non défini"}</p>
+      {status === "cancelled" && cancellationReason && (
+        <p className="text-sm text-red-600 mb-6 whitespace-pre-line">
+          <i className="fa-solid fa-circle-info mr-1"></i>
+          Raison de l'annulation : {cancellationReason}
+        </p>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-gradient-to-br from-primary/5 to-red-50 border border-primary/20 rounded-xl p-4">
           <i className="fa-solid fa-calendar text-primary text-2xl mb-2"></i>

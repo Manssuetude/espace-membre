@@ -271,7 +271,7 @@ async def set_session_attendance(
     """
     Mark a user's attendance for a session (Admin only).
     - This controls whether the user is allowed to rate the session.
-    - Also updates the session's attendanceRate field.
+    - The attendance rate is computed at read time (EM-016): nothing is written on the session.
     - If marking present and user is not registered, creates a registration automatically.
     """
     service = SessionService(db)

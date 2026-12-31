@@ -49,7 +49,10 @@ export interface Session {
   registrationOpen?: boolean;
   isFull?: boolean;
   fullMessage?: string | null;
+  // Computed by the API at read time, in Paris time (EM-016).
   status: "upcoming" | "ongoing" | "completed" | "cancelled";
+  // Reason of a cancellation, when the Espace Bureau gives one.
+  cancellationReason?: string | null;
   objectives: string[];
   attendanceRate: number | null;
   averageGrade: number | null;

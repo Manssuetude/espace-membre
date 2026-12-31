@@ -15,6 +15,7 @@ from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.email_service import ResendEmailService, EmailService
 from app.services.member_directory import listable_members_filter, public_profiles
+from app.services.session_status import COMPLETED, session_status, status_is
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +176,7 @@ class UserService:
             ).filter(
                 and_(
                     SessionRegistration.user_id.in_(user_ids),
-                    Session.status == "completed",
+                    status_is(COMPLETED),
                     SessionRegistration.attended == True
                 )
             ).group_by(SessionRegistration.user_id).all()
@@ -444,7 +445,7 @@ class UserService:
         ).filter(
             and_(
                 SessionRegistration.user_id == user.id,
-                Session.status == "completed",
+                status_is(COMPLETED),
                 SessionRegistration.attended == True
             )
         ).count()
@@ -602,7 +603,7 @@ class UserService:
                             "sessionDate": session.date.isoformat() if session.date else None,
                             "startTime": session.start_time.strftime("%H:%M:%S") if session.start_time else None,
                             "endTime": session.end_time.strftime("%H:%M:%S") if session.end_time else None,
-                            "status": session.status,
+                            "status": session_status(session),
                             "registeredAt": reg.registered_at.isoformat() if reg.registered_at else None,
                             "attended": reg.attended,
                             "rating": reg.rating,
