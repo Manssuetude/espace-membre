@@ -255,7 +255,8 @@ l'EM (rôles de groupe). Écrite par : EB. Lue par : EM, EB.
   - publish_session_resources : déposer les ressources des séances ;
   - publish_minutes : déposer les comptes rendus ;
   - manage_session_plan : Activités, plan de séance et groupes de
-    travail ;
+    travail ; dans l'EB, donne aussi au responsable les séances,
+    présences, thèmes, sondages et questionnaires (COM-016) ;
   - manage_awards : gestion des Awards (catégories, nominations, liste
     finale, cérémonie), pour les membres actuels (left_at vide) et le
     responsable d'une commission active (EB-010). Donnée à la commission
@@ -904,8 +905,9 @@ atelier du 23/12).
   (année, objectif, état), lus par l'EM, sans le bilan (EB-024)
 - **bureau.v_effective_rights** : Droits effectifs d'une personne par
   partie et commission (vide = toutes) : rôles en cours, droits
-  ponctuels actifs et capacité manage_awards (partie Awards), le plus
-  élevé l'emporte
+  ponctuels actifs, capacités manage_awards (partie Awards) et
+  manage_session_plan (séances, thèmes, sondages, après la séance, pour
+  le responsable), le plus élevé l'emporte
 - **bureau.v_active_role_assignments** : Attributions de rôle en cours
 - **bureau.v_bureau_access** : Accès à l'EB par adresse
   @manssuetude.com (fiche active, compte ouvert, au moins un rôle ou

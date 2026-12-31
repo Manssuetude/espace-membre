@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import and_, or_, func, text
 from typing import Optional
 from datetime import date, timedelta
@@ -6,17 +6,16 @@ from datetime import date, timedelta
 from app.models.poll import Poll, PollQuestion, PollVote
 from app.models.user import User
 from app.models.session import Session
-from app.schemas.poll import (
-    PollResponse,
-    PollDetailResponse,
-    PollQuestionResponse,
-    PollOptionResponse,
-    VoteRequest,
-    VoteResponse,
-    SingleVoteResponse
-)
+from app.schemas.poll import PollResponse, SingleVoteResponse, VoteRequest, VoteResponse
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
+from app.services.poll_responses import (
+    detail_poll_response,
+    list_poll_response,
+    list_questions,
+    total_members,
+    user_votes,
+)
 
 
 class PollAnswerRefused(Exception):
@@ -38,6 +37,31 @@ class PollService:
         dashboard_cache.invalidate_pattern("member_dashboard")
         dashboard_cache.invalidate_pattern("admin_dashboard")
     
+    def _audience(self, user_id: Optional[str]):
+        """(is_guest, is_member, ids of the sessions the person is registered for)."""
+        from app.models.session import SessionRegistration
+
+        user = self.db.query(User).filter(User.id == user_id).first() if user_id else None
+        is_guest = bool(user and user.role == "guest")
+        is_member = bool(user and user.role == "member")
+        session_ids = []
+        if is_guest or is_member:
+            registrations = self.db.query(SessionRegistration).filter(SessionRegistration.user_id == user_id).all()
+            session_ids = [str(reg.session_id) for reg in registrations]
+        return is_guest, is_member, session_ids
+
+    @staticmethod
+    def _visible_to(query, is_guest: bool, is_member: bool, session_ids):
+        """Guests see the polls of their sessions; members the polls without a session and
+        those of the sessions they are registered for. None: nothing to show."""
+        if is_guest:
+            return query.filter(Poll.session_id.in_(session_ids)) if session_ids else None
+        if is_member:
+            if session_ids:
+                return query.filter(or_(Poll.session_id.is_(None), Poll.session_id.in_(session_ids)))
+            return query.filter(Poll.session_id.is_(None))
+        return query
+
     def get_polls(
         self,
         status: Optional[str] = None,
@@ -46,241 +70,50 @@ class PollService:
         user_id: Optional[str] = None
     ) -> PaginatedResponse[PollResponse]:
         """Get all polls with filtering and pagination"""
-        # Check if user is a guest or member - they have restricted visibility
-        from app.models.user import User
-        from app.models.session import SessionRegistration
-        
-        is_guest = False
-        is_member = False
-        user_session_ids = []
-        
-        if user_id:
-            user = self.db.query(User).filter(User.id == user_id).first()
-            if user:
-                if user.role == "guest":
-                    is_guest = True
-                elif user.role == "member":
-                    is_member = True
-                
-                # Get all sessions the user is registered for (for both guests and members)
-                if is_guest or is_member:
-                    registrations = self.db.query(SessionRegistration).filter(
-                        SessionRegistration.user_id == user_id
-                    ).all()
-                    user_session_ids = [str(reg.session_id) for reg in registrations]
-        
-        # Check cache
+        is_guest, is_member, session_ids = self._audience(user_id)
         cache_key = f"polls_list_status:{status or 'all'}_page:{page}_limit:{limit}_user:{user_id or ''}_guest:{is_guest}_member:{is_member}"
         cached_data = list_cache.get(cache_key)
         if cached_data is not None:
             return cached_data
-        
-        query = self.db.query(Poll)
-        
-        # For guests, only show polls from their sessions
-        if is_guest:
-            if user_session_ids:
-                query = query.filter(Poll.session_id.in_(user_session_ids))
-            else:
-                # Guest has no sessions, return empty result
-                return PaginatedResponse(
-                    data=[],
-                    total=0,
-                    page=page,
-                    limit=limit,
-                    totalPages=0
-                )
-        
-        # For members, show polls that are either:
-        # 1. Not related to any session (session_id IS NULL), OR
-        # 2. Related to a session they are registered for
-        if is_member:
-            if user_session_ids:
-                # Show polls with no session OR polls from registered sessions
-                query = query.filter(
-                    or_(
-                        Poll.session_id.is_(None),
-                        Poll.session_id.in_(user_session_ids)
-                    )
-                )
-            else:
-                # Member has no registered sessions, only show polls with no session
-                query = query.filter(Poll.session_id.is_(None))
-        
+
+        query = self._visible_to(self.db.query(Poll), is_guest, is_member, session_ids)
+        if query is None:
+            return PaginatedResponse(data=[], total=0, page=page, limit=limit, totalPages=0)
         if status and status != "all":
             query = query.filter(Poll.status == status)
-        
+
         total = query.count()
-        offset = (page - 1) * limit
-        
-        # Eager load questions and options to avoid N+1 queries
-        from sqlalchemy.orm import joinedload
         polls = query.options(
             joinedload(Poll.questions).joinedload(PollQuestion.options)
-        ).order_by(Poll.created_at.desc()).offset(offset).limit(limit).all()
-        
-        # Calculate total_members once (used for all polls)
-        total_members = self.db.query(User).filter(User.status == "active", User.role != "guest").count()
-        
-        # Batch calculate unique_voters for all polls at once
+        ).order_by(Poll.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
+
+        members = total_members(self.db)
         poll_ids = [p.id for p in polls]
         voter_counts = {}
         if poll_ids:
-            voter_counts_data = self.db.query(
-                PollVote.poll_id,
-                func.count(func.distinct(PollVote.user_id)).label('voter_count')
-            ).filter(
-                PollVote.poll_id.in_(poll_ids)
-            ).group_by(PollVote.poll_id).all()
-            
-            voter_counts = {str(poll_id): count for poll_id, count in voter_counts_data}
-        
-        # Batch query all user votes for all polls to avoid N+1
-        user_votes_by_poll = {}
-        if user_id and poll_ids:
-            from uuid import UUID as UUIDType
-            user_uuid = UUIDType(user_id) if isinstance(user_id, str) else user_id
-            
-            all_user_votes = self.db.query(PollVote).options(
-                joinedload(PollVote.option)
-            ).filter(
-                and_(
-                    PollVote.poll_id.in_(poll_ids),
-                    PollVote.user_id == user_uuid
-                )
-            ).order_by(PollVote.voted_at).all()
-            
-            # Group votes by poll_id and question_id
-            for vote in all_user_votes:
-                poll_id_str = str(vote.poll_id)
-                question_id_str = str(vote.question_id)
-                if poll_id_str not in user_votes_by_poll:
-                    user_votes_by_poll[poll_id_str] = {}
-                if question_id_str not in user_votes_by_poll[poll_id_str]:
-                    user_votes_by_poll[poll_id_str][question_id_str] = []
-                user_votes_by_poll[poll_id_str][question_id_str].append(vote)
-        
-        # Build poll responses with pre-calculated data
-        poll_responses = []
+            voter_counts = {
+                str(poll_id): count
+                for poll_id, count in self.db.query(PollVote.poll_id, func.count(func.distinct(PollVote.user_id)))
+                .filter(PollVote.poll_id.in_(poll_ids)).group_by(PollVote.poll_id).all()
+            }
+        votes_by_poll = user_votes(self.db, poll_ids, user_id)
         today = date.today()
-        for poll in polls:
-            poll_id_str = str(poll.id)
-            
-            # Get unique voters count from batch query
-            unique_voters = voter_counts.get(poll_id_str, 0)
-            
-            # Calculate participation
-            participation = None
-            if total_members > 0 and unique_voters > 0:
-                participation = float((unique_voters / total_members) * 100)
-            
-            # Get user votes for this poll
-            poll_user_votes = user_votes_by_poll.get(poll_id_str, {})
-            
-            # Build questions with options and user votes
-            questions = []
-            if poll.questions:
-                # Check if poll is closed or over
-                is_closed = poll.status == "completed"
-                is_over = poll.end_date is not None and poll.end_date < today
-                
-                # Show results based on visibility
-                show_results = (
-                    poll.results_visibility == "realtime" or 
-                    is_closed or 
-                    is_over
-                )
-                
-                for question in sorted(poll.questions, key=lambda x: x.order_index):
-                    # Get options (already eager loaded)
-                    options = [
-                        PollOptionResponse(
-                            id=str(opt.id),
-                            label=opt.label,
-                            votes=opt.votes if show_results else 0,
-                            percentage=float(opt.percentage) if (show_results and opt.percentage) else 0.0,
-                            color=opt.color,
-                            orderIndex=opt.order_index
-                        )
-                        for opt in sorted(question.options, key=lambda x: x.order_index)
-                    ]
-                    
-                    # Get user's vote(s) for this question
-                    user_vote_for_question = None
-                    if user_id:
-                        question_id_str = str(question.id)
-                        votes = poll_user_votes.get(question_id_str, [])
-                        
-                        if votes:
-                            if question.single_response:
-                                vote = votes[0]
-                                option = vote.option
-                                if option:
-                                    user_vote_for_question = {
-                                        "optionId": str(option.id),
-                                        "optionLabel": option.label,
-                                        "votedAt": vote.voted_at.isoformat() if vote.voted_at else None
-                                    }
-                            else:
-                                user_vote_for_question = []
-                                for vote in votes:
-                                    option = vote.option
-                                    if option:
-                                        user_vote_for_question.append({
-                                            "optionId": str(option.id),
-                                            "optionLabel": option.label,
-                                            "votedAt": vote.voted_at.isoformat() if vote.voted_at else None
-                                        })
-                    
-                    questions.append(
-                        PollQuestionResponse(
-                            id=str(question.id),
-                            question=question.question,
-                            description=question.description,
-                            singleResponse=question.single_response,
-                            orderIndex=question.order_index,
-                            options=options,
-                            userVote=user_vote_for_question
-                        )
-                    )
-            
-            # Calculate days left
-            days_left = None
-            if poll.end_date:
-                days_left = (poll.end_date - today).days
-            
-            poll_responses.append(
-                PollResponse(
-                    id=poll_id_str,
-                    title=poll.title,
-                    description=poll.description,
-                    status=poll.status,
-                    totalResponses=unique_voters,
-                    totalMembers=total_members,
-                    participation=participation,
-                    resultsVisibility=poll.results_visibility,
-                    anonymous=poll.anonymous,
-                    startDate=poll.start_date.isoformat() if poll.start_date else None,
-                    endDate=poll.end_date.isoformat() if poll.end_date else None,
-                    daysLeft=days_left,
-                    questions=questions,
-                    createdAt=poll.created_at.isoformat() if poll.created_at else None,
-                    updatedAt=poll.updated_at.isoformat() if poll.updated_at else None
-                )
-            )
-        
         result = PaginatedResponse(
-            data=poll_responses,
+            data=[
+                list_poll_response(
+                    poll, voter_counts.get(str(poll.id), 0), members,
+                    list_questions(poll, votes_by_poll.get(str(poll.id), {}), user_id, today), today,
+                )
+                for poll in polls
+            ],
             total=total,
             page=page,
             limit=limit,
             totalPages=(total + limit - 1) // limit
         )
-        
-        # Cache the result
         list_cache.set(cache_key, result)
         return result
-    
+
     def get_poll_by_id(self, poll_id: str, user_id: Optional[str] = None) -> Optional[PollResponse]:
         """Get poll by ID with options, votes, and voters"""
         poll = self.db.query(Poll).filter(Poll.id == poll_id).first()
@@ -305,7 +138,9 @@ class PollService:
                         return None  # Guest not registered for this poll's session
         
         # Polls are always anonymous (EM-019): never the list of voters, whoever asks.
-        return self._poll_to_dict(poll, include_details=True, include_voters=False, user_id=user_id)
+        answered = bool(user_id) and self.has_answered(poll.id, user_id)
+        my_state = "answered" if answered else ("answer" if self.poll_is_open(poll) else "closed")
+        return detail_poll_response(self.db, poll, user_id, self.poll_deadline(poll), my_state)
     
     # A member has one week to answer a poll without an end date (EM-019).
     ANSWER_WINDOW = timedelta(days=7)
@@ -327,6 +162,40 @@ class PollService:
 
     def has_answered(self, poll_id, user_id) -> bool:
         return self.db.query(PollVote.id).filter(PollVote.poll_id == poll_id, PollVote.user_id == user_id).first() is not None
+
+    def _checked_votes(self, poll: Poll, data: VoteRequest, user_id: str):
+        """(rows to insert, answers) for the votes sent, or None when a question or an option
+        does not belong to the poll, a question comes twice, or a single-answer question
+        gets several options."""
+        from app.models.poll import PollOption
+
+        to_insert, responses, seen_questions = [], [], set()
+        for vote_data in data.votes:
+            question = self.db.query(PollQuestion).filter(
+                PollQuestion.id == vote_data.questionId, PollQuestion.poll_id == poll.id
+            ).first()
+            if not question or str(question.id) in seen_questions:
+                return None
+            seen_questions.add(str(question.id))
+            option_ids = vote_data.optionIds or ([vote_data.optionId] if vote_data.optionId else [])
+            if not option_ids or len(set(option_ids)) != len(option_ids):
+                return None
+            if question.single_response and len(option_ids) > 1:
+                return None
+            options = self.db.query(PollOption).filter(
+                PollOption.id.in_(option_ids), PollOption.question_id == question.id
+            ).all()
+            if len(options) != len(option_ids):
+                return None
+            to_insert += [
+                PollVote(poll_id=poll.id, question_id=question.id, option_id=o.id, user_id=user_id) for o in options
+            ]
+            responses.append(SingleVoteResponse(
+                questionId=str(question.id),
+                optionId=option_ids[0] if question.single_response else None,
+                optionIds=None if question.single_response else option_ids,
+            ))
+        return to_insert, responses
 
     def vote_on_poll(
         self,
@@ -357,34 +226,10 @@ class PollService:
         if self.has_answered(poll.id, user_id):
             raise PollAnswerRefused("Vous avez déjà répondu à ce sondage.", 409)
 
-        from app.models.poll import PollQuestion, PollOption
-        to_insert = []
-        responses = []
-        seen_questions = set()
-        for vote_data in data.votes:
-            question = self.db.query(PollQuestion).filter(
-                PollQuestion.id == vote_data.questionId, PollQuestion.poll_id == poll.id
-            ).first()
-            if not question or str(question.id) in seen_questions:
-                return None
-            seen_questions.add(str(question.id))
-            option_ids = vote_data.optionIds or ([vote_data.optionId] if vote_data.optionId else [])
-            if not option_ids or len(set(option_ids)) != len(option_ids):
-                return None
-            if question.single_response and len(option_ids) > 1:
-                return None
-            options = self.db.query(PollOption).filter(
-                PollOption.id.in_(option_ids), PollOption.question_id == question.id
-            ).all()
-            if len(options) != len(option_ids):
-                return None
-            for option in options:
-                to_insert.append(PollVote(poll_id=poll.id, question_id=question.id, option_id=option.id, user_id=user_id))
-            responses.append(SingleVoteResponse(
-                questionId=str(question.id),
-                optionId=option_ids[0] if question.single_response else None,
-                optionIds=None if question.single_response else option_ids,
-            ))
+        checked = self._checked_votes(poll, data, user_id)
+        if checked is None:
+            return None
+        to_insert, responses = checked
         if not responses:
             return None
 
@@ -392,266 +237,3 @@ class PollService:
         self.db.commit()
         self._invalidate_cache()
         return VoteResponse(message="Votes enregistrés avec succès", pollId=str(poll.id), votes=responses)
-
-    def _poll_to_dict(self, poll: Poll, include_details: bool = False, include_voters: bool = False, user_id: Optional[str] = None, respect_results_visibility: bool = False) -> PollResponse:
-        """Convert Poll model to PollResponse
-        
-        Args:
-            respect_results_visibility: If True, hide vote counts/percentages when results_visibility is "hidden".
-                                       Only used for list endpoint. Detail endpoint always shows results.
-                                       Results are always shown if poll is closed (status="completed") or over (endDate passed).
-        """
-        questions = None
-        if include_details:
-            # Check if poll is closed or over
-            today = date.today()
-            is_closed = poll.status == "completed"
-            is_over = poll.end_date is not None and poll.end_date < today
-            
-            # Show results if:
-            # 1. Not respecting visibility (detail endpoint)
-            # 2. Visibility is "realtime"
-            # 3. Poll is closed or over (always show results for closed/over polls)
-            show_results = (
-                not respect_results_visibility or 
-                poll.results_visibility == "realtime" or 
-                is_closed or 
-                is_over
-            )
-            
-            # Batch query all user votes for all questions in this poll to avoid N+1
-            user_votes_by_question = {}
-            if user_id:
-                from uuid import UUID as UUIDType
-                user_uuid = UUIDType(user_id) if isinstance(user_id, str) else user_id
-                question_ids = [q.id for q in poll.questions]
-                
-                if question_ids:
-                    # Eager load options to avoid additional queries
-                    from sqlalchemy.orm import joinedload
-                    all_user_votes = self.db.query(PollVote).options(
-                        joinedload(PollVote.option)
-                    ).filter(
-                        and_(
-                            PollVote.poll_id == poll.id,
-                            PollVote.user_id == user_uuid,
-                            PollVote.question_id.in_(question_ids)
-                        )
-                    ).order_by(PollVote.voted_at).all()
-                    
-                    # Group votes by question_id
-                    for vote in all_user_votes:
-                        question_id_str = str(vote.question_id)
-                        if question_id_str not in user_votes_by_question:
-                            user_votes_by_question[question_id_str] = []
-                        user_votes_by_question[question_id_str].append(vote)
-            
-            # Results are counted on poll_votes (EM-019), never read from the v1 counters
-            # of poll_options: the EM no longer writes polls nor poll_options (EB).
-            option_counts = dict(
-                self.db.query(PollVote.option_id, func.count(PollVote.id))
-                .filter(PollVote.poll_id == poll.id)
-                .group_by(PollVote.option_id)
-                .all()
-            )
-            question_voters = dict(
-                self.db.query(PollVote.question_id, func.count(func.distinct(PollVote.user_id)))
-                .filter(PollVote.poll_id == poll.id)
-                .group_by(PollVote.question_id)
-                .all()
-            )
-
-            # Build questions with their options
-            questions = []
-            for question in sorted(poll.questions, key=lambda x: x.order_index):
-                voters_on_question = question_voters.get(question.id, 0)
-                # Get options for this question
-                options = [
-                    PollOptionResponse(
-                        id=str(opt.id),
-                        label=opt.label,
-                        votes=option_counts.get(opt.id, 0) if show_results else 0,
-                        percentage=(
-                            round(option_counts.get(opt.id, 0) * 100 / voters_on_question, 2)
-                            if (show_results and voters_on_question)
-                            else 0.0
-                        ),
-                        color=opt.color,
-                        orderIndex=opt.order_index
-                    )
-                    for opt in sorted(question.options, key=lambda x: x.order_index)
-                ]
-                
-                # Get user's vote(s) for this question if user_id is provided
-                user_vote_for_question = None
-                if user_id:
-                    question_id_str = str(question.id)
-                    votes = user_votes_by_question.get(question_id_str, [])
-                    
-                    if votes:
-                        if question.single_response:
-                            # Single response: return single vote object
-                            vote = votes[0]
-                            # Use eager-loaded option (no additional query)
-                            option = vote.option
-                            if option:
-                                user_vote_for_question = {
-                                    "optionId": str(option.id),
-                                    "optionLabel": option.label,
-                                    "votedAt": vote.voted_at.isoformat() if vote.voted_at else None
-                                }
-                        else:
-                            # Multiple response: return list of votes
-                            user_vote_for_question = []
-                            for vote in votes:
-                                # Use eager-loaded option (no additional query)
-                                option = vote.option
-                                if option:
-                                    user_vote_for_question.append({
-                                        "optionId": str(option.id),
-                                        "optionLabel": option.label,
-                                        "votedAt": vote.voted_at.isoformat() if vote.voted_at else None
-                                    })
-                
-                questions.append(
-                    PollQuestionResponse(
-                        id=str(question.id),
-                        question=question.question,
-                        description=question.description,
-                        singleResponse=question.single_response,
-                        orderIndex=question.order_index,
-                        options=options,
-                        userVote=user_vote_for_question
-                    )
-                )
-        
-        # Calculate totalMembers - always total active users
-        total_members = self.db.query(User).filter(User.status == "active", User.role != "guest").count()
-        
-        # Calculate total_responses as number of unique voters (not total votes)
-        unique_voters = self.db.query(func.count(func.distinct(PollVote.user_id))).filter(
-            PollVote.poll_id == poll.id
-        ).scalar() or 0
-        
-        # Calculate participation based on unique voters
-        participation = None
-        if total_members > 0 and unique_voters > 0:
-            participation = (unique_voters / total_members) * 100
-        
-        # Get voters if requested - group by voter and show questions answered
-        voters = None
-        if include_voters:
-            # Eager load votes with user, question, and option to avoid N+1 queries
-            from sqlalchemy.orm import joinedload
-            all_votes = self.db.query(PollVote).options(
-                joinedload(PollVote.user),
-                joinedload(PollVote.question),
-                joinedload(PollVote.option)
-            ).filter(
-                PollVote.poll_id == poll.id
-            ).order_by(PollVote.voted_at).all()
-            
-            # Group votes by user_id
-            voters_dict = {}
-            for vote in all_votes:
-                # Access eager-loaded relationships (no additional queries)
-                user = vote.user
-                question = vote.question
-                option = vote.option
-                
-                if user and question and option:
-                    user_id_str = str(user.id)
-                    
-                    # Initialize voter if not seen before
-                    if user_id_str not in voters_dict:
-                        voters_dict[user_id_str] = {
-                            "id": user_id_str,
-                            "firstName": user.first_name,
-                            "lastName": user.last_name,
-                            "name": f"{user.first_name} {user.last_name}",
-                            "avatar": user.avatar_url,
-                            "questions": {}  # Dictionary to group by question_id
-                        }
-                    
-                    # Initialize question in voter's questions if not seen
-                    question_id_str = str(question.id)
-                    if question_id_str not in voters_dict[user_id_str]["questions"]:
-                        voters_dict[user_id_str]["questions"][question_id_str] = {
-                            "questionId": question_id_str,
-                            "question": question.question,
-                            "options": []
-                        }
-                    
-                    # Add option to question's options list
-                    voters_dict[user_id_str]["questions"][question_id_str]["options"].append({
-                        "optionId": str(option.id),
-                        "optionLabel": option.label,
-                        "votedAt": vote.voted_at.isoformat() if vote.voted_at else None
-                    })
-            
-            # Convert to list format: array of voters, each with array of questions
-            voters_list = []
-            for voter_data in voters_dict.values():
-                # Convert questions dict to list
-                questions_list = list(voter_data["questions"].values())
-                voters_list.append({
-                    "id": voter_data["id"],
-                    "firstName": voter_data["firstName"],
-                    "lastName": voter_data["lastName"],
-                    "name": voter_data["name"],
-                    "avatar": voter_data["avatar"],
-                    "questions": questions_list
-                })
-            
-            voters = voters_list
-        
-        # State for the member (EM-019): answer, answered or closed; deadline = last day.
-        deadline = self.poll_deadline(poll)
-        answered = bool(user_id) and self.has_answered(poll.id, user_id)
-        my_state = "answered" if answered else ("answer" if self.poll_is_open(poll) else "closed")
-
-        # Use PollDetailResponse if voters are included
-        if include_voters:
-            result = PollDetailResponse(
-                id=str(poll.id),
-                title=poll.title,
-                description=poll.description,
-                status=poll.status,
-                totalResponses=unique_voters,  # Number of unique voters, not total votes
-                totalMembers=total_members,
-                participation=float(participation) if participation is not None else None,
-                resultsVisibility=poll.results_visibility,
-                anonymous=poll.anonymous,
-                startDate=poll.start_date.isoformat() if poll.start_date else None,
-                endDate=poll.end_date.isoformat() if poll.end_date else None,
-                daysLeft=poll.days_left,
-                deadline=deadline.isoformat() if deadline else None,
-                myState=my_state,
-                questions=questions,
-                voters=voters,
-                createdAt=poll.created_at.isoformat() if poll.created_at else None,
-                updatedAt=poll.updated_at.isoformat() if poll.updated_at else None
-            )
-        else:
-            result = PollResponse(
-                id=str(poll.id),
-                title=poll.title,
-                description=poll.description,
-                status=poll.status,
-                totalResponses=unique_voters,  # Number of unique voters, not total votes
-                totalMembers=total_members,
-                participation=float(participation) if participation is not None else None,
-                resultsVisibility=poll.results_visibility,
-                anonymous=poll.anonymous,
-                startDate=poll.start_date.isoformat() if poll.start_date else None,
-                endDate=poll.end_date.isoformat() if poll.end_date else None,
-                daysLeft=poll.days_left,
-                deadline=deadline.isoformat() if deadline else None,
-                myState=my_state,
-                questions=questions,
-                createdAt=poll.created_at.isoformat() if poll.created_at else None,
-                updatedAt=poll.updated_at.isoformat() if poll.updated_at else None
-            )
-        
-        return result
-
