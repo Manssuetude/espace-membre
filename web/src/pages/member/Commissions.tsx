@@ -14,6 +14,9 @@ import {
   CommissionWithSnakeCaseFallback,
 } from "../../types/commission";
 import Pagination from "../../components/Pagination";
+import CommissionApplyModal from "../../components/member/commissions/CommissionApplyModal";
+import WithdrawApplicationModal from "../../components/member/commissions/WithdrawApplicationModal";
+import MyApplicationsSection from "../../components/member/commissions/MyApplicationsSection";
 import { lastRejectedApplication, leaderNames, pendingApplication } from "../../utils/commissionUtils";
 
 const Commissions = () => {
@@ -160,89 +163,16 @@ const Commissions = () => {
         </section>
       )}
 
-      {/* My Applications Section */}
       {!isGuest && myApplications && myApplications.length > 0 && (
-        <section className="bg-white rounded-2xl shadow-lg p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 bg-gradient-to-br from-secondary to-orange-600 rounded-lg flex items-center justify-center">
-              <i className="fa-solid fa-paper-plane text-white"></i>
-            </div>
-            <h2 className="text-xl font-bold text-gray-900">Mes candidatures</h2>
-          </div>
-
-          {loadingMyApplications ? (
-            <div className="flex items-center justify-center py-8">
-              <i className="fa-solid fa-spinner fa-spin text-2xl text-primary"></i>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {(myApplications as MyCommissionApplicationWithSnakeCaseFallback[]).map((application) => {
-                const commissionName = application.commissionName || application.commission_name || "";
-                const commissionId = application.commissionId || application.commission_id || "";
-                const createdAt = application.createdAt || application.created_at || "";
-                const rejectionReason = application.rejectionReason || application.rejection_reason || "";
-
-                return (
-                  <div
-                    key={application.id}
-                    className={`rounded-xl p-4 border ${
-                      application.status === "pending"
-                        ? "bg-yellow-50 border-yellow-200"
-                        : application.status === "approved"
-                          ? "bg-green-50 border-green-200"
-                          : "bg-red-50 border-red-200"
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-semibold text-gray-900">{commissionName}</h4>
-                        <p className="text-sm text-gray-600 mt-1 line-clamp-2 whitespace-pre-line">
-                          {application.reason}
-                        </p>
-                        {createdAt && <p className="text-xs text-gray-500 mt-2">Soumise le {formatDate(createdAt)}</p>}
-                        {rejectionReason && (
-                          <p className="text-sm text-red-600 mt-2">
-                            <i className="fa-solid fa-circle-info mr-1"></i>
-                            {rejectionReason}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex sm:flex-col items-center sm:items-end gap-2">
-                        <span
-                          className={`px-3 py-1 text-xs font-medium rounded-full whitespace-nowrap ${
-                            application.status === "pending"
-                              ? "bg-yellow-100 text-yellow-700"
-                              : application.status === "approved"
-                                ? "bg-green-100 text-green-700"
-                                : "bg-red-100 text-red-700"
-                          }`}
-                        >
-                          {application.status === "pending"
-                            ? "En attente"
-                            : application.status === "approved"
-                              ? "Approuvée"
-                              : "Rejetée"}
-                        </span>
-                        {application.status === "pending" && (
-                          <button
-                            onClick={() => {
-                              setWithdrawCommissionId(commissionId);
-                              setShowWithdrawModal(true);
-                            }}
-                            className="text-xs text-red-600 hover:text-red-700 transition-colors"
-                          >
-                            <i className="fa-solid fa-xmark mr-1"></i>
-                            Retirer
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+        <MyApplicationsSection
+          applications={myApplications as MyCommissionApplicationWithSnakeCaseFallback[]}
+          loading={loadingMyApplications}
+          formatDate={formatDate}
+          onWithdraw={(commissionId) => {
+            setWithdrawCommissionId(commissionId);
+            setShowWithdrawModal(true);
+          }}
+        />
       )}
 
       {/* All Commissions Section */}
@@ -393,135 +323,30 @@ const Commissions = () => {
         )}
       </section>
 
-      {/* Apply Modal */}
       {showApplyModal && selectedCommission && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xl font-bold text-gray-900">Candidater à une commission</h3>
-                <button
-                  onClick={() => {
-                    setShowApplyModal(false);
-                    setSelectedCommission(null);
-                    setApplyReason("");
-                  }}
-                  className="text-gray-400 hover:text-gray-600 transition-colors"
-                >
-                  <i className="fa-solid fa-xmark text-xl"></i>
-                </button>
-              </div>
-            </div>
-
-            <div className="p-6">
-              <div className="bg-gradient-to-br from-primary/5 to-red-50 rounded-xl p-4 mb-6">
-                <h4 className="font-semibold text-gray-900 mb-1">{selectedCommission.name}</h4>
-                {selectedCommission.description && (
-                  <p className="text-sm text-gray-600 whitespace-pre-line">{selectedCommission.description}</p>
-                )}
-                {leaderNames(selectedCommission) && (
-                  <p className="text-sm text-gray-500 mt-2">
-                    <i className="fa-solid fa-crown text-yellow-500 mr-1"></i>
-                    {(selectedCommission.leaders ?? []).length > 1 ? "Leaders" : "Leader"}:{" "}
-                    {leaderNames(selectedCommission)}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Motivation <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={applyReason}
-                    onChange={(e) => setApplyReason(e.target.value)}
-                    rows={5}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all resize-none"
-                    placeholder="Expliquez pourquoi vous souhaitez rejoindre cette commission et ce que vous pouvez y apporter (minimum 10 caractères)..."
-                  />
-                  <p className="text-xs text-gray-500 mt-1">{applyReason.length} / 2000 caractères (minimum 10)</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-6 border-t border-gray-200 flex items-center justify-end gap-3">
-              <button
-                onClick={() => {
-                  setShowApplyModal(false);
-                  setSelectedCommission(null);
-                  setApplyReason("");
-                }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={handleApply}
-                disabled={applyReason.trim().length < 10 || applyMutation.isPending}
-                className="px-6 py-2 bg-primary text-white font-medium rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-              >
-                {applyMutation.isPending ? (
-                  <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
-                    Envoi...
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-solid fa-paper-plane"></i>
-                    Envoyer ma candidature
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <CommissionApplyModal
+          commission={selectedCommission}
+          reason={applyReason}
+          pending={applyMutation.isPending}
+          onReasonChange={setApplyReason}
+          onClose={() => {
+            setShowApplyModal(false);
+            setSelectedCommission(null);
+            setApplyReason("");
+          }}
+          onSubmit={handleApply}
+        />
       )}
 
-      {/* Withdraw Modal */}
       {showWithdrawModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-            <div className="p-6">
-              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i className="fa-solid fa-triangle-exclamation text-red-500 text-2xl"></i>
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 text-center mb-2">Retirer votre candidature ?</h3>
-              <p className="text-gray-600 text-center">
-                Êtes-vous sûr de vouloir retirer votre candidature ? Cette action est irréversible.
-              </p>
-            </div>
-
-            <div className="p-6 border-t border-gray-200 flex items-center justify-center gap-3">
-              <button
-                onClick={() => {
-                  setShowWithdrawModal(false);
-                  setWithdrawCommissionId(null);
-                }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                Annuler
-              </button>
-              <button
-                onClick={handleWithdraw}
-                disabled={withdrawMutation.isPending}
-                className="px-6 py-2 bg-red-500 text-white font-medium rounded-xl hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center gap-2"
-              >
-                {withdrawMutation.isPending ? (
-                  <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
-                    Retrait...
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-solid fa-xmark"></i>
-                    Retirer
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
+        <WithdrawApplicationModal
+          pending={withdrawMutation.isPending}
+          onClose={() => {
+            setShowWithdrawModal(false);
+            setWithdrawCommissionId(null);
+          }}
+          onConfirm={handleWithdraw}
+        />
       )}
     </div>
   );

@@ -13,31 +13,16 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useMembers } from "../../services/hooks/useMembers";
 import { useCommissions } from "../../services/hooks/useCommissions";
 import { AwardCategory } from "../../types/award";
-import SearchableDropdown from "../../components/SearchableDropdown";
 import AwardCountdown from "../../components/awards/AwardCountdown";
 import AwardProposeSheet from "../../components/awards/AwardProposeSheet";
 import AwardWinnerCard from "../../components/awards/AwardWinnerCard";
+import { AwardCommissionCard, AwardNominationCard } from "../../components/awards/AwardNominationCards";
+import AwardVoteCard from "../../components/awards/AwardVoteCard";
+import AwardEditionHeader, { CeremonyLine } from "../../components/awards/AwardEditionHeader";
 import PastEditionsPalmares from "../../components/awards/PastEditionsPalmares";
 import { useAwardFont } from "../../components/awards/useAwardFont";
 import { parseApiDate, formatWindowDate } from "../../utils/awardWindow";
 import { AWARD_EDITION_PHASE_LABELS, AWARD_EDITION_STEP_INDEX, computeEditionPhase } from "../../utils/awardStatus";
-
-const STEPS = ["Nominations", "Sélection des finalistes", "Vote", "Cérémonie", "Palmarès"];
-
-const CeremonyLine = ({ settings }: { settings: ReturnType<typeof useAwardSettings>["data"] }) => {
-  if (!settings?.ceremonySession) return null;
-  const session = settings.ceremonySession;
-  return (
-    <p className="text-sm text-award-gold-light">
-      Cérémonie : {session.title}
-      {session.location ? ` · ${session.location}` : ""}
-      {" — "}
-      <Link to={`/sessions/${session.id}`} className="underline hover:text-award-gold">
-        voir la séance
-      </Link>
-    </p>
-  );
-};
 
 const Awards = () => {
   useAwardFont();
@@ -182,33 +167,14 @@ const Awards = () => {
         </div>
       )}
 
-      {/* Common ceremony-flavored header */}
       {phase !== "teasing" && (
-        <div className="bg-award-ink rounded-2xl p-6 text-white shadow-lg space-y-3">
-          <div>
-            <p className="text-xs text-award-gold-light uppercase tracking-wide">
-              Édition {year} {showStepper && `· Étape ${stepIndex} sur 5`}
-            </p>
-            <h1 className="font-fraunces text-2xl font-bold mt-1">{AWARD_EDITION_PHASE_LABELS[phase]}</h1>
-          </div>
-          {showStepper && (
-            <div className="hidden md:flex items-center gap-2 pt-2 border-t border-white/10">
-              {STEPS.map((step, i) => (
-                <div
-                  key={step}
-                  className={`flex-1 text-center text-xs py-2 border-t-2 ${
-                    i + 1 === stepIndex
-                      ? "border-award-gold text-award-gold-light font-medium"
-                      : "border-white/10 text-white/40"
-                  }`}
-                >
-                  {step}
-                </div>
-              ))}
-            </div>
-          )}
-          <CeremonyLine settings={settings} />
-        </div>
+        <AwardEditionHeader
+          phase={phase}
+          year={year}
+          stepIndex={stepIndex}
+          showStepper={showStepper}
+          settings={settings}
+        />
       )}
 
       {/* ---------------- Teasing ---------------- */}
@@ -265,102 +231,21 @@ const Awards = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {categories?.map((category) => {
               if (category.targetType === "commission") {
-                return (
-                  <div key={category.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-                    <div className="flex items-center gap-3 mb-2">
-                      <span className="text-2xl">{category.icon}</span>
-                      <div>
-                        <h3 className="font-fraunces font-bold text-gray-900">{category.name}</h3>
-                        {category.description && <p className="text-sm text-gray-500 mt-1">{category.description}</p>}
-                      </div>
-                    </div>
-                    <p className="text-sm text-gray-600 mb-2">
-                      Toutes les commissions actives sont nominées d'office. Rendez-vous au vote !
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {commissionOptions.map((o) => (
-                        <span
-                          key={o.value}
-                          className="bg-gray-100 text-gray-700 text-xs font-medium px-2.5 py-1 rounded-full"
-                        >
-                          {o.label}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                );
+                return <AwardCommissionCard key={category.id} category={category} commissions={commissionOptions} />;
               }
               const options = memberOptions;
               return (
-                <div key={category.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-                  <div className="flex items-center gap-3 mb-2">
-                    <span className="text-2xl">{category.icon}</span>
-                    <div>
-                      <h3 className="font-fraunces font-bold text-gray-900">{category.name}</h3>
-                      {category.description && <p className="text-sm text-gray-500 mt-1">{category.description}</p>}
-                      {category.myNominations.length > 0 && (
-                        <span className="text-xs text-success font-medium">
-                          {category.myNominations.length} proposition(s)
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {category.myNominations.map((n) => {
-                      const id = n.nominatedUserId || n.nominatedCommissionId || "";
-                      return (
-                        <span
-                          key={id}
-                          className="inline-flex items-center gap-1.5 bg-primary/10 text-primary text-xs font-medium px-2.5 py-1 rounded-full"
-                        >
-                          {n.name}
-                          <button
-                            onClick={() => removeNomination.mutate({ categoryId: category.id, nomineeId: id })}
-                            aria-label={`Retirer ${n.name}`}
-                          >
-                            <i className="fa-solid fa-xmark"></i>
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-
-                  {/* Desktop inline form */}
-                  <div className="hidden md:block space-y-2">
-                    <SearchableDropdown
-                      value={nominationSelections[category.id] ?? ""}
-                      onChange={(value) => setNominationSelections((prev) => ({ ...prev, [category.id]: value }))}
-                      options={options.filter(
-                        (o) =>
-                          !category.myNominations.some(
-                            (n) => (n.nominatedUserId || n.nominatedCommissionId) === o.value,
-                          ),
-                      )}
-                      placeholder={
-                        category.targetType === "member" ? "Rechercher un membre..." : "Rechercher une commission..."
-                      }
-                      allowCustom={false}
-                    />
-                    <button
-                      onClick={() =>
-                        nominationSelections[category.id] && handleNominate(category, nominationSelections[category.id])
-                      }
-                      disabled={!nominationSelections[category.id] || nominate.isPending}
-                      className="w-full py-2 rounded-xl bg-primary text-white text-sm font-medium disabled:opacity-40"
-                    >
-                      Proposer
-                    </button>
-                  </div>
-
-                  {/* Mobile: open the bottom sheet */}
-                  <button
-                    onClick={() => setSheetCategoryId(category.id)}
-                    className="md:hidden w-full py-3 min-h-[44px] rounded-xl bg-primary text-white text-sm font-medium"
-                  >
-                    Proposer
-                  </button>
-                </div>
+                <AwardNominationCard
+                  key={category.id}
+                  category={category}
+                  options={options}
+                  selection={nominationSelections[category.id] ?? ""}
+                  pending={nominate.isPending}
+                  onSelect={(value) => setNominationSelections((prev) => ({ ...prev, [category.id]: value }))}
+                  onNominate={(nomineeId) => handleNominate(category, nomineeId)}
+                  onRemove={(nomineeId) => removeNomination.mutate({ categoryId: category.id, nomineeId })}
+                  onOpenSheet={() => setSheetCategoryId(category.id)}
+                />
               );
             })}
           </div>
@@ -413,75 +298,16 @@ const Awards = () => {
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {categories?.map((category) => (
-              <div key={category.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">{category.icon}</span>
-                    <div>
-                      <h3 className="font-fraunces font-bold text-gray-900">{category.name}</h3>
-                      {category.description && <p className="text-sm text-gray-500 mt-1">{category.description}</p>}
-                    </div>
-                  </div>
-                  {category.myVote && (
-                    <span className="text-success text-xs font-medium flex items-center gap-1">
-                      <i className="fa-solid fa-check-circle"></i> Voté
-                    </span>
-                  )}
-                </div>
-
-                {category.myVote ? (
-                  <p className="text-sm text-gray-500">Vote enregistré.</p>
-                ) : confirmingVote === category.id ? (
-                  <div role="alertdialog" className="border-2 border-award-gold rounded-xl p-4 space-y-3">
-                    <p className="text-sm font-medium text-gray-900">
-                      Confirmer votre vote pour{" "}
-                      {category.finalists?.find((f) => f.id === voteSelections[category.id])?.name} ?
-                    </p>
-                    <p className="text-xs text-gray-500">Votre vote est définitif.</p>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => confirmVote(category)}
-                        className="flex-1 py-2 rounded-xl bg-primary text-white text-sm font-medium"
-                      >
-                        Confirmer
-                      </button>
-                      <button
-                        onClick={() => setConfirmingVote(null)}
-                        className="flex-1 py-2 rounded-xl bg-gray-100 text-gray-700 text-sm font-medium"
-                      >
-                        Revenir
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="space-y-1.5" role="radiogroup" aria-label={`Finalistes pour ${category.name}`}>
-                      {category.finalists?.map((candidate) => (
-                        <button
-                          key={candidate.id}
-                          role="radio"
-                          aria-checked={voteSelections[category.id] === candidate.id}
-                          onClick={() => setVoteSelections((prev) => ({ ...prev, [category.id]: candidate.id }))}
-                          className={`w-full min-h-[44px] text-left px-3 py-2 rounded-xl border text-sm transition-all ${
-                            voteSelections[category.id] === candidate.id
-                              ? "border-primary bg-primary/5 font-medium text-primary"
-                              : "border-gray-200 text-gray-700"
-                          }`}
-                        >
-                          {candidate.name}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      onClick={() => setConfirmingVote(category.id)}
-                      disabled={!voteSelections[category.id]}
-                      className="w-full mt-3 py-2 rounded-xl bg-primary text-white text-sm font-medium disabled:opacity-40"
-                    >
-                      Valider mon vote
-                    </button>
-                  </>
-                )}
-              </div>
+              <AwardVoteCard
+                key={category.id}
+                category={category}
+                selection={voteSelections[category.id]}
+                confirming={confirmingVote === category.id}
+                onSelect={(candidateId) => setVoteSelections((prev) => ({ ...prev, [category.id]: candidateId }))}
+                onAskConfirm={() => setConfirmingVote(category.id)}
+                onConfirm={() => confirmVote(category)}
+                onCancel={() => setConfirmingVote(null)}
+              />
             ))}
           </div>
         </>
