@@ -1,6 +1,16 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Point d'entrée de **toute IA de code** (Claude Code, Copilot, Cursor, Codex, Gemini, etc.) et de tout nouveau développeur dans ce dépôt : `AGENTS.md` et `GEMINI.md` y renvoient. Lire ensuite [`CONTRIBUTING.md`](CONTRIBUTING.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) et [`docs/schema-workspace/`](docs/schema-workspace/README.md).
+
+## Comment travailler (mêmes règles que l'EB)
+
+- **Une tâche = un identifiant** du [backlog](https://docs.google.com/spreadsheets/d/1Tetfd3cV0ZIY6Fl_vH0OW929VuKNFaqWArpgcHeF3aI/edit) : `EM-xxx`, `EB-xxx` ou `COM-xxx`. Le Sheet est la seule source ; vérifier les dépendances d'une tâche avant de commencer, et le tenir à jour (CONTRIBUTING, section 3).
+- **Ne rien inventer** : une règle, une colonne ou un comportement non documenté se demande à Wilfried, l'IA ne le tranche pas seule.
+- **Plan avant le code** : pour une tâche du backlog, présenter le plan (fichiers, migration oui ou non, tests) et le faire valider avant d'écrire le code.
+- **Migrations** : l'IA n'en applique aucune, même en dev, et ne touche jamais à la production. Elle donne la commande ; Wilfried l'applique, et la PR attend son application.
+- **Jamais de secret ni de donnée réelle** dans le code, les tests, les docs ou la conversation.
+- **Journal** : une action importante (fonctionnalité, décision d'architecture, migration, configuration) s'ajoute à `HISTORY.md` : date `AAAA-MM-JJ`, résumé et raison, fichiers touchés.
+- **Langue** : documentation, messages d'erreur et textes d'écran en français ; le code en anglais.
 
 ## Project Overview
 
@@ -140,4 +150,4 @@ PostgreSQL. Modèles dans `app/models/`, migrations versionnées dans `alembic/v
 
 Never include `Co-Authored-By` or any Claude attribution in commit messages. Commits must only show the human author (the CI `commit-messages` job rejects them).
 
-Conventions in [`CONTRIBUTING.md`](CONTRIBUTING.md): commits `type(ID): message` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`; ID = backlog ID such as `EM-016`), branches `feature/<ID>-court` / `fix/<ID>-court` from `develop`, PRs always to `develop`. Migrations: README, section « Migrations » (never run a write command against production; `alembic/env.py` refuses it without `ALLOW_PROD_MIGRATION=oui`).
+Conventions in [`CONTRIBUTING.md`](CONTRIBUTING.md): commits `type(ID): message` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`; ID = backlog ID such as `EM-016`), a series has its branch `serie/<nom-court>` from `develop`; each task has `feature/<ID>-court` / `fix/<ID>-court`, merged by PR into the series (one PR per task); at the end, one PR from the series to `develop` with `[deploy]` in its title. `main` only receives PRs from `develop`. Migrations: README, section « Migrations » (never run a write command against production; `alembic/env.py` refuses it without `ALLOW_PROD_MIGRATION=oui`).
