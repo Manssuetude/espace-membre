@@ -99,33 +99,8 @@ class BulkEmailService:
         the code did before for a single recipient; the message is collected, not sent.
         kind names the e-mail in the logs (poll_created, theme_window_opened…).
         """
-        messages: List[dict] = []
-        addresses: List[str] = []
         result = BulkSendResult()
-        for recipient in recipients:
-            result.total += 1
-            before = len(self._composer.composed)
-            try:
-                compose(self._composer, recipient)
-            except Exception as exc:  # one bad recipient must not stop the others
-                logger.error("Grouped e-mail %s: message not built (%s)", kind, type(exc).__name__)
-                result.failed += 1
-                result.failed_indexes.append(result.total - 1)
-                continue
-            new = self._composer.composed[before:]
-            self._composer.composed = self._composer.composed[:before]
-            if not new:
-                result.failed += 1
-                result.failed_indexes.append(result.total - 1)
-                continue
-            for message in new:
-                address = _bare_address(message["to"][0])
-                if not is_allowed_recipient(address):
-                    result.skipped += 1
-                    logger.info("Grouped e-mail %s: skipped (EMAIL_ALLOWED_DOMAINS) for %s", kind, mask_email(address))
-                    continue
-                messages.append(message)
-                addresses.append(message["to"][0])
+        messages, addresses = self._compose_all(kind, recipients, compose, result)
 
         if not messages:
             if result.total:
@@ -150,6 +125,36 @@ class BulkEmailService:
             kind, result.total, result.sent, result.failed, result.skipped,
         )
         return result
+
+    def _compose_all(self, kind: str, recipients: Iterable[T], compose, result: "BulkSendResult"):
+        """Build every message; count the failures and the skipped addresses in result."""
+        messages: List[dict] = []
+        addresses: List[str] = []
+        for recipient in recipients:
+            result.total += 1
+            before = len(self._composer.composed)
+            try:
+                compose(self._composer, recipient)
+            except Exception as exc:  # one bad recipient must not stop the others
+                logger.error("Grouped e-mail %s: message not built (%s)", kind, type(exc).__name__)
+                result.failed += 1
+                result.failed_indexes.append(result.total - 1)
+                continue
+            new = self._composer.composed[before:]
+            self._composer.composed = self._composer.composed[:before]
+            if not new:
+                result.failed += 1
+                result.failed_indexes.append(result.total - 1)
+                continue
+            for message in new:
+                address = _bare_address(message["to"][0])
+                if not is_allowed_recipient(address):
+                    result.skipped += 1
+                    logger.info("Grouped e-mail %s: skipped (EMAIL_ALLOWED_DOMAINS) for %s", kind, mask_email(address))
+                    continue
+                messages.append(message)
+                addresses.append(message["to"][0])
+        return messages, addresses
 
     def _send_batch(self, kind: str, chunk: List[dict], addresses: List[str]) -> List[int]:
         """Send one batch; return the indexes (in the chunk) of the messages not sent."""
