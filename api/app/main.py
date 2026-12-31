@@ -46,7 +46,7 @@ install_log_masking()
 logger = logging.getLogger(__name__)
 
 # Import routers
-from app.api.v1 import attendance, auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, health
+from app.api.v1 import attendance, auth, users, sessions, themes, resources, polls, feedbacks, locations, dashboard, invites, activity_templates, questionnaires, commissions, library, awards, user_awards, health, notifications
 
 # On Vercel (EM-066), the API is the "api" service of the espace-membre project: the
 # rewrite /api/(.*) passes the full path, /api prefix included. Every route lives under
@@ -233,6 +233,7 @@ app.include_router(commissions.router, prefix="/api/v1/commissions", tags=["Comm
 app.include_router(library.router, prefix="/api/v1/library", tags=["Library"], dependencies=members_only)
 app.include_router(awards.router, prefix="/api/v1/awards", tags=["Awards"], dependencies=members_only)
 app.include_router(user_awards.router, prefix="/api/v1/award-wins", tags=["Award Wins"], dependencies=members_only)
+app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["Notifications"], dependencies=members_only)
 
 
 # Root endpoint

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import NotificationBell from "./NotificationBell";
 import { getUserAvatarUrl, getUserInitials, getUserDisplayName } from "../utils/userUtils";
 
 interface HeaderProps {
@@ -73,6 +74,7 @@ const Header = ({
           </div>
         </div>
         <div className="flex items-center space-x-2 lg:space-x-3">
+          {user && user.role !== "guest" && <NotificationBell />}
           <Link
             to={user?.role === "guest" ? "/sessions" : "/profil"}
             className="flex items-center space-x-2 lg:space-x-3 cursor-pointer hover:opacity-80 transition-opacity"
