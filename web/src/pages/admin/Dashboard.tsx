@@ -231,13 +231,6 @@ const Dashboard = () => {
                 <i className="fa-solid fa-poll text-accent mr-2"></i>
                 Sondages en cours
               </h3>
-              <Link
-                to="/admin/sondages/create"
-                className="w-full sm:w-auto bg-gradient-to-r from-accent to-blue-600 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-medium hover:shadow-lg transition-all flex items-center justify-center"
-              >
-                <i className="fa-solid fa-plus mr-2"></i>
-                Nouveau sondage
-              </Link>
             </div>
             <div className="space-y-4">
               {activePolls.length === 0 ? (
@@ -246,7 +239,7 @@ const Dashboard = () => {
                     <i className="fa-solid fa-square-poll-vertical text-accent text-2xl"></i>
                   </div>
                   <p className="text-gray-500 text-sm font-medium mb-1">Aucun sondage en cours</p>
-                  <p className="text-gray-400 text-xs">Créez un nouveau sondage pour recueillir les avis</p>
+                  <p className="text-gray-400 text-xs">Les sondages se créent dans l'Espace Bureau</p>
                 </div>
               ) : (
                 activePolls.map((poll) => {
@@ -285,15 +278,6 @@ const Dashboard = () => {
                               </span>
                             )}
                           </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-                          <Link
-                            to={`/admin/sondages/${poll.id}`}
-                            className="flex-1 sm:flex-initial px-3 py-1.5 bg-gradient-to-r from-accent to-blue-600 text-white text-xs sm:text-sm rounded-lg hover:shadow-lg transition-all text-center"
-                          >
-                            <i className="fa-solid fa-chart-bar mr-1"></i>
-                            Résultats
-                          </Link>
                         </div>
                       </div>
                       <div className="w-full bg-gray-200 rounded-full h-2">

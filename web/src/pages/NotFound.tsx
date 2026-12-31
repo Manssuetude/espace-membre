@@ -24,7 +24,7 @@ const NotFound = () => {
                 Retour à l'accueil
               </Link>
               <Link
-                to={user?.role === "admin" || user?.role === "super_admin" ? "/admin/sessions" : "/sessions"}
+                to="/sessions"
                 className="px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition-all"
               >
                 <i className="fa-solid fa-arrow-left mr-2"></i>

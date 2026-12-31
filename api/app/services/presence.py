@@ -2,7 +2,7 @@
 written by the QR scan of the EM (qr) and by the EB (manual, on_site).
 
 session_registrations.attended is the v1 flag, copied into session_attendances at the MEP; the
-EM no longer reads it. The v1 admin still writes it (set_attendance), without effect on the reads.
+EM no longer reads nor writes it (the v1 admin entry left with EM-026).
 """
 from typing import Iterable, Set, Tuple
 

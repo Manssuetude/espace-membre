@@ -20,12 +20,6 @@ import Ressources from "./pages/member/Ressources";
 import Profil from "./pages/member/Profil";
 import MemberQuestionnaires from "./pages/member/Questionnaires";
 import AdminDashboard from "./pages/admin/Dashboard";
-import AdminSessions from "./pages/admin/Sessions";
-import AdminSessionDetail from "./pages/admin/SessionDetail";
-import CreateSession from "./pages/admin/CreateSession";
-import AdminSondages from "./pages/admin/Sondages";
-import SondageDetail from "./pages/admin/SondageDetail";
-import CreateSondage from "./pages/admin/CreateSondage";
 import Themes from "./pages/admin/Themes";
 import AdminRessources from "./pages/admin/Ressources";
 import PastResources from "./pages/admin/PastResources";
@@ -199,12 +193,6 @@ function App() {
           }
         >
           <Route index element={<AdminDashboard />} />
-          <Route path="sessions" element={<AdminSessions />} />
-          <Route path="sessions/create" element={<CreateSession />} />
-          <Route path="sessions/:id" element={<AdminSessionDetail />} />
-          <Route path="sondages" element={<AdminSondages />} />
-          <Route path="sondages/create" element={<CreateSondage />} />
-          <Route path="sondages/:id" element={<SondageDetail />} />
           <Route path="themes" element={<Themes />} />
           <Route path="ressources" element={<AdminRessources />} />
           <Route path="ressources/past" element={<PastResources />} />
