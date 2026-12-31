@@ -11,27 +11,19 @@
 | Branche              | Rôle                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------- |
 | `main`               | Version stable, protégée, déployée en **production**. Personne n'y pousse directement.   |
-| `develop`            | Branche d'intégration, déployée en **dev** à la main (`deploy-dev.yml`, voir le README).|
-| `serie/<nom-court>`  | Une série de tâches, créée depuis `develop`. Cible des PR de tâche de la série.          |
-| `feature/<ID>-court` | Une fonctionnalité, une tâche de documentation ou de maintenance, créée depuis la branche de sa série (ou `develop`). |
-| `fix/<ID>-court`     | Une correction, créée depuis la branche de sa série (ou `develop`).                      |
+| `develop`            | Branche d'intégration, déployée en **dev**. Cible des PR de série.           |
+| `serie/<nom-court>` | Une série de tâches, créée depuis `develop`. Cible des PR de tâche de la série. |
+| `feature/<ID>-court` | Une fonctionnalité, une tâche de documentation ou de maintenance, créée depuis la branche de sa série. |
+| `fix/<ID>-court`     | Une correction, créée depuis la branche de sa série.                                                  |
 
 - `<ID>` est l'identifiant de la tâche dans le backlog, **en majuscules, tel qu'il y figure** : `EM-016`, `EB-025`, `COM-008`.
 - `court` est un résumé de deux à quatre mots, en minuscules, séparés par des tirets.
 - Une branche par tâche. Elle est supprimée après fusion.
 
 ```bash
-git switch develop && git pull
+git switch serie/annuaire && git pull
 git switch -c feature/EM-016-annuaire-membres
 ```
-
-**Séries** (limite de 100 déploiements Vercel par jour pour tout le compte) : chaque série de
-tâches a sa branche `serie/<nom-court>`, créée depuis `develop`. Les PR de tâche (une par tâche)
-visent cette branche et y sont fusionnées. À la fin de la série, une seule PR de `serie/<nom>`
-vers `develop`, avec `[deploy]` dans son titre, fusionnée une fois la CI verte : sa fusion déploie
-la dev (README, « Déployer la dev »). Seule cette PR porte `[deploy]`. Une PR qui porte
-une migration à appliquer attend toujours
-l'accord de celui qui l'applique, et la PR de la série avec elle.
 
 Les branches créées avant cette règle (`feat/em-006-…`, `chore/em-003-…`, `front`, `back`) gardent leur nom.
 
@@ -61,7 +53,9 @@ docs(COM-008): add CONTRIBUTING.md
 
 ## 3. Pull requests
 
-- **Toujours vers `develop`.** Seule la livraison `develop` → `main` vise `main`. Elle est faite par Wilfried le jour de la mise en production.
+- **Une PR de tâche vise la branche de sa série** (`serie/<nom-court>`), une PR par tâche. À la fin de la série, une seule PR de `serie/<nom-court>` vers `develop`, avec `[deploy]` dans son titre, ce qui déploie la dev une seule fois : le compte Vercel est limité à 100 déploiements par jour.
+- **Une migration à appliquer bloque sa PR** jusqu'à l'accord de Wilfried.
+- Seule la livraison `develop` → `main` vise `main`. Elle est faite par Wilfried le jour de la mise en production.
 - Le modèle [`.github/pull_request_template.md`](.github/pull_request_template.md) est rempli : tâche du backlog, ce qui change, comment c'est testé, migration oui ou non, captures si un écran change.
 - Une PR reste petite : une tâche du backlog, rarement plus.
 - La CI est verte et la PR est relue avant fusion. Les conversations de relecture sont résolues.
