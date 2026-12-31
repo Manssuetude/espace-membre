@@ -12,7 +12,6 @@ REMOVED = [
     ("DELETE", "/api/v1/sessions/{session_id}"),
     ("POST", "/api/v1/sessions/{session_id}/cancel"),
     ("POST", "/api/v1/sessions/{session_id}/attendance/{user_id}"),
-    ("POST", "/api/v1/sessions/{session_id}/groups"),
     ("POST", "/api/v1/sessions/{session_id}/remind-ratings"),
     ("POST", "/api/v1/polls"),
     ("PATCH", "/api/v1/polls/{poll_id}"),
@@ -31,6 +30,7 @@ KEPT = [
     ("DELETE", "/api/v1/sessions/{session_id}/register"),
     ("POST", "/api/v1/sessions/{session_id}/rate"),
     ("GET", "/api/v1/sessions/{session_id}/groups"),
+    ("POST", "/api/v1/sessions/{session_id}/groups"),  # back for Activités (EM-071)
     ("GET", "/api/v1/polls"),
     ("GET", "/api/v1/polls/{poll_id}"),
     ("POST", "/api/v1/polls/{poll_id}/vote"),

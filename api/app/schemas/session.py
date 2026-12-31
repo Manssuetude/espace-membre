@@ -91,26 +91,16 @@ class SessionDetailResponse(SessionResponse):
     ratingDeadline: Optional[str] = None
 
 
-class WorkGroupCreateRequest(BaseModel):
-    """Schema for creating work groups"""
-    numberOfGroups: int = Field(..., alias="number_of_groups")
-    isRandom: bool = Field(False, alias="is_random")
-    assignments: Optional[dict] = None  # {user_id: group_index}
-    
-    class Config:
-        populate_by_name = True
+class WorkGroupDrawRequest(BaseModel):
+    """Draw of the work groups of a session (EM-071)."""
+    numberOfGroups: int = Field(..., ge=1, le=26)
+    withLeaders: bool = False
 
 
-class WorkGroupResponse(BaseModel):
-    """Schema for work group response"""
-    id: str
-    name: str
-    letter: str
-    color: str
-    members: Optional[List[dict]] = None
-    
-    class Config:
-        from_attributes = True
+class WorkGroupPlaceRequest(BaseModel):
+    """Move a registrant (groupId), take them out (groupId null) or set isLeader (EM-071)."""
+    groupId: Optional[str] = None
+    isLeader: Optional[bool] = None
 
 
 class RateSessionRequest(BaseModel):

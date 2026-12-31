@@ -71,6 +71,41 @@
    "name": "get_session_groups"
   },
   {
+   "path": "/api/v1/sessions/{session_id}/groups/permissions",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_work_group_permissions"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups/manage",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_work_groups_to_manage"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups",
+   "methods": [
+    "POST"
+   ],
+   "name": "draw_work_groups"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups/members/{user_id}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "place_in_work_group"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "clear_work_groups"
+  },
+  {
    "path": "/api/v1/polls",
    "methods": [
     "GET"
@@ -912,28 +947,7 @@
      "fullMessage": null,
      "createdAt": "<datetime>",
      "updatedAt": "<datetime>",
-     "workGroups": [
-      {
-       "id": "<id4>",
-       "name": "Groupe A",
-       "letter": "A",
-       "color": "primary",
-       "members": [
-        {
-         "id": "<id5>",
-         "name": "Toto Durand",
-         "avatar": null,
-         "isLeader": true
-        },
-        {
-         "id": "<id6>",
-         "name": "Titi Martin",
-         "avatar": null,
-         "isLeader": false
-        }
-       ]
-      }
-     ],
+     "workGroups": [],
      "polls": [
       {
        "id": "<id7>",

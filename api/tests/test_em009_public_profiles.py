@@ -182,6 +182,7 @@ def world(db):
     db.add(session)
     db.commit()
     db.add(SessionRegistration(session_id=session.id, user_id=toto.id))
+    db.add(SessionRegistration(session_id=session.id, user_id=viewer.id))  # EM-071: registrants see the groups
     group = WorkGroup(id=uuid.uuid4(), session_id=session.id, name="Groupe A", letter="A", color="primary")
     db.add(group)
     db.commit()

@@ -47,13 +47,13 @@ The Sessions API manages educational sessions, including workshops, conferences,
 
 - **Public**: View sessions, get session details, view work groups
 - **Authenticated Users**: Register for sessions
-- **Admin/Super Admin**: Create, update, delete sessions, manage work groups
+- **Admin/Super Admin**: (v1 history) the EB manages the sessions; work groups: commission of the plan (EM-071)
 
 ---
 
 ## Session CRUD Operations
 
-> **EM-026 (étape séances) :** la création, la modification, l'annulation et la suppression des séances, la saisie des présences, la création des groupes de travail et le rappel des avis ne sont plus dans l'EM : l'Espace Bureau les fait (EB-025 à EB-033). Les présences viennent de `session_attendances` (QR de l'EM, saisie de l'EB). Les sections d'admin qui suivent dans ce guide sont l'historique v1.
+> **EM-026 (étape séances) :** la création, la modification, l'annulation et la suppression des séances, la saisie des présences et le rappel des avis ne sont plus dans l'EM : l'Espace Bureau les fait (EB-025 à EB-033). Les présences viennent de `session_attendances` (QR de l'EM, saisie de l'EB). Les sections d'admin qui suivent dans ce guide sont l'historique v1. Les groupes de travail sont revenus dans l'EM, côté membre, pour la commission Activités (EM-071, section « Work Groups Management »).
 
 Base URL: `/api/v1/sessions`
 
@@ -326,16 +326,19 @@ Authorization: Bearer <access_token>
 
 ## Work Groups Management
 
+> **EM-071.** The members of a commission that holds the capability `manage_session_plan`
+> (Activités) draw and rework the groups of a session, in the EM. Groups are made among the
+> **registrants** of the session (guests included). They are seen by the registrants (a guest
+> only while their access is open, EM-023) and by those commission members; any other member gets
+> 403, and `workGroups` is empty in their session detail. No admin bypass. A new draw deletes the
+> previous groups (em_api has DELETE on `work_groups` and `work_group_members` again, migration
+> `c5e7a9b1d3f4`).
+
 ### 10. Get Work Groups
 
 **GET** `/api/v1/sessions/{session_id}/groups`
 
-Get all work groups for a session with their members.
-
-**Access**: Public (no authentication required, but authenticated users get `isRegistered` field)
-
-**Path Parameters**:
-- `session_id` (UUID): The ID of the session
+**Access**: registrants of the session and the commission of the plan (403 otherwise).
 
 **Success Response** (200):
 ```json
@@ -348,23 +351,43 @@ Get all work groups for a session with their members.
       "letter": "A",
       "color": "primary",
       "members": [
-        {
-          "id": "user-uuid-1",
-          "name": "Marie Dubois",
-          "avatar": "avatar-url",
-          "isLeader": true
-        },
-        {
-          "id": "user-uuid-2",
-          "name": "Pierre Martin",
-          "avatar": "avatar-url",
-          "isLeader": false
-        }
+        { "id": "user-uuid-1", "name": "Toto Durand", "avatar": null, "isLeader": true },
+        { "id": "user-uuid-2", "name": "Titi Martin", "avatar": null, "isLeader": false }
       ]
     }
   ]
 }
 ```
+Leaders come first in each group, then by name.
+
+### 11. Rights for the screen
+
+**GET** `/api/v1/sessions/{session_id}/groups/permissions` → `{"canManageGroups": true|false}`.
+
+### 12. Screen of the commission
+
+**GET** `/api/v1/sessions/{session_id}/groups/manage` (commission of the plan only, 403 otherwise)
+→ `{groups, registrants: [{id, name, avatar, isLeader, groupId|null}], isCancelled}`.
+
+### 13. Draw the groups
+
+**POST** `/api/v1/sessions/{session_id}/groups`, body `{"numberOfGroups": 1..26, "withLeaders": false}`.
+Random draw among the registrants, round robin; with `withLeaders`, the first person drawn in each
+group leads it. Replaces the groups already made. 400 if there are fewer registrants than groups,
+409 for a cancelled session, 404 for an unknown session.
+
+### 14. Rework by hand
+
+**PATCH** `/api/v1/sessions/{session_id}/groups/members/{user_id}`, body:
+- `{"groupId": "<group>"}`: puts the registrant in this group (moved: no longer leader unless `isLeader`);
+- `{"groupId": null}`: takes them out of the groups (a person who did not come);
+- `{"isLeader": true|false}` without `groupId`: names or removes a leader (any number per group).
+
+Only a registrant of the session can be placed (400). Returns the groups.
+
+### 15. Delete the groups
+
+**DELETE** `/api/v1/sessions/{session_id}/groups`.
 
 ---
 
