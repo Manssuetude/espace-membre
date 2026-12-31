@@ -49,21 +49,6 @@ export const useUpdateMember = () => {
   });
 };
 
-export const useDeleteMember = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => membersApi.deleteMember(id),
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.members });
-      toast.success(response.message || "Membre supprimé avec succès");
-    },
-    onError: (error) => {
-      toast.error(getErrorMessage(error, "Erreur lors de la suppression du membre"));
-    },
-  });
-};
-
 export const useCreateMember = () => {
   const queryClient = useQueryClient();
 
@@ -75,38 +60,6 @@ export const useCreateMember = () => {
     },
     onError: () => {
       toast.error("Erreur lors de la création du membre");
-    },
-  });
-};
-
-export const useSuspendMember = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => membersApi.suspendMember(id),
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.members });
-      queryClient.invalidateQueries({ queryKey: queryKeys.profile });
-      toast.success(response.message || "Membre suspendu avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la suspension du membre");
-    },
-  });
-};
-
-export const useUnsuspendMember = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => membersApi.unsuspendMember(id),
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.members });
-      queryClient.invalidateQueries({ queryKey: queryKeys.profile });
-      toast.success(response.message || "Membre réactivé avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la réactivation du membre");
     },
   });
 };

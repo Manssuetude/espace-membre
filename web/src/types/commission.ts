@@ -134,22 +134,9 @@ export interface ApplyToCommissionRequest {
   reason: string;
 }
 
-// Reject Application Request
-export interface RejectApplicationRequest {
-  reason?: string;
-}
-
 // Paginated Response
 export interface CommissionListResponse {
   data: Commission[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-export interface CommissionApplicationListResponse {
-  data: CommissionApplication[];
   total: number;
   page: number;
   limit: number;

@@ -46,8 +46,6 @@ import MemberCommissionDetail from "./pages/member/CommissionDetail";
 import Bibliotheque from "./pages/member/Bibliotheque";
 import BibliothequeBookDetail from "./pages/member/BibliothequeBookDetail";
 import BibliothequeLoanDetail from "./pages/member/BibliothequeLoanDetail";
-import AdminCommissions from "./pages/admin/Commissions";
-import AdminCommissionDetail from "./pages/admin/CommissionDetail";
 import Awards from "./pages/member/Awards";
 import AdminAwards from "./pages/admin/Awards";
 import AwardCeremonyPreparation from "./pages/admin/AwardCeremonyPreparation";
@@ -212,8 +210,6 @@ function App() {
           <Route path="activites/formats" element={<AdminFormats />} />
           <Route path="questionnaires" element={<Questionnaires />} />
           <Route path="questionnaires/:id/responses" element={<QuestionnaireResponses />} />
-          <Route path="commissions" element={<AdminCommissions />} />
-          <Route path="commissions/:id" element={<AdminCommissionDetail />} />
         </Route>
 
         {/* Awards organization routes: admins AND non-admin members of a commission holding the

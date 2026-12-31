@@ -93,25 +93,4 @@ export const usersApi = {
     const response = await apiClient.patch<ApiResponse<User>>(`/api/v1/users/${userId}`, data);
     return response.data;
   },
-
-  // Suspend user (admin only)
-  // POST /api/v1/users/{user_id}/suspend
-  suspendUser: async (userId: string): Promise<ApiResponse<User>> => {
-    const response = await apiClient.post<ApiResponse<User>>(`/api/v1/users/${userId}/suspend`);
-    return response.data;
-  },
-
-  // Unsuspend user (admin only)
-  // POST /api/v1/users/{user_id}/unsuspend
-  unsuspendUser: async (userId: string): Promise<ApiResponse<User>> => {
-    const response = await apiClient.post<ApiResponse<User>>(`/api/v1/users/${userId}/unsuspend`);
-    return response.data;
-  },
-
-  // Delete user (admin only)
-  // DELETE /api/v1/users/{user_id}
-  deleteUser: async (userId: string): Promise<ApiResponse<{ message: string }>> => {
-    const response = await apiClient.delete<ApiResponse<{ message: string }>>(`/api/v1/users/${userId}`);
-    return response.data;
-  },
 };

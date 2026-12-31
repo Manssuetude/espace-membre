@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { commissionsApi } from "../api/commissions";
 import { queryKeys } from "../api/queryKeys";
-import { ApplyToCommissionRequest, RejectApplicationRequest } from "../../types/commission";
+import { ApplyToCommissionRequest } from "../../types/commission";
 import { toast } from "sonner";
 
 // List all commissions
@@ -20,68 +20,6 @@ export const useCommission = (id: string) => {
     queryFn: () => commissionsApi.getCommission(id),
     select: (response) => response.data,
     enabled: !!id,
-  });
-};
-
-// Get applications for a commission (super admin or leader)
-export const useCommissionApplications = (
-  commissionId: string,
-  params?: {
-    status?: "pending" | "approved" | "rejected";
-    page?: number;
-    limit?: number;
-  },
-) => {
-  return useQuery({
-    queryKey: [...queryKeys.commissionApplications(commissionId), params],
-    queryFn: () => commissionsApi.getApplications(commissionId, params),
-    select: (response) => response.data,
-    enabled: !!commissionId,
-  });
-};
-
-// Approve application (super admin or leader)
-export const useApproveApplication = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ commissionId, applicationId }: { commissionId: string; applicationId: string }) =>
-      commissionsApi.approveApplication(commissionId, applicationId),
-    onSuccess: (response, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commission(variables.commissionId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissionApplications(variables.commissionId) });
-      toast.success(response.message || "Candidature approuvée avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de l'approbation de la candidature");
-    },
-  });
-};
-
-// Reject application (super admin or leader)
-export const useRejectApplication = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({
-      commissionId,
-      applicationId,
-      data,
-    }: {
-      commissionId: string;
-      applicationId: string;
-      data?: RejectApplicationRequest;
-    }) => commissionsApi.rejectApplication(commissionId, applicationId, data),
-    onSuccess: (response, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissions });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commission(variables.commissionId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.commissionApplications(variables.commissionId) });
-      toast.success(response.message || "Candidature rejetée");
-    },
-    onError: () => {
-      toast.error("Erreur lors du rejet de la candidature");
-    },
   });
 };
 

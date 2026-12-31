@@ -8,27 +8,9 @@ interface MembersTableProps {
   currentUser: User | null;
   onViewMember: (memberId: string) => void;
   onEditMember: (member: Member) => void;
-  onSuspendMember: (memberId: string, memberName: string) => void;
-  onUnsuspendMember: (memberId: string, memberName: string) => void;
-  onDeleteMember: (memberId: string, memberName: string) => void;
-  isSuspending: boolean;
-  isUnsuspending: boolean;
-  isDeleting: boolean;
 }
 
-const MembersTable = ({
-  members,
-  isLoading,
-  currentUser,
-  onViewMember,
-  onEditMember,
-  onSuspendMember,
-  onUnsuspendMember,
-  onDeleteMember,
-  isSuspending,
-  isUnsuspending,
-  isDeleting,
-}: MembersTableProps) => {
+const MembersTable = ({ members, isLoading, currentUser, onViewMember, onEditMember }: MembersTableProps) => {
   // Helper function to check if user can suspend/delete a member
   const canManageMember = (member: Member): boolean => {
     if (!currentUser) return false;
@@ -142,33 +124,6 @@ const MembersTable = ({
                               title="Modifier"
                             >
                               <i className="fa-solid fa-edit"></i>
-                            </button>
-                            {member.status === "suspended" ? (
-                              <button
-                                onClick={() => onUnsuspendMember(member.id, member.name)}
-                                className="text-success hover:text-success/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                title="Réactiver"
-                                disabled={isUnsuspending}
-                              >
-                                <i className="fa-solid fa-play"></i>
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => onSuspendMember(member.id, member.name)}
-                                className="text-warning hover:text-warning/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                title="Suspendre"
-                                disabled={isSuspending}
-                              >
-                                <i className="fa-solid fa-pause"></i>
-                              </button>
-                            )}
-                            <button
-                              onClick={() => onDeleteMember(member.id, member.name)}
-                              className="text-red-500 hover:text-red-600 transition-colors"
-                              title="Supprimer"
-                              disabled={isDeleting}
-                            >
-                              <i className="fa-solid fa-trash"></i>
                             </button>
                           </>
                         )}

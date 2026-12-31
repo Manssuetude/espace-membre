@@ -2,12 +2,10 @@ import apiClient from "./client";
 import {
   CommissionDetail,
   CommissionListResponse,
-  CommissionApplicationListResponse,
   CommissionApplication,
   MyCommission,
   MyCommissionApplication,
   ApplyToCommissionRequest,
-  RejectApplicationRequest,
 } from "../../types/commission";
 
 export const commissionsApi = {
@@ -22,41 +20,6 @@ export const commissionsApi = {
   // Get commission details
   getCommission: async (id: string) => {
     const response = await apiClient.get<{ success: boolean; data: CommissionDetail }>(`/api/v1/commissions/${id}`);
-    return response.data;
-  },
-
-  // List applications for a commission (super admin or leader)
-  getApplications: async (
-    id: string,
-    params?: {
-      status?: "pending" | "approved" | "rejected";
-      page?: number;
-      limit?: number;
-    },
-  ) => {
-    const response = await apiClient.get<{ success: boolean; data: CommissionApplicationListResponse }>(
-      `/api/v1/commissions/${id}/applications`,
-      {
-        params,
-      },
-    );
-    return response.data;
-  },
-
-  // Approve application (super admin or leader)
-  approveApplication: async (commissionId: string, applicationId: string) => {
-    const response = await apiClient.post<{ success: boolean; message: string; data: CommissionApplication }>(
-      `/api/v1/commissions/${commissionId}/applications/${applicationId}/approve`,
-    );
-    return response.data;
-  },
-
-  // Reject application (super admin or leader)
-  rejectApplication: async (commissionId: string, applicationId: string, data?: RejectApplicationRequest) => {
-    const response = await apiClient.post<{ success: boolean; message: string; data: CommissionApplication }>(
-      `/api/v1/commissions/${commissionId}/applications/${applicationId}/reject`,
-      data || {},
-    );
     return response.data;
   },
 
