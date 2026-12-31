@@ -9,15 +9,6 @@ export const parseApiDate = (iso: string | null | undefined): Date | null => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-// "yyyy-MM-ddTHH:mm" in the viewer's local time, for <input type="datetime-local">.
-export const toLocalInputValue = (date: Date | null): string => {
-  if (!date) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(
-    date.getMinutes(),
-  )}`;
-};
-
 export const splitDuration = (ms: number) => {
   const total = Math.max(0, Math.floor(ms / 1000));
   return {

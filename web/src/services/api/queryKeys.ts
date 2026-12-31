@@ -72,15 +72,9 @@ export const queryKeys = {
   libraryWishlist: ["library", "wishlist", "me"] as const,
   libraryNotifications: ["library", "notifications"] as const,
 
-  // Awards (per-edition data: reset each year via reset-all)
+  // Awards (per-edition data; the edition is organized in the Espace Bureau)
   awardCategories: ["awards", "categories"] as const,
-  awardCategory: (id: string) => ["awards", "categories", id] as const,
-  awardNominationStats: (categoryId: string) => ["awards", "categories", categoryId, "nomination-stats"] as const,
   awardSettings: ["awards", "settings"] as const,
-  awardParticipation: ["awards", "participation"] as const,
-  awardIsManager: ["awards", "am-i-manager"] as const,
-  awardCeremonyPreparation: ["awards", "ceremony", "preparation"] as const,
-  awardCeremony: ["awards", "ceremony"] as const,
   // Every edition: the palmarès keeps the past years
   awardPalmares: ["awards", "palmares"] as const,
 

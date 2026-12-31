@@ -83,77 +83,8 @@ export interface NominateRequest {
   nominatedCommissionId?: string;
 }
 
-export interface BuildShortlistRequest {
-  candidates: NominateRequest[];
-}
-
 export interface VoteRequest {
   candidateId: string;
-}
-
-export interface CreateCategoryRequest {
-  name: string;
-  description?: string;
-  icon?: string;
-  targetType: AwardTargetType;
-}
-
-export interface UpdateCategoryRequest {
-  name?: string;
-  description?: string;
-  icon?: string;
-  targetType?: AwardTargetType;
-  revealAt?: string;
-}
-
-export interface UpdateAwardSettingsRequest {
-  editionYear?: number;
-  teasingStartAt?: string;
-  nominationStartAt?: string;
-  nominationEndAt?: string;
-  voteStartAt?: string;
-  voteEndAt?: string;
-  ceremonySessionId?: string;
-  emailMode?: AwardEmailMode;
-}
-
-// Ceremony preparation
-export interface TieBreakResolution {
-  mode: "co_winners" | "winner";
-  candidateId?: string;
-}
-
-export interface PreparationCandidate {
-  id: string;
-  name: string;
-  avatarUrl: string | null;
-  votes: number;
-}
-
-export interface PreparationCategoryItem {
-  id: string;
-  name: string;
-  icon: string | null;
-  ceremonyOrder: number;
-  candidates: PreparationCandidate[];
-  tie: boolean;
-  resolution: TieBreakResolution | null;
-}
-
-export interface SaveCeremonyPreparationRequest {
-  order: string[];
-  resolutions: Record<string, TieBreakResolution>;
-}
-
-export interface CeremonyCategoryItem {
-  id: string;
-  name: string;
-  icon: string | null;
-  description: string | null;
-  ceremonyOrder: number;
-  finalists: PreparationCandidate[];
-  winners: PreparationCandidate[];
-  isCoWinner: boolean;
 }
 
 // Dashboard card
@@ -170,14 +101,6 @@ export interface AwardDashboardSummary {
   totalCategories?: number;
   ceremonySession?: AwardCeremonySession | null;
   publishedAt?: string | null;
-}
-
-// Organizer view: distinct members who acted, per category and overall
-export interface AwardParticipation {
-  totalNominators: number;
-  totalVoters: number;
-  activeMembers: number;
-  perCategory: Record<string, { nominators: number; voters: number }>;
 }
 
 // A published prize of any edition (GET /awards/palmares), most recent edition first.

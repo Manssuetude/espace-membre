@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import {
   useAwardCategories,
   useAwardSettings,
@@ -7,7 +6,6 @@ import {
   useNominate,
   useRemoveNomination,
   useVoteAward,
-  useIsAwardManager,
 } from "../../services/hooks/useAwards";
 import { useAuth } from "../../contexts/AuthContext";
 import { useMembers } from "../../services/hooks/useMembers";
@@ -29,7 +27,6 @@ const Awards = () => {
   const { data: categories, isLoading } = useAwardCategories();
   const { data: settings } = useAwardSettings();
   const { data: palmares } = useAwardPalmares();
-  const { data: isManager } = useIsAwardManager();
   const { data: membersData } = useMembers({ status: "active", limit: 100 });
   const { data: commissionsData } = useCommissions({ status: "active", limit: 100 });
 
@@ -136,19 +133,6 @@ const Awards = () => {
 
   return (
     <div className="space-y-6">
-      {isManager && (
-        <Link
-          to="/admin/awards"
-          className="flex items-center justify-between bg-white rounded-2xl shadow-sm border border-accent/30 p-4 hover:border-accent transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <i className="fa-solid fa-sliders text-accent text-xl"></i>
-            <p className="font-medium text-gray-900 text-sm">Organiser les Awards</p>
-          </div>
-          <i className="fa-solid fa-chevron-right text-gray-400"></i>
-        </Link>
-      )}
-
       {/* ---------------- Teasing hero (merged header + countdown) ---------------- */}
       {phase === "teasing" && (
         <div className="bg-award-ink rounded-2xl p-6 sm:p-8 text-white shadow-lg space-y-4">

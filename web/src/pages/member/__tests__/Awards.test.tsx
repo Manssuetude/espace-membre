@@ -83,7 +83,6 @@ vi.mock("../../../services/hooks/useAwards", () => {
     useAwardCategories: () => ({ data: state.categories, isLoading: false }),
     useAwardSettings: () => ({ data: state.settings }),
     useAwardPalmares: () => ({ data: [] }),
-    useIsAwardManager: () => ({ data: false }),
     useNominate: mutation,
     useRemoveNomination: mutation,
     useVoteAward: mutation,

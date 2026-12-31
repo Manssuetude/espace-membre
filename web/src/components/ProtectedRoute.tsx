@@ -1,23 +1,17 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { useIsAwardManager } from "../services/hooks/useAwards";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiredRole?: "member" | "admin";
-  /** Also admits a non-admin Awards manager (commission with manage_awards) on an admin-gated route. */
-  allowAwardManager?: boolean;
 }
 
-const ProtectedRoute = ({ children, requiredRole, allowAwardManager }: ProtectedRouteProps) => {
+const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
   const { isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
-  const { data: isManager, isLoading: isManagerLoading } = useIsAwardManager({
-    enabled: !!allowAwardManager && isAuthenticated && !isAdmin,
-  });
 
-  if (isLoading || (requiredRole === "admin" && allowAwardManager && !isAdmin && isManagerLoading)) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 via-gray-100 to-slate-100">
         <div className="text-center">
@@ -33,8 +27,7 @@ const ProtectedRoute = ({ children, requiredRole, allowAwardManager }: Protected
   }
 
   if (requiredRole === "admin") {
-    const permitted = isAdmin || (allowAwardManager && isManager);
-    if (!permitted) {
+    if (!isAdmin) {
       return <Navigate to="/" replace />;
     }
   }

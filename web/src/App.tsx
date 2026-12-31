@@ -43,9 +43,6 @@ import Bibliotheque from "./pages/member/Bibliotheque";
 import BibliothequeBookDetail from "./pages/member/BibliothequeBookDetail";
 import BibliothequeLoanDetail from "./pages/member/BibliothequeLoanDetail";
 import Awards from "./pages/member/Awards";
-import AdminAwards from "./pages/admin/Awards";
-import AwardCeremonyPreparation from "./pages/admin/AwardCeremonyPreparation";
-import AwardCeremonyMode from "./pages/admin/AwardCeremonyMode";
 
 // Dev pages (EM-010): local dev, and the online dev when VITE_SHOW_DEV_PAGES=true (Preview
 // only, never Production). Lazy and behind a constant, so a production build leaves them out.
@@ -179,8 +176,6 @@ function App() {
               </BlockGuestRoute>
             }
           />
-          {/* Old temporary route from the original Awards rollout - curation now lives in /admin/awards */}
-          <Route path="awards/curation" element={<Navigate to="/admin/awards" replace />} />
         </Route>
 
         {/* Admin Routes */}
@@ -205,31 +200,6 @@ function App() {
           <Route path="questionnaires" element={<Questionnaires />} />
           <Route path="questionnaires/:id/responses" element={<QuestionnaireResponses />} />
         </Route>
-
-        {/* Awards organization routes: admins AND non-admin members of a commission holding the
-            manage_awards capability (GET /awards/am-i-award-manager) can reach these (and only
-            these) admin-space pages - see ProtectedRoute's allowAwardManager. */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute requiredRole="admin" allowAwardManager>
-              <AdminLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="awards" element={<AdminAwards />} />
-          <Route path="awards/ceremonie/preparation" element={<AwardCeremonyPreparation />} />
-        </Route>
-
-        {/* Fullscreen ceremony mode - outside AdminLayout, projected during the session */}
-        <Route
-          path="/admin/awards/ceremonie"
-          element={
-            <ProtectedRoute requiredRole="admin" allowAwardManager>
-              <AwardCeremonyMode />
-            </ProtectedRoute>
-          }
-        />
 
         {/* 404 Route */}
         {ComposantsDemo && (
