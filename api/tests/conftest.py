@@ -77,6 +77,15 @@ def _grant_em_api_rights():
         spec.loader.exec_module(revoke_migration)
         for statement in revoke_migration.revoke_statements():
             connection.execute(text(statement))
+        # EM-026: Awards, themes and questionnaires (b3d5f7a9c1e2).
+        spec = importlib.util.spec_from_file_location(
+            "revoke_v1_contenus",
+            Path(__file__).resolve().parents[1] / "alembic" / "versions" / "b3d5f7a9c1e2_em_api_revoke_v1_admin_contenus.py",
+        )
+        contenus_migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(contenus_migration)
+        for statement in contenus_migration.revoke_statements():
+            connection.execute(text(statement))
 
 
 @pytest.fixture(scope="session", autouse=True)
