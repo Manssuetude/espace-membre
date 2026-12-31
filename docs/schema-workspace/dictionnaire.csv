@@ -344,6 +344,12 @@ bureau,session_cancellations,Nouvelle (EB-025),cancelled_by,uuid,Oui,,FK,public.
 bureau,session_cancellations,Nouvelle (EB-025),cancelled_at,timestamptz,Oui,now(),,,Date de l'annulation,Non,EB
 bureau,session_cancellations,Nouvelle (EB-025),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,session_cancellations,Nouvelle (EB-025),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,invitation_request_refusals,Nouvelle (EB-112),request_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.invitation_requests.id,Demande refusée,Non,EB
+bureau,invitation_request_refusals,Nouvelle (EB-112),reason,text,Oui,,CHECK non vide,,"Raison du refus, montrée au membre qui a demandé",Non,EB
+bureau,invitation_request_refusals,Nouvelle (EB-112),refused_by,uuid,Oui,,FK,public.users.id,"Qui a refusé, jamais montré à l'EM",Non,EB
+bureau,invitation_request_refusals,Nouvelle (EB-112),refused_at,timestamptz,Oui,now(),,,Date du refus,Non,EB
+bureau,invitation_request_refusals,Nouvelle (EB-112),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,invitation_request_refusals,Nouvelle (EB-112),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
 bureau,location_archives,Nouvelle (EB-030),location_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.locations.id,Salle,Non,EB
 bureau,location_archives,Nouvelle (EB-030),archived_at,timestamptz,Non,,,,Date de l'archivage (vide = en service),Non,EB
 bureau,location_archives,Nouvelle (EB-030),changed_by,uuid,Oui,,FK,public.users.id,Qui a archivé ou remis en service en dernier,Non,EB

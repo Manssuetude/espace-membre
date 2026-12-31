@@ -8,6 +8,7 @@ import QuickActionButton from "../../components/QuickActionButton";
 import ResourceCard from "../../components/ResourceCard";
 import { translateResourceType } from "../../utils/resourceUtils";
 import CreateInvitationRequestModal from "../../components/member/CreateInvitationRequestModal";
+import MyInvitationRequests from "../../components/member/MyInvitationRequests";
 import AwardDashboardCard from "../../components/member/AwardDashboardCard";
 
 const Dashboard = () => {
@@ -270,6 +271,8 @@ const Dashboard = () => {
               />
             </div>
           </div>
+
+          <MyInvitationRequests />
 
           {/* Dernières Ressources */}
           <div className="bg-white/80 backdrop-blur-xl rounded-2xl shadow-lg border border-gray-200/50 p-6">

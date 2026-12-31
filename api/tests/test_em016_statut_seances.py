@@ -12,7 +12,6 @@ import pytest
 
 from app.core.cache import dashboard_cache, list_cache
 from app.models.session import Session as SessionModel, SessionRegistration
-from app.services.invite_service import InviteService
 from app.services.session_status import SESSION_TIMEZONE, session_status, status_expression
 from tests.conftest import auth_headers, make_user, record_attendance
 
@@ -226,8 +225,9 @@ def test_attendance_and_guest_paths_no_longer_write_the_counters(client, db):
     # A member registered (the v1 admin entry of presences left the EM with EM-026).
     db.add(SessionRegistration(session_id=session.id, user_id=member.id))
     db.commit()
-    # A guest is added to the session (invitation path).
-    assert InviteService(db).add_session_to_guest(str(guest.id), str(session.id)) is True
+    # A guest is registered to the session (the EB invites since EM-026, the row is the same).
+    db.add(SessionRegistration(session_id=session.id, user_id=guest.id))
+    db.commit()
 
     assert stored(db, session) == before  # status, updated_at, registered, attendance_rate
     assert db.query(SessionRegistration).filter(SessionRegistration.session_id == session.id).count() == 2

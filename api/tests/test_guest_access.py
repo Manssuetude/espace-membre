@@ -4,8 +4,6 @@ import uuid
 from datetime import datetime, timedelta
 
 from app.models.session import Session as SessionModel, SessionRegistration
-from app.models.session_invite import SessionInvite
-from app.services.invite_service import InviteService
 from app.services.session_service import SESSION_TIMEZONE
 from tests.conftest import make_user, auth_headers
 
@@ -82,19 +80,6 @@ def test_guest_only_sees_invited_sessions_and_cannot_self_register(client, db):
     assert [s["id"] for s in listed] == [str(invited.id)]
     assert client.get(f"/api/v1/sessions/{other.id}", headers=auth_headers(guest)).status_code == 404
     assert client.post(f"/api/v1/sessions/{other.id}/register", headers=auth_headers(guest)).status_code == 403
-
-
-def test_guest_can_be_invited_to_two_sessions_at_once(db, monkeypatch):
-    admin = make_user(db, role="admin")
-    start = now_paris() + timedelta(days=5)
-    first = make_session(db, start, start + timedelta(hours=2))
-    second = make_session(db, start + timedelta(days=7), start + timedelta(days=7, hours=2))
-    monkeypatch.setattr(InviteService, "_send_invite_email", lambda *args, **kwargs: None)
-
-    service = InviteService(db)
-    service.create_invite("guest@example.com", str(first.id), str(admin.id))
-    service.create_invite("guest@example.com", str(second.id), str(admin.id))
-    assert db.query(SessionInvite).filter(SessionInvite.email == "guest@example.com").count() == 2
 
 
 def test_guest_is_kept_out_of_the_rest_of_the_member_area(client, db):

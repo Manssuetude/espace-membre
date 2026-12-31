@@ -18,9 +18,9 @@ Complete guide to the invitation system flow with all API endpoints, request/res
 
 ## Overview
 
-The invitation system allows admins to invite guests to specific sessions. The flow consists of:
+The Bureau invites guests to specific sessions from the Espace Bureau (EB-037). The flow consists of:
 
-1. **Admin creates invite** → Email sent to guest automatically
+1. **The Bureau creates the invite (EB)** → Email sent to guest
 2. **Guest clicks link** → Validates invite code
 3. **Guest requests OTP** → Receives OTP via email
 4. **Guest registers** → Creates account, auto-registers for session, receives JWT token
@@ -29,129 +29,10 @@ The invitation system allows admins to invite guests to specific sessions. The f
 
 ## Admin Flow: Creating Invitations
 
-### Step 1: Create Invitation
-
-Admin creates an invitation for a guest to attend a specific session.
-
-**Endpoint:** `POST /api/v1/invites`
-
-**Headers:**
-```
-Authorization: Bearer <admin_jwt_token>
-Content-Type: application/json
-```
-
-**Request Body:**
-```json
-{
-  "email": "guest@example.com",
-  "sessionId": "550e8400-e29b-41d4-a716-446655440000"
-}
-```
-
-**Success Response (200):**
-```json
-{
-  "success": true,
-  "message": "Invitation créée et envoyée avec succès",
-  "data": {
-    "id": "660e8400-e29b-41d4-a716-446655440000",
-    "code": "abc123xyz789",
-    "email": "guest@example.com",
-    "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-    "sessionTitle": "Workshop on Leadership",
-    "createdBy": "770e8400-e29b-41d4-a716-446655440000",
-    "createdByName": "John Admin",
-    "expiresAt": "2024-12-01T10:00:00",
-    "status": "pending",
-    "usedAt": null,
-    "usedBy": null,
-    "usedByName": null,
-    "createdAt": "2024-11-24T10:00:00",
-    "inviteUrl": "http://localhost:8080/invitation/abc123xyz789"
-  }
-}
-```
-
-**What Happens:**
-- Invite is created in database
-- Unique invite code is generated
-- Email is automatically sent to guest with invite link
-- Invite expires in 7 days
-
-**Error Responses:**
-- **400 Bad Request**: Session not found, email already has a pending invite for the same session, or user already exists as member/admin
-- **401 Unauthorized**: Invalid or missing JWT token
-- **403 Forbidden**: User is not an admin
-
----
-
-### Step 2: List Invitations (Optional)
-
-Admin can view all invitations with optional filters.
-
-**Endpoint:** `GET /api/v1/invites?status=pending&session_id=xxx&email=guest@example.com`
-
-**Headers:**
-```
-Authorization: Bearer <admin_jwt_token>
-```
-
-**Query Parameters:**
-- `status` (optional): Filter by status (`pending`, `used`, `expired`, `cancelled`)
-- `session_id` (optional): Filter by session ID
-- `email` (optional): Search by email (partial match)
-
-**Success Response (200):**
-```json
-{
-  "success": true,
-  "message": "Invitations récupérées avec succès",
-  "data": [
-    {
-      "id": "660e8400-e29b-41d4-a716-446655440000",
-      "code": "abc123xyz789",
-      "email": "guest@example.com",
-      "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-      "sessionTitle": "Workshop on Leadership",
-      "createdBy": "770e8400-e29b-41d4-a716-446655440000",
-      "createdByName": "John Admin",
-      "expiresAt": "2024-12-01T10:00:00",
-      "status": "pending",
-      "usedAt": null,
-      "usedBy": null,
-      "usedByName": null,
-      "createdAt": "2024-11-24T10:00:00",
-      "inviteUrl": "http://localhost:8080/invitation/abc123xyz789"
-    }
-  ]
-}
-```
-
----
-
-### Step 3: Cancel Invitation (Optional)
-
-Admin can cancel a pending invitation.
-
-**Endpoint:** `POST /api/v1/invites/{invite_id}/cancel`
-
-**Headers:**
-```
-Authorization: Bearer <admin_jwt_token>
-```
-
-**Success Response (200):**
-```json
-{
-  "success": true,
-  "message": "Invitation annulée avec succès"
-}
-```
-
-**Error Responses:**
-- **400 Bad Request**: Invite already used or not found
-- **404 Not Found**: Invite ID not found
+Retiré de l'EM avec EM-026 : l'Espace Bureau crée, liste et annule les invitations et ajoute une
+séance à un invité (EB-037). Les routes `POST /invites`, `GET /invites`, `GET /invites/{id}`,
+`POST /invites/{id}/cancel` et `POST /invites/guests/{guest_id}/sessions` n'existent plus. L'EM
+garde la validation du lien et l'inscription de l'invité ci-dessous.
 
 ---
 
@@ -300,36 +181,6 @@ Content-Type: application/json
 
 ## API Endpoints Reference
 
-### Admin Endpoints (Require Admin Authentication)
-
-#### Create Invitation
-- **POST** `/api/v1/invites`
-- **Auth:** Required (Admin)
-- **Body:** `CreateInviteRequest`
-- **Returns:** `InviteResponse`
-
-#### List Invitations
-- **GET** `/api/v1/invites?status={status}&session_id={id}&email={email}`
-- **Auth:** Required (Admin)
-- **Query Params:** Optional filters
-- **Returns:** Array of `InviteResponse`
-
-#### Get Invitation by ID
-- **GET** `/api/v1/invites/{invite_id}`
-- **Auth:** Required (Admin)
-- **Returns:** `InviteResponse`
-
-#### Cancel Invitation
-- **POST** `/api/v1/invites/{invite_id}/cancel`
-- **Auth:** Required (Admin)
-- **Returns:** Success message
-
-#### Add Session to Guest
-- **POST** `/api/v1/invites/guests/{guest_id}/sessions`
-- **Auth:** Required (Admin)
-- **Body:** `AddSessionToGuestRequest`
-- **Returns:** Success message
-
 ### Public Endpoints (No Authentication)
 
 #### Validate Invite Code
@@ -446,34 +297,6 @@ An address that is not a guest yet (a first invitation) is never blocked.
 ---
 
 ## Data Models
-
-### CreateInviteRequest
-```typescript
-{
-  email: string;        // Valid email address
-  sessionId: string;    // UUID of session
-}
-```
-
-### InviteResponse
-```typescript
-{
-  id: string;                    // UUID
-  code: string;                  // Unique invite code
-  email: string;                 // Guest email
-  sessionId: string;             // UUID
-  sessionTitle: string | null;   // Session title
-  createdBy: string | null;      // Admin UUID
-  createdByName: string | null;  // Admin name
-  expiresAt: string;             // ISO datetime
-  status: "pending" | "used" | "expired" | "cancelled";
-  usedAt: string | null;         // ISO datetime
-  usedBy: string | null;         // Guest UUID
-  usedByName: string | null;     // Guest name
-  createdAt: string;              // ISO datetime
-  inviteUrl: string | null;       // Full invite URL
-}
-```
 
 ### ValidateInviteResponse
 ```typescript

@@ -37,11 +37,8 @@ export const queryKeys = {
   profile: ["profile"] as const,
 
   // Invitations
-  invites: ["invites"] as const,
-  invite: (id: string) => ["invites", id] as const,
   validateInvite: (code: string) => ["invites", "validate", code] as const,
-  invitationRequests: ["invites", "requests"] as const,
-  invitationRequest: (id: string) => ["invites", "requests", id] as const,
+  myInvitationRequests: ["invites", "requests", "me"] as const,
 
   // Activity Templates (Formats)
   activityTemplates: ["activity-templates"] as const,

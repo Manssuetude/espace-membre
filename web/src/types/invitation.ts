@@ -1,27 +1,3 @@
-export type InviteStatus = "pending" | "used" | "expired" | "cancelled";
-
-export interface Invite {
-  id: string;
-  code: string;
-  email: string;
-  sessionId: string;
-  sessionTitle: string | null;
-  createdBy: string | null;
-  createdByName: string | null;
-  expiresAt: string;
-  status: InviteStatus;
-  usedAt: string | null;
-  usedBy: string | null;
-  usedByName: string | null;
-  createdAt: string;
-  inviteUrl: string | null;
-}
-
-export interface CreateInviteRequest {
-  email: string;
-  sessionId: string;
-}
-
 export interface ValidateInviteResponse {
   valid: boolean;
   email: string | null;
@@ -29,10 +5,6 @@ export interface ValidateInviteResponse {
   sessionTitle: string | null;
   expiresAt: string | null;
   message: string | null;
-}
-
-export interface AddSessionToGuestRequest {
-  sessionId: string;
 }
 
 export type InvitationRequestStatus = "pending" | "approved" | "rejected";
@@ -47,8 +19,6 @@ export interface InvitationRequest {
   requestedBy: string;
   requestedByName: string | null;
   status: InvitationRequestStatus;
-  reviewedBy: string | null;
-  reviewedByName: string | null;
   reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -61,6 +31,16 @@ export interface CreateInvitationRequestRequest {
   sessionId: string;
 }
 
-export interface ReviewInvitationRequestRequest {
-  action: "approve" | "reject";
+// A request of the connected member (EM-074): the answer of the Bureau and the reason of a
+// refusal, never who answered.
+export interface MyInvitationRequest {
+  id: string;
+  email: string;
+  fullName: string;
+  sessionId: string;
+  sessionTitle: string | null;
+  status: InvitationRequestStatus;
+  reviewedAt: string | null;
+  refusalReason: string | null;
+  createdAt: string;
 }
