@@ -1,13 +1,8 @@
 // Query keys for React Query cache management
 export const queryKeys = {
-  // Auth
-  auth: ["auth"] as const,
-  user: ["user"] as const,
-
   // Sessions
   sessions: ["sessions"] as const,
   session: (id: string) => ["sessions", id] as const,
-  sessionGroups: (id: string) => ["sessions", id, "groups"] as const,
 
   // Sondages
   sondages: ["sondages"] as const,
@@ -44,10 +39,6 @@ export const queryKeys = {
 
   // Profile
   profile: ["profile"] as const,
-
-  // Locations
-  locations: ["locations"] as const,
-  location: (id: string) => ["locations", id] as const,
 
   // Invitations
   invites: ["invites"] as const,
@@ -95,7 +86,6 @@ export const queryKeys = {
 
   // Award wins (permanent, never cleared by a per-edition reset)
   myAwardWins: ["award-wins", "me"] as const,
-  userAwardWins: (userId: string) => ["award-wins", "user", userId] as const,
   commissionAwardWins: (commissionId: string) => ["award-wins", "commission", commissionId] as const,
 
   // Bell (COM-013)

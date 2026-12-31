@@ -1,6 +1,5 @@
 import apiClient from "./client";
 import { ApiResponse, SendOTPResponse, AuthResponse, LoginRequest, VerifyOTPRequest } from "../../types/api";
-import { User } from "../../types/auth";
 
 export const authApi = {
   // Send OTP to email
@@ -26,13 +25,6 @@ export const authApi = {
   // POST /api/v1/auth/logout
   logout: async (): Promise<ApiResponse<{ message: string }>> => {
     const response = await apiClient.post<ApiResponse<{ message: string }>>("/api/v1/auth/logout");
-    return response.data;
-  },
-
-  // Get current user (basic info)
-  // GET /api/v1/auth/me
-  getCurrentUser: async (): Promise<ApiResponse<User>> => {
-    const response = await apiClient.get<ApiResponse<User>>("/api/v1/auth/me");
     return response.data;
   },
 

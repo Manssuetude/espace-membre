@@ -76,21 +76,6 @@ export const useResourceSessionsHistory = (
   });
 };
 
-// Note: Past resources endpoint not available in current API
-// If needed, use getResources with appropriate filters
-// export const usePastResources = (params?: {
-//   year?: number
-//   month?: number
-//   type?: string
-//   search?: string
-// }) => {
-//   return useQuery({
-//     queryKey: [...queryKeys.pastResources, params],
-//     queryFn: () => resourcesApi.getPastResources(params),
-//     select: (response) => response.data,
-//   })
-// }
-
 export const useCreateResource = () => {
   const queryClient = useQueryClient();
   const { user } = useAuth();
