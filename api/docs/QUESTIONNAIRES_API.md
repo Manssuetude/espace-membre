@@ -10,6 +10,11 @@ All endpoints require authentication via Bearer token in the `Authorization` hea
 - **Member**: `member`
 - **Guest**: `guest`
 
+Every questionnaire returned (list, detail, member views) carries **`isAnonymous`** (boolean,
+`public.questionnaires.is_anonymous`, default `true`): answers anonymous or with the names, chosen
+by the creator in the Espace Bureau. It is read only in the EM (not in the create or update
+requests), and the member page shows it before the questions.
+
 ---
 
 ## 1. Admin endpoints

@@ -130,6 +130,25 @@ class SessionService:
         """
         return self._guest_open_sessions(user_id).first() is not None
 
+    def guest_rating_sessions(self, user_id: str, now: Optional[datetime] = None) -> list:
+        """Sessions a guest may still give their opinion on (EM-023, decision of 31/12):
+        registered, marked present (same rule as a member, see rate_session), no opinion
+        yet, and within the week after the end of the session. Most recent end first."""
+        rows = self.db.query(Session).join(
+            SessionRegistration, SessionRegistration.session_id == Session.id
+        ).filter(
+            SessionRegistration.user_id == user_id,
+            SessionRegistration.attended.is_(True),
+            SessionRegistration.rating.is_(None),
+        ).all()
+        open_ = [session for session in rows if rating_is_open(session, now)]
+        return sorted(open_, key=session_ends_at, reverse=True)
+
+    def guest_can_rate(self, user_id: str) -> bool:
+        """True while a guest has an opinion to give: opens the login and the one
+        rating route, never the rest of the EM (EM-023)."""
+        return bool(self.guest_rating_sessions(user_id))
+
     def get_sessions(
         self,
         status: Optional[str] = None,

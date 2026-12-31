@@ -4,9 +4,10 @@ import { useRateSession } from "../../services/hooks/useSessions";
 interface SessionRatingFormProps {
   sessionId: string;
   deadline?: string | null; // EM-020: last moment to give one's opinion
+  onRated?: () => void;
 }
 
-const SessionRatingForm = ({ sessionId, deadline }: SessionRatingFormProps) => {
+const SessionRatingForm = ({ sessionId, deadline, onRated }: SessionRatingFormProps) => {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const rateSessionMutation = useRateSession();
@@ -28,6 +29,7 @@ const SessionRatingForm = ({ sessionId, deadline }: SessionRatingFormProps) => {
         onSuccess: () => {
           setRating(0);
           setComment("");
+          onRated?.();
         },
       },
     );

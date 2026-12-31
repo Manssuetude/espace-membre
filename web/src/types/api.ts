@@ -40,8 +40,16 @@ export interface SendOTPResponse {
   expiresIn: number;
 }
 
+// EM-023: the session a guest whose access ended may still give their opinion on.
+export interface GuestRatingSession {
+  id: string;
+  title: string;
+}
+
 export interface AuthResponse {
   accessToken: string;
   refreshToken: string | null;
   user: import("./auth").User;
+  // Set only for such a guest: their token opens the rating route and nothing else.
+  guestRatingSession?: GuestRatingSession | null;
 }

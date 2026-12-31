@@ -15,12 +15,15 @@ security = HTTPBearer()
 SESSION_ENDED_MESSAGE = "Session expirée. Reconnectez-vous."
 
 
-def _authenticate(token: str, db: Session):
+def _authenticate(token: str, db: Session, rating_only_guest: bool = False):
     """(user, member session) for a JWT, or raises UnauthorizedException.
 
     Since EM-008 a JWT is only valid with an open session (claim "sid"): a token
     without sid (issued before EM-008), or whose session was revoked (logout,
     suspension), expired or stayed idle too long, is refused.
+
+    rating_only_guest (EM-023): a guest whose sessions are over passes too while they
+    still have an opinion to give. Only the rating route asks for it.
     """
     payload = verify_token(token)
     if payload is None:
@@ -51,9 +54,14 @@ def _authenticate(token: str, db: Session):
         sessions.revoke_all_for_user(user.id)
         raise UnauthorizedException("User account is not active")
 
-    # Guests lose access shortly after their last session ends
-    if user.role == "guest" and not SessionService(db).guest_has_access(str(user.id)):
-        raise UnauthorizedException(GUEST_ACCESS_ENDED_MESSAGE)
+    # Guests lose access at the end of their last session (EM-023), except on the
+    # rating route during the week after a session they attended.
+    if user.role == "guest":
+        guests = SessionService(db)
+        if not guests.guest_has_access(str(user.id)) and not (
+            rating_only_guest and guests.guest_can_rate(str(user.id))
+        ):
+            raise UnauthorizedException(GUEST_ACCESS_ENDED_MESSAGE)
 
     # EM-084: the writes of this request are signed with the connected user.
     set_audit_actor(db, user.id)
@@ -71,6 +79,16 @@ def get_current_user(
         UnauthorizedException: If token is invalid or missing, or its session ended
     """
     user, _ = _authenticate(credentials.credentials, db)
+    return user
+
+
+def get_current_user_for_rating(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+    """get_current_user for the rating route only (POST /sessions/{id}/rate): also lets
+    in a guest who may still give their opinion (EM-023). Never use it elsewhere."""
+    user, _ = _authenticate(credentials.credentials, db, rating_only_guest=True)
     return user
 
 

@@ -2,12 +2,13 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { authApi } from "../services/api/auth";
 import { usersApi } from "../services/api/users";
 import { User } from "../types/auth";
+import { GuestRatingSession } from "../types/api";
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, otp: string) => Promise<void>;
+  login: (email: string, otp: string) => Promise<GuestRatingSession | null>;
   logout: () => void;
   sendOTP: (email: string) => Promise<void>;
   sendOTPForInvite: (code: string) => Promise<void>;
@@ -118,7 +119,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       throw new Error(response.message || "Erreur lors de la connexion");
     }
 
-    const { user: userData, accessToken } = response.data;
+    const { user: userData, accessToken, guestRatingSession } = response.data;
 
     // Compute name from firstName and lastName if not provided
     const userWithName = {
@@ -129,6 +130,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     localStorage.setItem("user", JSON.stringify(userWithName));
     localStorage.setItem("token", accessToken);
     setUser(userWithName);
+    return guestRatingSession ?? null;
   };
 
   const logout = async () => {

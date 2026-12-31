@@ -28,6 +28,8 @@ export interface Questionnaire {
   startDate?: string | null;
   endDate?: string | null;
   editWindowMinutes?: number | null;
+  // Chosen by the creator in the Espace Bureau; anonymous when absent.
+  isAnonymous?: boolean;
   hasResponse?: boolean;
   isSubmitted?: boolean;
   createdAt: string;

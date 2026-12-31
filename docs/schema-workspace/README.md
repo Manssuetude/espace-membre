@@ -204,6 +204,12 @@ EM (commissions qui ont la capacité).
 - **responded_by** (uuid) : Qui a répondu. FK
 - **responded_at** (timestamptz) : Date de la réponse
 
+**questionnaires** : Questionnaires. Écrite par : EB.
+
+- **is_anonymous** (boolean) : Réponses anonymes ou nominatives, au
+  choix du créateur ; le membre le voit avant de répondre. Défaut true :
+  les questionnaires existants passent à true
+
 ### Nouvelles tables
 
 **member_consents** : Historique des consentements. Écrite par : EM. Lue
@@ -246,7 +252,9 @@ par : EB. Lue par : EM (API seulement).
 - **closed_at** : Fermeture réelle
 
 **session_attendances** : Présences aux séances. Écrite par : EM (scan
-qr), EB (manual, on_site). Lue par : EM, EB.
+qr), EB (manual, on_site). Lue par : EM, EB. L'EB supprime la ligne d'une
+présence enregistrée à tort (qr, manual ou on_site), avec une raison ; la
+ligne supprimée reste dans bureau.audit_log.
 
 - **session_id** : Séance
 - **user_id** : Présent (membre ou invité)
@@ -461,8 +469,8 @@ par : EB. Lue par : EM, EB.
 
 activity_templates, locations, session_objectives, work_groups,
 work_group_members, invitation_requests, commission_applications, polls,
-poll_questions, poll_options, poll_votes, questionnaires,
-questionnaire_questions, questionnaire_options, questionnaire_responses,
+poll_questions, poll_options, poll_votes, questionnaire_questions,
+questionnaire_options, questionnaire_responses,
 questionnaire_answers, themes, theme_proposal_windows, books,
 book_requests, book_loans, book_wishlist_items, book_notifications,
 award_categories, award_nominations, award_candidates, award_votes,
