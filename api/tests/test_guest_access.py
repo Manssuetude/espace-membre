@@ -115,7 +115,7 @@ def test_guest_is_kept_out_of_the_rest_of_the_member_area(client, db):
         "/api/v1/themes",
         "/api/v1/commissions",
         "/api/v1/library/books",
-        "/api/v1/questionnaires",
+        "/api/v1/questionnaires/me/unanswered",
         "/api/v1/dashboard/member",
         "/api/v1/activity-templates",
         "/api/v1/locations",

@@ -1,7 +1,7 @@
-from datetime import date, datetime
+from datetime import date
 from typing import List, Optional, Literal, Union
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 
 QuestionType = Literal[
@@ -23,10 +23,6 @@ class QuestionnaireOptionBase(BaseModel):
         populate_by_name = True
 
 
-class QuestionnaireOptionCreate(QuestionnaireOptionBase):
-    pass
-
-
 class QuestionnaireOptionResponse(QuestionnaireOptionBase):
     id: str
 
@@ -46,22 +42,6 @@ class QuestionnaireQuestionBase(BaseModel):
         populate_by_name = True
 
 
-class QuestionnaireQuestionCreate(QuestionnaireQuestionBase):
-    options: Optional[List[QuestionnaireOptionCreate]] = None
-
-    @model_validator(mode="after")
-    def validate_options_for_choice_types(self):
-        if self.type in ("single_choice", "multiple_choice") and not self.options:
-            raise ValueError("Choice questions must have at least one option")
-        return self
-
-
-class QuestionnaireQuestionUpsert(QuestionnaireQuestionBase):
-    """Used when updating a questionnaire to add/update/remove questions."""
-    id: Optional[str] = None
-    options: Optional[List[QuestionnaireOptionCreate]] = None
-
-
 class QuestionnaireQuestionResponse(QuestionnaireQuestionBase):
     id: str
     options: Optional[List[QuestionnaireOptionResponse]] = None
@@ -77,23 +57,6 @@ class QuestionnaireBase(BaseModel):
     startDate: Optional[date] = Field(None, alias="start_date")
     endDate: Optional[date] = Field(None, alias="end_date")
     editWindowMinutes: Optional[int] = Field(None, alias="edit_window_minutes")
-
-    class Config:
-        populate_by_name = True
-
-
-class CreateQuestionnaireRequest(QuestionnaireBase):
-    questions: List[QuestionnaireQuestionCreate]
-
-
-class UpdateQuestionnaireRequest(BaseModel):
-    title: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None  # draft, published, closed
-    startDate: Optional[date] = Field(None, alias="start_date")
-    endDate: Optional[date] = Field(None, alias="end_date")
-    editWindowMinutes: Optional[int] = Field(None, alias="edit_window_minutes")
-    questions: Optional[List[QuestionnaireQuestionUpsert]] = None
 
     class Config:
         populate_by_name = True

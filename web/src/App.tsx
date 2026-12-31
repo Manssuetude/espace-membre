@@ -34,8 +34,6 @@ import AdminFormats from "./pages/admin/Formats";
 import QuestionnaireDetail from "./pages/member/QuestionnaireDetail";
 import UnansweredQuestionnairesModal from "./components/UnansweredQuestionnairesModal";
 import SuspendedUserModal from "./components/SuspendedUserModal";
-import Questionnaires from "./pages/admin/Questionnaires";
-import QuestionnaireResponses from "./pages/admin/QuestionnaireResponses";
 import MemberCommissions from "./pages/member/Commissions";
 import MemberCommissionDetail from "./pages/member/CommissionDetail";
 import Bibliotheque from "./pages/member/Bibliotheque";
@@ -195,8 +193,6 @@ function App() {
           <Route path="feedbacks" element={<Feedbacks />} />
           {/* Activités routes */}
           <Route path="activites/formats" element={<AdminFormats />} />
-          <Route path="questionnaires" element={<Questionnaires />} />
-          <Route path="questionnaires/:id/responses" element={<QuestionnaireResponses />} />
         </Route>
 
         {/* 404 Route */}

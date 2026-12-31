@@ -37,46 +37,6 @@ export interface Questionnaire {
   questions?: QuestionnaireQuestion[];
 }
 
-export interface QuestionnaireListResponse {
-  data: Questionnaire[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-export interface CreateQuestionnaireQuestionOptionInput {
-  label: string;
-  value?: string;
-}
-
-export interface CreateQuestionnaireQuestionInput {
-  question: string;
-  description?: string;
-  type: QuestionnaireQuestionType;
-  required?: boolean;
-  orderIndex?: number;
-  options?: CreateQuestionnaireQuestionOptionInput[];
-}
-
-export interface CreateQuestionnaireRequest {
-  title: string;
-  description?: string;
-  startDate?: string | null;
-  endDate?: string | null;
-  editWindowMinutes?: number | null;
-  questions: CreateQuestionnaireQuestionInput[];
-}
-
-export interface UpdateQuestionnaireRequest {
-  title?: string;
-  description?: string | null;
-  status?: QuestionnaireStatus;
-  startDate?: string | null;
-  endDate?: string | null;
-  editWindowMinutes?: number | null;
-}
-
 export interface SingleChoiceAnswer {
   questionId: string;
   type: "single_choice";
