@@ -1,8 +1,14 @@
 # Invitation Requests API Documentation
 
-> **v1. À lire avec [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md).** Ce guide décrit l'API actuelle (v1). En v2, les routes d'administration (`admin`, `super_admin`) partent dans l'Espace Bureau et sont retirées de l'EM au fil d'EM-026 : ne pas les étendre ni en ajouter. Écart v2 : le membre demande une invitation depuis l'EM ; son traitement se fait dans l'EB.
+Côté membre seulement depuis EM-026. Le membre demande une invitation depuis l'EM ; l'Espace
+Bureau y répond (EB-112 : `status`, `reviewed_by`, `reviewed_at` de `invitation_requests`, raison
+d'un refus dans `bureau.invitation_request_refusals`) et envoie lui-même la réponse par mail.
+L'EM montre au membre ses demandes, la réponse et la raison d'un refus, lue dans la vue
+`bureau.v_refus_invitations` (EM-074), jamais qui a répondu.
 
-This document describes all API endpoints for the invitation request system, where members can request to invite people to sessions, and admins can approve or reject these requests.
+Routes retirées avec l'admin v1 (EM-026) : `GET /requests`, `GET /requests/{id}` et
+`POST /requests/{id}/review`. Le mail aux admins à chaque nouvelle demande (lien vers
+`/admin/membres`) ne part plus : le Bureau voit les demandes dans l'EB.
 
 ## Base URL
 All endpoints are prefixed with `/api/v1/invites`
@@ -13,7 +19,7 @@ All endpoints are prefixed with `/api/v1/invites`
 
 **Endpoint:** `POST /api/v1/invites/requests`
 
-**Description:** Allows members to create an invitation request. The request will be reviewed by admins.
+**Description:** Allows members to create an invitation request. The Bureau answers it in the Espace Bureau (EB-112).
 
 **Authentication:** Required (Member, Admin, or Super Admin)
 
@@ -94,297 +100,49 @@ or
 
 ---
 
-## 2. List Invitation Requests
+---
 
-**Endpoint:** `GET /api/v1/invites/requests`
+## 2. My Invitation Requests (EM-074)
 
-**Description:** Lists all invitation requests with optional filters. Admin only.
+**GET** `/api/v1/invites/requests/me`
 
-**Authentication:** Required (Admin or Super Admin)
+Members only (a guest gets 403). The requests of the connected member, newest first.
 
-**Query Parameters:**
-- `status` (optional): Filter by status (`pending`, `approved`, `rejected`)
-- `session_id` (optional): Filter by session ID (UUID)
-
-**Example Request:**
-```
-GET /api/v1/invites/requests?status=pending&session_id=550e8400-e29b-41d4-a716-446655440000
-```
-
-**Success Response (200 OK):**
 ```json
 {
   "success": true,
-  "message": "Demandes d'invitation récupérées avec succès",
   "data": [
     {
-      "id": "660e8400-e29b-41d4-a716-446655440000",
-      "email": "invitee@example.com",
-      "fullName": "John Doe",
-      "reason": "This person is interested in our community and would benefit from attending this session.",
-      "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-      "sessionTitle": "Session Title",
-      "requestedBy": "770e8400-e29b-41d4-a716-446655440000",
-      "requestedByName": "Jane Smith",
-      "status": "pending",
-      "reviewedBy": null,
-      "reviewedByName": null,
-      "reviewedAt": null,
-      "createdAt": "2025-12-12T18:30:00.000000",
-      "updatedAt": "2025-12-12T18:30:00.000000"
-    },
-    {
-      "id": "880e8400-e29b-41d4-a716-446655440000",
-      "email": "another@example.com",
-      "fullName": "Alice Johnson",
-      "reason": "Recommended by a colleague.",
-      "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-      "sessionTitle": "Session Title",
-      "requestedBy": "990e8400-e29b-41d4-a716-446655440000",
-      "requestedByName": "Bob Wilson",
-      "status": "approved",
-      "reviewedBy": "aa0e8400-e29b-41d4-a716-446655440000",
-      "reviewedByName": "Admin User",
-      "reviewedAt": "2025-12-12T19:00:00.000000",
-      "createdAt": "2025-12-12T18:45:00.000000",
-      "updatedAt": "2025-12-12T19:00:00.000000"
+      "id": "uuid",
+      "email": "toto@example.com",
+      "fullName": "Toto Exemple",
+      "sessionId": "uuid",
+      "sessionTitle": "Séance de janvier",
+      "status": "rejected",
+      "reviewedAt": "2026-12-31T09:00:00",
+      "refusalReason": "La séance est déjà complète.",
+      "createdAt": "2026-12-30T10:00:00"
     }
   ]
 }
 ```
 
-**Error Responses:**
-
-**403 Forbidden:**
-```json
-{
-  "detail": "Admin access required"
-}
-```
-
-**401 Unauthorized:**
-```json
-{
-  "detail": "Invalid authentication credentials"
-}
-```
+- `status`: `pending`, `approved` or `rejected`.
+- `refusalReason`: only for `rejected`, from `bureau.v_refus_invitations`. Null for a refusal
+  from before EB-112, or when the view is missing (database without the EB schemas).
+- Never `reviewedBy` nor who refused.
 
 ---
 
-## 3. Get Invitation Request by ID
+## Response Data Structure (POST /requests)
 
-**Endpoint:** `GET /api/v1/invites/requests/{request_id}`
-
-**Description:** Gets a specific invitation request by its ID. Admin only.
-
-**Authentication:** Required (Admin or Super Admin)
-
-**Path Parameters:**
-- `request_id` (string, required): UUID of the invitation request
-
-**Example Request:**
-```
-GET /api/v1/invites/requests/660e8400-e29b-41d4-a716-446655440000
-```
-
-**Success Response (200 OK):**
-```json
-{
-  "success": true,
-  "message": "Demande d'invitation récupérée avec succès",
-  "data": {
-    "id": "660e8400-e29b-41d4-a716-446655440000",
-    "email": "invitee@example.com",
-    "fullName": "John Doe",
-    "reason": "This person is interested in our community and would benefit from attending this session.",
-    "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-    "sessionTitle": "Session Title",
-    "requestedBy": "770e8400-e29b-41d4-a716-446655440000",
-    "requestedByName": "Jane Smith",
-    "status": "pending",
-    "reviewedBy": null,
-    "reviewedByName": null,
-    "reviewedAt": null,
-    "createdAt": "2025-12-12T18:30:00.000000",
-    "updatedAt": "2025-12-12T18:30:00.000000"
-  }
-}
-```
-
-**Error Responses:**
-
-**404 Not Found:**
-```json
-{
-  "detail": "Demande d'invitation introuvable"
-}
-```
-
-**403 Forbidden:**
-```json
-{
-  "detail": "Admin access required"
-}
-```
-
-**401 Unauthorized:**
-```json
-{
-  "detail": "Invalid authentication credentials"
-}
-```
-
----
-
-## 4. Review Invitation Request (Approve/Reject)
-
-**Endpoint:** `POST /api/v1/invites/requests/{request_id}/review`
-
-**Description:** Allows admins to approve or reject an invitation request. If approved, creates the invite and sends an email to the invited person. Admin only.
-
-**Authentication:** Required (Admin or Super Admin)
-
-**Path Parameters:**
-- `request_id` (string, required): UUID of the invitation request
-
-**Request Payload:**
-```json
-{
-  "action": "approve"
-}
-```
-or
-```json
-{
-  "action": "reject"
-}
-```
-
-**Field Descriptions:**
-- `action` (string, required): Either `"approve"` or `"reject"`
-
-**Success Response (200 OK) - When Approved:**
-```json
-{
-  "success": true,
-  "message": "Demande d'invitation approuvée et l'invitation a été créée et envoyée avec succès",
-  "data": {
-    "id": "660e8400-e29b-41d4-a716-446655440000",
-    "email": "invitee@example.com",
-    "fullName": "John Doe",
-    "reason": "This person is interested in our community and would benefit from attending this session.",
-    "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-    "sessionTitle": "Session Title",
-    "requestedBy": "770e8400-e29b-41d4-a716-446655440000",
-    "requestedByName": "Jane Smith",
-    "status": "approved",
-    "reviewedBy": "aa0e8400-e29b-41d4-a716-446655440000",
-    "reviewedByName": "Admin User",
-    "reviewedAt": "2025-12-12T19:00:00.000000",
-    "createdAt": "2025-12-12T18:30:00.000000",
-    "updatedAt": "2025-12-12T19:00:00.000000"
-  }
-}
-```
-
-**Success Response (200 OK) - When Rejected:**
-```json
-{
-  "success": true,
-  "message": "Demande d'invitation rejetée avec succès",
-  "data": {
-    "id": "660e8400-e29b-41d4-a716-446655440000",
-    "email": "invitee@example.com",
-    "fullName": "John Doe",
-    "reason": "This person is interested in our community and would benefit from attending this session.",
-    "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-    "sessionTitle": "Session Title",
-    "requestedBy": "770e8400-e29b-41d4-a716-446655440000",
-    "requestedByName": "Jane Smith",
-    "status": "rejected",
-    "reviewedBy": "aa0e8400-e29b-41d4-a716-446655440000",
-    "reviewedByName": "Admin User",
-    "reviewedAt": "2025-12-12T19:00:00.000000",
-    "createdAt": "2025-12-12T18:30:00.000000",
-    "updatedAt": "2025-12-12T19:00:00.000000"
-  }
-}
-```
-
-**Error Responses:**
-
-**400 Bad Request:**
-```json
-{
-  "detail": "Action invalide. Utilisez 'approve' ou 'reject'"
-}
-```
-or
-```json
-{
-  "detail": "Impossible d'examiner cette demande (déjà examinée ou introuvable)"
-}
-```
-or
-```json
-{
-  "detail": "Impossible de créer l'invitation : [error message]"
-}
-```
-
-**403 Forbidden:**
-```json
-{
-  "detail": "Admin access required"
-}
-```
-
-**401 Unauthorized:**
-```json
-{
-  "detail": "Invalid authentication credentials"
-}
-```
-
----
-
-## Response Data Structure
-
-All invitation request responses include the following fields:
-
-- `id` (string): UUID of the invitation request
-- `email` (string): Email address of the person to invite
-- `fullName` (string): Full name of the person to invite
-- `reason` (string): Reason provided by the member for the invitation
-- `sessionId` (string): UUID of the session
-- `sessionTitle` (string, nullable): Title of the session
-- `requestedBy` (string): UUID of the member who created the request
-- `requestedByName` (string, nullable): Full name of the member who created the request
-- `status` (string): Status of the request (`pending`, `approved`, `rejected`)
-- `reviewedBy` (string, nullable): UUID of the admin who reviewed the request (null if pending)
-- `reviewedByName` (string, nullable): Full name of the admin who reviewed the request (null if pending)
-- `reviewedAt` (string, nullable): ISO 8601 timestamp when the request was reviewed (null if pending)
-- `createdAt` (string): ISO 8601 timestamp when the request was created
-- `updatedAt` (string): ISO 8601 timestamp when the request was last updated
-
----
+- `id`, `email`, `fullName`, `reason`, `sessionId`, `sessionTitle`
+- `requestedBy`, `requestedByName`: the member who made the request
+- `status` (`pending`), `reviewedAt` (null), `createdAt`, `updatedAt`
+- Never who answered (EB-112).
 
 ## Notes
 
-1. **Email Notifications:**
-   - When a member creates an invitation request, all active admins receive an email notification
-   - When an admin approves a request, an invitation email is automatically sent to the invited person
-
-2. **Validation:**
-   - The system prevents duplicate pending requests for the same email and session
-   - The system prevents inviting users who already exist as members or admins
-   - Only pending requests can be reviewed (approved or rejected)
-
-3. **Status Flow:**
-   - `pending` → `approved` (when admin approves) → invite is created and email is sent
-   - `pending` → `rejected` (when admin rejects)
-
-4. **Permissions:**
-   - Members, Admins, and Super Admins can create invitation requests
-   - Only Admins and Super Admins can view and review invitation requests
-
+- The member receives a confirmation mail when the request is created.
+- The system refuses a duplicate pending request for the same email and session, an address that
+  is already a member, and a guest who reached their limit of invitations (EM-023).
