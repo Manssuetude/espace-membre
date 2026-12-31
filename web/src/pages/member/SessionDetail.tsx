@@ -133,8 +133,12 @@ const SessionDetail = () => {
             session.attended === true &&
             (session.userRating ? (
               <SessionUserRating userRating={session.userRating} />
+            ) : session.ratingOpen === false ? (
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 text-sm text-gray-600">
+                Le délai pour donner votre avis sur cette séance est passé.
+              </div>
             ) : (
-              <SessionRatingForm sessionId={session.id} />
+              <SessionRatingForm sessionId={session.id} deadline={session.ratingDeadline} />
             ))}
         </div>
       </div>

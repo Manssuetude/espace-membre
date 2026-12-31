@@ -11,13 +11,15 @@ export interface Attendant {
   attended: boolean;
 }
 
+// Opinions are anonymous (EM-020): the API sends rating and comment only. The other
+// fields are no longer sent; they stay optional for the v1 admin screen until EM-026.
 export interface SessionRating {
-  userId: string;
-  userName: string;
   rating: number;
   comment: string | null;
-  attended: boolean;
-  ratedAt: string;
+  userId?: string;
+  userName?: string;
+  attended?: boolean;
+  ratedAt?: string;
 }
 
 export interface UserRating {
@@ -59,6 +61,9 @@ export interface Session {
   ratings?: SessionRating[];
   totalRatings?: number;
   userRating?: UserRating | null;
+  // EM-020: the opinion can be given until one week after the end of the session.
+  ratingOpen?: boolean | null;
+  ratingDeadline?: string | null;
   ratingReminderSent?: boolean;
   createdAt: string | null;
   updatedAt: string | null;

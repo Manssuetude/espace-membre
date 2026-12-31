@@ -239,26 +239,21 @@ async def rate_session(
     current_user = Depends(get_current_user)
 ):
     """
-    Rate a session.
+    Give one's opinion on a session (EM-020): optional, anonymous, once.
     Requirements:
-    - User must be registered for the session
-    - User must have been marked as attended by an admin
-    - Session must be completed or cancelled
+    - User must have been marked as attended
+    - Session must be over, and ended less than a week ago (never a cancelled one)
     """
-    service = SessionService(db)
-    success = service.rate_session(
-        session_id=session_id,
-        user_id=str(current_user.id),
-        rating=data.rating,
-        comment=data.comment,
-    )
-    
-    if not success:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot rate: not registered for this session, not marked as attended, or session is not completed/cancelled"
+    try:
+        SessionService(db).rate_session(
+            session_id=session_id,
+            user_id=str(current_user.id),
+            rating=data.rating,
+            comment=data.comment,
         )
-    
+    except RegistrationRefused as refused:
+        raise HTTPException(status_code=refused.status_code, detail=refused.message)
+
     return APIResponse(
         success=True,
         message="Note enregistrée avec succès"

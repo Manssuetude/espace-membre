@@ -82,6 +82,9 @@ class SessionDetailResponse(SessionResponse):
     totalRatings: Optional[int] = None  # Only included for admins
     attended: Optional[bool] = None  # Whether the current user attended (only for members)
     ratingReminderSent: Optional[bool] = None  # Whether rating reminder email was sent (only for admins)
+    # EM-020: the opinion can be given until one week after the end of the session.
+    ratingOpen: Optional[bool] = None
+    ratingDeadline: Optional[str] = None
 
 
 class WorkGroupCreateRequest(BaseModel):
@@ -109,7 +112,7 @@ class WorkGroupResponse(BaseModel):
 class RateSessionRequest(BaseModel):
     """Schema for rating a session"""
     rating: int = Field(..., ge=1, le=5, description="Rating from 1 to 5")
-    comment: Optional[str] = Field(None, description="Optional comment about the session")
+    comment: Optional[str] = Field(None, max_length=2000, description="Optional comment about the session")
     
     class Config:
         populate_by_name = True
