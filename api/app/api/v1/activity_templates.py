@@ -6,8 +6,7 @@ from app.database import get_db
 from app.dependencies import get_current_user, get_current_admin
 from app.schemas.activity_template import (
     CreateActivityTemplateRequest,
-    UpdateActivityTemplateRequest,
-    ActivityTemplateResponse
+    UpdateActivityTemplateRequest
 )
 from app.schemas.common import APIResponse
 from app.services.activity_template_service import ActivityTemplateService

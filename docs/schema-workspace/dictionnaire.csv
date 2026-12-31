@@ -19,7 +19,7 @@ public,otps,"Existante, modifiée",locked_until,timestamptz,Non,,,,Blocage aprè
 public,otps,"Existante, modifiée",code,varchar,Non,,Supprimée à la MEP,,Ancien code en clair (v1),Non,EM
 public,commissions,"Existante, modifiée",kind,text,Oui,'commission',"CHECK kind IN ('commission','bureau') ; une seule ligne bureau",,Le Bureau existe comme une commission pour recevoir les dépenses générales,Non,EB
 public,commissions,"Existante, modifiée",leader_id,uuid,Non,,"Plus lue ni écrite par l'EM (EB-116) : recopiée dans commission_members.role = leader, gardée pour une migration de l'EB, supprimée après la MEP",public.users.id,Ancien responsable unique,Non,EB
-public,commissions,"Existante, modifiée",applications_open,boolean,Oui,true,,,"Candidatures ouvertes (EB-010). Pas encore lue par l'EM (EM-015)",Non,EB
+public,commissions,"Existante, modifiée",applications_open,boolean,Oui,true,,,"Candidatures ouvertes (EB-010). Lue par l'EM : une candidature est refusée si false (EM-015)",Non,EB
 public,commissions,"Existante, modifiée",whatsapp_url,text,Non,,,,"Lien du groupe WhatsApp (EB-010). Jamais montré aux non-membres ; pas encore renvoyé par l'API de l'EM (EM-015)",Non,EB
 public,commissions,"Existante, modifiée",drive_url,text,Non,,,,Lien du dossier Drive de la commission (EB-010),Non,EB
 public,commissions,"Existante, modifiée",google_group_email,text,Non,,,,Adresse du groupe Google de la commission (EB-010),Non,EB
@@ -350,6 +350,30 @@ bureau,invitation_request_refusals,Nouvelle (EB-112),refused_by,uuid,Oui,,FK,pub
 bureau,invitation_request_refusals,Nouvelle (EB-112),refused_at,timestamptz,Oui,now(),,,Date du refus,Non,EB
 bureau,invitation_request_refusals,Nouvelle (EB-112),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,invitation_request_refusals,Nouvelle (EB-112),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),submission_id,uuid,Oui,,UNIQUE,,Identifiant de la demande dans la base du site,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),first_name,text,Non,,Obligatoire sauf si effacée,,Prénom,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),last_name,text,Non,,Obligatoire sauf si effacée,,Nom,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),email,text,Non,,"Obligatoire sauf si effacée, une seule en attente par adresse",,Adresse mail,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),phone,text,Non,,,,Téléphone,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),participation_reason,text,Non,,,,Motif choisi sur le site,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),motivation,text,Non,,,,Motivation écrite par la personne,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),consent_version,text,Oui,,CHECK non vide,,Version du texte de consentement accepté,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),submitted_at,timestamptz,Oui,,,,"Envoi du formulaire, donc date du consentement",Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),status,text,Oui,'pending',"CHECK IN ('pending','approved','rejected')",,Réponse de l'Intégration,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),reviewed_by,uuid,Non,,FK,public.users.id,Qui a répondu,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),reviewed_at,timestamptz,Non,,,,Date de la réponse,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),refusal_reason,text,Non,,Obligatoire si rejected,,"Raison du refus, jamais envoyée à la personne",Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),invite_id,uuid,Non,,"FK, ON DELETE SET NULL",public.session_invites.id,Invitation créée si acceptée,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),erased_at,timestamptz,Non,,,,Effacement des données de la personne,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,website_guest_requests,Nouvelle (EB-044),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,new_member_progress,Nouvelle (EB-042),user_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.users.id,Membre suivi,Non,EB
+bureau,new_member_progress,Nouvelle (EB-042),steps,text[],Oui,'{}',"CHECK parmi premiere_connexion, profil_rempli, premiere_seance, commission_rejointe",,"Étapes déjà vues, même perdues depuis",Non,EB
+bureau,new_member_progress,Nouvelle (EB-042),progressed_on,date,Oui,,,,"Jour de la dernière étape de plus, sinon jour d'entrée",Non,EB
+bureau,new_member_progress,Nouvelle (EB-042),alerted_on,date,Non,,,,Dernière alerte à l'Intégration,Non,EB
+bureau,new_member_progress,Nouvelle (EB-042),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,new_member_progress,Nouvelle (EB-042),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
 bureau,location_archives,Nouvelle (EB-030),location_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.locations.id,Salle,Non,EB
 bureau,location_archives,Nouvelle (EB-030),archived_at,timestamptz,Non,,,,Date de l'archivage (vide = en service),Non,EB
 bureau,location_archives,Nouvelle (EB-030),changed_by,uuid,Oui,,FK,public.users.id,Qui a archivé ou remis en service en dernier,Non,EB

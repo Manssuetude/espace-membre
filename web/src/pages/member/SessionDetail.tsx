@@ -8,6 +8,7 @@ import SessionDescription from "../../components/member/SessionDescription";
 import SessionLocation from "../../components/member/SessionLocation";
 import SessionPoll from "../../components/member/SessionPoll";
 import SessionResources from "../../components/member/SessionResources";
+import SessionWorkGroups from "../../components/member/workGroups/SessionWorkGroups";
 import QuickActionsSidebar from "../../components/member/QuickActionsSidebar";
 import ParticipantsSidebar from "../../components/member/ParticipantsSidebar";
 import SessionStatsSidebar from "../../components/member/SessionStatsSidebar";
@@ -94,6 +95,12 @@ const SessionDetail = () => {
           <SessionDescription description={session.description} objectives={session.objectives} />
           <SessionLocation location={session.location} isOnline={session.isOnline} />
           <SessionPoll polls={session.polls || []} />
+          <SessionWorkGroups
+            sessionId={session.id}
+            groups={session.workGroups || []}
+            currentUserId={user?.id}
+            isGuest={user?.role === "guest"}
+          />
           <SessionResources resources={session.resources || []} />
         </div>
 

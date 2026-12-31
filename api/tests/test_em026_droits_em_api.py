@@ -21,7 +21,7 @@ def test_the_tables_written_by_the_eb_only_are_closed(table, privilege):
     assert not allowed(table, privilege)
 
 
-@pytest.mark.parametrize("table", ["session_objectives", "work_groups", "work_group_members", "polls",
+@pytest.mark.parametrize("table", ["session_objectives", "polls",
                                    "poll_questions", "poll_options", "users"])
 def test_no_more_delete(table):
     assert not allowed(table, "DELETE")
@@ -39,6 +39,8 @@ def test_no_more_delete(table):
     ("questionnaire_responses", "INSERT"),  # the member answers
     ("questionnaire_answers", "UPDATE"),
     ("themes", "INSERT"),  # the member proposes a theme
+    ("work_groups", "DELETE"),  # EM-071: Activités draws the groups again (c5e7a9b1d3f4)
+    ("work_group_members", "DELETE"),  # and takes out a person who did not come
 ])
 def test_the_rights_still_used_stay(table, privilege):
     assert allowed(table, privilege)

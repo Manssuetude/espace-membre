@@ -1,18 +1,16 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, text
-from typing import Optional, List
+from typing import Optional
 from datetime import datetime, date, time, timezone, timedelta
 
 from app.models.session import Session, SessionRegistration
-from app.models.work_group import WorkGroup
 from app.models.user import User
-from app.schemas.session import SessionResponse, WorkGroupResponse
+from app.schemas.session import SessionResponse
 from app.schemas.common import PaginatedResponse
 from app.core.cache import list_cache, dashboard_cache
 from app.services.em_parameters import get_parameter
 from app.services.presence import is_present, registration_is_present
 from app.services.session_responses import (
-    group_member_out,
     registration_count,
     session_detail_response,
     session_out,
@@ -175,7 +173,7 @@ class SessionService:
         """Get all sessions with filtering and pagination"""
         # Check if user is a guest
         from app.models.user import User
-        is_guest = False
+        is_guest, user = False, None
         if user_id:
             user = self.db.query(User).filter(User.id == user_id).first()
             if user and user.role == "guest":
@@ -210,7 +208,7 @@ class SessionService:
             return None
         
         # Guests only reach the session they are invited to, while open (EM-023)
-        is_guest = False
+        is_guest, user = False, None
         if user_id:
             user = self.db.query(User).filter(User.id == user_id).first()
             is_guest = bool(user and user.role == "guest")
@@ -220,8 +218,10 @@ class SessionService:
         if include_details:
             result = session_detail_response(self.db, session, user_id=user_id, include_ratings=include_ratings)
             if is_guest:
-                # The session and its resources only: no work groups, polls nor attendants.
-                result.workGroups, result.polls, result.attendants = [], [], []
+                # The session, its resources and its work groups (EM-071): no polls nor attendants.
+                result.polls, result.attendants = [], []
+            if not self._sees_work_groups(user, session):
+                result.workGroups = []
             return result
         return session_out(self.db, session, user_id=user_id)
     
@@ -307,20 +307,8 @@ class SessionService:
         self.db.commit()
         self._invalidate_cache()
 
-    def get_session_groups(self, session_id: str) -> List[WorkGroupResponse]:
-        """Get work groups for a session"""
-        groups = self.db.query(WorkGroup).filter(
-            WorkGroup.session_id == session_id
-        ).all()
-        
-        result = []
-        for group in groups:
-            members = []
-            for member in group.members:
-                user = self.db.query(User).filter(User.id == member.user_id).first()
-                if user:
-                    members.append(group_member_out(user, member.is_leader))
-            result.append(WorkGroupResponse(
-                id=str(group.id), name=group.name, letter=group.letter, color=group.color, members=members
-            ))
-        return result
+    def _sees_work_groups(self, user: Optional[User], session: Session) -> bool:
+        """Registrants and the commission of the plan only (EM-071)."""
+        from app.services.work_group_service import WorkGroupService
+
+        return user is not None and WorkGroupService(self.db).can_see(user, session)

@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field
 from typing import Optional, List
-from datetime import datetime, date
 from app.schemas.user import UserSummary
 
 
@@ -13,7 +12,6 @@ class ThemeBase(BaseModel):
 
 class CreateThemeRequest(ThemeBase):
     """Schema for creating a theme (member submission)"""
-    pass
 
 
 class ThemeResponse(ThemeBase):

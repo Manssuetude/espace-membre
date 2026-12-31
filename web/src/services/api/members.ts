@@ -1,5 +1,5 @@
 import { ApiResponse } from "../../types/api";
-import { Member, UpdateMemberRequest, CreateMemberRequest, MembersResponse, MemberStats } from "../../types/member";
+import { Member, MembersResponse, MemberStats } from "../../types/member";
 import { User } from "../../types/auth";
 import { usersApi } from "./users";
 
@@ -49,21 +49,6 @@ const userToMember = (
 };
 
 export const membersApi = {
-  createMember: async (data: CreateMemberRequest): Promise<ApiResponse<Member>> => {
-    const response = await usersApi.createUser({
-      email: data.email,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      role: data.role === "super admin" ? "super_admin" : data.role === "admin" ? "admin" : "member",
-    });
-
-    return {
-      data: userToMember(response.data),
-      success: response.success,
-      message: response.message || "Membre créé avec succès",
-    };
-  },
-
   getMembers: async (params?: {
     search?: string;
     status?: string;
@@ -97,37 +82,6 @@ export const membersApi = {
         stats,
       },
       success: response.success,
-    };
-  },
-
-  getMember: async (id: string): Promise<ApiResponse<Member>> => {
-    const response = await usersApi.getUserById(id);
-
-    return {
-      data: userToMember(response.data),
-      success: response.success,
-    };
-  },
-
-  updateMember: async (id: string, data: UpdateMemberRequest): Promise<ApiResponse<Member>> => {
-    const response = await usersApi.updateUser(id, {
-      firstName: data.firstName,
-      lastName: data.lastName,
-      email: data.email,
-      phone: data.phone,
-      address: data.address,
-      city: data.city,
-      postalCode: data.postalCode,
-      country: data.country,
-      bio: data.bio,
-      role: data.role,
-      status: data.status,
-    });
-
-    return {
-      data: userToMember(response.data),
-      success: response.success,
-      message: response.message || "Profil mis à jour avec succès",
     };
   },
 };

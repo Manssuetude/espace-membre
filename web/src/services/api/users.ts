@@ -14,22 +14,6 @@ export interface UserUpdateRequest {
   bio?: string;
 }
 
-export interface UserCreateRequest {
-  email: string;
-  firstName: string;
-  lastName: string;
-  phone?: string;
-  address?: string;
-  avatar?: string;
-  role?: "member" | "admin" | "super_admin";
-}
-
-export interface UserUpdateAdminRequest extends UserUpdateRequest {
-  email?: string;
-  role?: "member" | "admin" | "super_admin" | "guest";
-  status?: "active" | "suspended";
-}
-
 export interface GetUsersParams {
   status?: "all" | "active" | "suspended";
   search?: string;
@@ -74,23 +58,6 @@ export const usersApi = {
   },
 
   // Get user by ID (admin only)
-  // GET /api/v1/users/{user_id}
-  getUserById: async (userId: string): Promise<ApiResponse<User>> => {
-    const response = await apiClient.get<ApiResponse<User>>(`/api/v1/users/${userId}`);
-    return response.data;
-  },
-
   // Create user (admin only)
-  // POST /api/v1/users
-  createUser: async (data: UserCreateRequest): Promise<ApiResponse<User>> => {
-    const response = await apiClient.post<ApiResponse<User>>("/api/v1/users", data);
-    return response.data;
-  },
-
   // Update user (admin only)
-  // PATCH /api/v1/users/{user_id}
-  updateUser: async (userId: string, data: UserUpdateAdminRequest): Promise<ApiResponse<User>> => {
-    const response = await apiClient.patch<ApiResponse<User>>(`/api/v1/users/${userId}`, data);
-    return response.data;
-  },
 };

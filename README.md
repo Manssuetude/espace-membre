@@ -104,33 +104,109 @@ Routes protégées par rôle (`ProtectedRoute`, `BlockGuestRoute`), layouts déd
 
 ---
 
-## Installation rapide
+## Installation locale (de zéro)
 
-### Backend
+Pour un nouveau développeur, sur macOS ou Linux. Compter une heure, valeurs comprises.
+**Demande les valeurs à Wilfried** : identifiants de la base de dev, clés Resend et R2, accès
+GitHub. Elles ne s'écrivent jamais dans le code, dans le chat ni dans un fichier suivi par git.
+
+### 0. Prérequis
+
+| Outil | Version | Pour quoi |
+| --- | --- | --- |
+| Git | récent | le dépôt |
+| Python | **3.12** (comme la CI) | l'API |
+| Node.js et npm | **22** (comme la CI) | l'app web |
+| PostgreSQL et `psql` | **16** (comme la CI) | les tests de l'API (base locale jetable) |
+
+Sur macOS : `brew install python@3.12 node@22 postgresql@16`, puis `brew services start postgresql@16`.
+
+### 1. Récupérer le code
+
+```bash
+git clone https://github.com/Manssuetude/espace-membre.git
+cd espace-membre
+git switch develop          # on part toujours de develop (CONTRIBUTING, section 1)
+```
+
+### 2. API (`api/`)
 
 ```bash
 cd api
-python3 -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # renseigner les variables (voir la section ci-dessous)
-alembic upgrade head
+cp .env.example .env        # puis remplir : demande les valeurs à Wilfried
 uvicorn app.main:app --reload
 ```
 
-API sur `http://localhost:8000` — Swagger `/docs`, ReDoc `/redoc`.
+- Le `.env` pointe sur la **base Supabase de dev** avec le rôle `em_api` (`DATABASE_URL`),
+  jamais sur la production : l'API refuse de démarrer sinon (EM-065).
+- Vérifier : `curl http://localhost:8000/api/v1/health` répond 200. Swagger sur `/docs`.
+- Ne lance pas `alembic upgrade` sur la base de dev : les migrations sont appliquées par
+  Wilfried (section [Migrations](#migrations)).
 
-### Frontend
+### 3. App web (`web/`)
 
 ```bash
 cd web
-npm install
-cp .env.example .env   # VITE_BACKEND_URL=http://127.0.0.1:8000
+npm install                 # installe aussi les hooks git (husky : Prettier au commit)
+cp .env.example .env        # VITE_BACKEND_URL=http://127.0.0.1:8000
 npm run dev
 ```
 
-SPA sur `http://localhost:5173`.
+L'app est sur `http://localhost:5173`. Les deux services ensemble, comme sur Vercel :
+[Lancer les deux services en local comme sur Vercel](#lancer-les-deux-services-en-local-comme-sur-vercel).
 
-### Après le renommage des dossiers (clone existant)
+### 4. Se connecter
+
+Connexion par code à 6 chiffres envoyé par mail. En dev, seuls les domaines de
+`EMAIL_ALLOWED_DOMAINS` reçoivent un mail : demande à Wilfried un compte de test sur la base de
+dev (un compte membre et un compte invité suffisent pour la plupart des tâches).
+
+### 5. Tests
+
+Les tests de l'API tournent sur une base Postgres **locale et jetable**, jamais sur la base de
+dev. Ils créent leurs propres données.
+
+```bash
+# Une fois : la base des tests, et une base locale migrée pour em_api et alembic check
+createdb manssu_test
+createdb manssu_local
+
+# Tests de l'API, en propriétaire (dans api/, venv activé)
+pytest -q
+
+# La même suite connectée en em_api, comme la CI (EM-065) : une base migrée qui a le rôle
+DATABASE_URL= ENVIRONMENT=development LOCAL_DB_USER=$USER LOCAL_DB_NAME=manssu_local alembic upgrade head
+psql -d manssu_local -c "ALTER ROLE em_api WITH PASSWORD 'em-api-local'"
+createdb manssu_test_em_api
+TEST_DATABASE_URL=postgresql://localhost/manssu_test_em_api \
+TEST_APP_DATABASE_URL=postgresql://em_api:em-api-local@localhost/manssu_test_em_api pytest -q
+
+# Rien à générer dans les migrations, et les droits d'em_api
+DATABASE_URL= ENVIRONMENT=development LOCAL_DB_USER=$USER LOCAL_DB_NAME=manssu_local alembic check
+psql -d manssu_local -v ON_ERROR_STOP=1 -f tests/sql/role_em_api_test.sql
+
+# App web (dans web/)
+npm run lint && npm test && npm run format:check && npm run build
+```
+
+`DATABASE_URL=` vide sur la ligne de commande fait viser la base locale (`LOCAL_DB_*`) au lieu
+de la base de dev du `.env` ; `LOCAL_DB_USER=$USER` sert avec un Postgres installé par Homebrew
+(son rôle est ton utilisateur système, pas `postgres`). La CI (`.github/workflows/ci.yml`)
+lance les mêmes étapes sur chaque PR.
+
+### 6. Données de test
+
+- **En local**, l'app tourne sur la **base de dev partagée** : une copie anonymisée de la prod
+  (comptes « Membre 024 » en `@exemple.test`), complétée par le script de données fictives de
+  l'EB (COM-006, dépôt `Espace-Bureau`, `api/app/cli/seed_dev_data.py`). Rien à créer de ton côté.
+- **Dans les tests**, uniquement des données fictives créées par les fixtures
+  (`tests/conftest.py` : Toto, Titi, adresses `@example.com`).
+- **Aucune donnée réelle de membre** dans les tests, les fixtures, les exemples, les docs ni les
+  captures (CLAUDE.md, « Règles v2 »).
+
+### Clone d'avant le renommage des dossiers
 
 Depuis EM-066, `manssu_backend-main/` s'appelle `api/` et `manssu_frontend-main/` s'appelle `web/`.
 Sur un clone qui existait avant, après `git pull`, lancer une fois depuis la racine du dépôt :
@@ -141,20 +217,21 @@ api/.venv/bin/pip install -r api/requirements.txt         # réinstaller les dé
 (cd web && npm run prepare)                                # core.hooksPath pointe alors vers web/.husky/_
 ```
 
-Les fichiers locaux non suivis (`.env`, `node_modules`…) ont suivi leur dossier : rien d'autre à refaire.
-
 ---
 
 ## Variables d'environnement
 
-Détail complet dans les `.env.example` de chaque app ; valeurs du projet Vercel de dev : [Environnements](#variables-denvironnement-du-projet-espace-membre-preview-branche-develop).
+Liste complète et commentée dans [`api/.env.example`](api/.env.example) et
+[`web/.env.example`](web/.env.example), sans valeurs : **demande les valeurs à Wilfried**.
+Valeurs du projet Vercel de dev : [Environnements](#variables-denvironnement-du-projet-espace-membre-preview-branche-develop).
 
-- **Backend** — DB (locale ou Supabase), `SECRET_KEY`, Resend (`RESEND_API_KEY`/`FROM_EMAIL`/`FROM_NAME`), CORS, R2 (`R2_*`), `FRONTEND_BASE_URL`
-- **Frontend** — `VITE_BACKEND_URL`, `VITE_SHOW_DEV_PAGES`
-
-⚠️ Aucun `.env` réel n'est commité (gitignoré dans les deux apps).
-
-**Le `.env` local d'un développeur pointe toujours sur la base de dev, jamais sur la production.** Partir de `api/.env.dev.example` (valeurs transmises à part). Les identifiants de production ne se trouvent que dans les variables d'environnement des projets Vercel et dans Bitwarden : ils ne sont jamais copiés sur un poste de dev. Un garde-fou refuse en plus toute migration Alembic qui viserait la prod (voir [Migrations](#migrations)).
+- Aucun `.env` réel n'est commité (gitignoré dans les deux apps).
+- **Le `.env` local d'un développeur pointe toujours sur la base de dev, jamais sur la
+  production.** Les identifiants de production ne se trouvent que dans les variables des projets
+  Vercel et dans Bitwarden : ils ne sont jamais copiés sur un poste de dev. Un garde-fou refuse
+  en plus toute migration Alembic qui viserait la prod (voir [Migrations](#migrations)).
+- Une variable inconnue de `app/core/config.py` dans `api/.env` fait échouer le démarrage de
+  l'API et des tests : n'y ajouter que les clés de `api/.env.example`.
 
 ---
 

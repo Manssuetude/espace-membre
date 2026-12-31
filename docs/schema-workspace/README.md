@@ -1,5 +1,23 @@
 # Schéma de données Manssuétude Workspace
 
+**Ce dossier existe à l'identique dans les deux dépôts** (`espace-membre`
+et `Espace-Bureau`). En cas d'écart, la branche `develop` de
+l'**Espace Membre fait foi**, car il possède le schéma `public`.
+
+Comment le garder à jour :
+
+1. La PR qui change une table, une colonne, une vue ou un droit met à
+   jour ce dossier dans son propre dépôt.
+2. Le même jour, une PR recopie le dossier entier dans l'autre dépôt.
+   Avant de recopier, vérifier que l'autre dépôt n'a pas un changement
+   que celui-ci n'a pas encore : on réunit les deux, on n'écrase rien.
+3. Vérifier, avec les deux dépôts à jour sur `develop` et côte à côte.
+   Rien ne doit s'afficher :
+
+   ```bash
+   diff -r Espace-Bureau/docs/schema-workspace espace-membre/docs/schema-workspace
+   ```
+
 Version 1 du 23/12/2026. Résultat de l'atelier des tables partagées
 (COM-003), mené avec Wilfried. Le détail colonne par colonne est dans le
 [dictionnaire de
@@ -50,6 +68,18 @@ Le schéma bureau gagne la table invitation_request_refusals et la vue
 v_refus_invitations, lue par l'EM (demande, raison, date, jamais
 l'auteur), qui la filtre sur le membre connecté. Le journal couvre
 session_invites, sans le code du lien, et invitation_requests.
+
+Mise à jour du 31/12/2026 (EB-044, formulaire du site) : le schéma
+bureau gagne la table website_guest_requests, écrite par l'API de l'EB
+quand le serveur du site lui envoie une demande. L'EM ne la lit pas. Une
+demande acceptée crée une session_invites avec origin = 'website_form'.
+
+Mise à jour du 31/12/2026 (EB-042, nouveaux membres) : le schéma bureau
+gagne la table new_member_progress et la vue v_suivi_nouveaux_membres,
+que l'EM ne lit pas. v_parametres_em donne trois clés de plus du module
+integration : mail_premiers_pas_objet, mail_premiers_pas_texte et
+mail_premiers_pas_documents, pour le mail que l'EM envoie quand un
+invité validé confirme son adhésion.
 
 Mise à jour du 31/12/2026 (COM-013, notifications communes, 1re PR) :
 notifications gagne target_app, source_app, link_eb, email_priority et
@@ -169,7 +199,7 @@ EB.
   (migration 4c6e8a0b2d14), gardée pour une migration de l'EB qui la lit,
   supprimée après la mise en production
 - **applications_open** (boolean) : Candidatures ouvertes. Défaut true.
-  Pas encore lue par l'EM (EM-015)
+  Lue par l'EM : une candidature est refusée si false (EM-015)
 - **whatsapp_url** (text) : Lien du groupe WhatsApp. Jamais montré aux
   non-membres ; pas encore renvoyé par l'API de l'EM (EM-015)
 - **drive_url** (text) : Lien du dossier Drive de la commission
@@ -670,6 +700,26 @@ public.invitation_requests.status.
 - **reason** : Raison, montrée au membre qui a demandé
 - **refused_by** : Qui a refusé, jamais montré à l'EM
 
+**new_member_progress** : Suivi des nouveaux membres.
+Écrite par : EB (tâche quotidienne). Lue par : EB.
+
+- **user_id** : Membre suivi (clé primaire)
+- **steps** : Étapes déjà vues, même perdues depuis
+- **progressed_on** : Jour de la dernière étape de plus, sinon jour
+  d'entrée
+- **alerted_on** : Dernière alerte à l'Intégration
+
+**website_guest_requests** : Demandes du formulaire du site public.
+Écrite par : EB. Lue par : EB. Données effacées 3 ans après le dernier
+contact, jamais recopiées dans le journal.
+
+- **submission_id** : Identifiant de la demande dans la base du site
+- **participation_reason** : Motif choisi sur le site
+- **consent_version** : Version du texte de consentement accepté
+- **submitted_at** : Envoi du formulaire, donc date du consentement
+- **invite_id** : Invitation créée si la demande est acceptée
+- **erased_at** : Date d'effacement des données de la personne
+
 **session_cancellations** : Raison, auteur et date de l'annulation d'une
 séance. Écrite par : EB. Lue par : EB (EM par la vue
 v_annulations_seances, sans l'auteur). Le statut lui-même est
@@ -923,6 +973,8 @@ atelier du 23/12).
   (année, objectif, état), lus par l'EM, sans le bilan (EB-024)
 - **bureau.v_refus_invitations** : Raison et date du refus des demandes
   d'invitation, lues par l'EM pour le membre connecté, sans l'auteur
+- **bureau.v_suivi_nouveaux_membres** : Étapes d'arrivée des membres
+  actifs, calculées, sans le contenu du profil. EB seulement (EB-042)
   (EB-112)
 - **bureau.v_effective_rights** : Droits effectifs d'une personne par
   partie et commission (vide = toutes) : rôles en cours, droits

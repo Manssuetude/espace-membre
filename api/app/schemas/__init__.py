@@ -20,8 +20,6 @@ from app.schemas.auth import (
 # User schemas
 from app.schemas.user import (
     UserBase,
-    UserCreate,
-    UserUpdate,
     UserResponse,
     UserSummary,
 )
@@ -33,8 +31,8 @@ from app.schemas.session import (
     UpdateSessionRequest,
     SessionResponse,
     SessionDetailResponse,
-    WorkGroupCreateRequest,
-    WorkGroupResponse,
+    WorkGroupDrawRequest,
+    WorkGroupPlaceRequest,
 )
 
 # Theme schemas
@@ -118,8 +116,6 @@ __all__ = [
     "LogoutResponse",
     # User
     "UserBase",
-    "UserCreate",
-    "UserUpdate",
     "UserResponse",
     "UserSummary",
     # Session
@@ -128,8 +124,8 @@ __all__ = [
     "UpdateSessionRequest",
     "SessionResponse",
     "SessionDetailResponse",
-    "WorkGroupCreateRequest",
-    "WorkGroupResponse",
+    "WorkGroupDrawRequest",
+    "WorkGroupPlaceRequest",
     # Theme
     "ThemeBase",
     "CreateThemeRequest",

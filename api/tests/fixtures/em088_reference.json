@@ -29,34 +29,6 @@
    "name": "get_users"
   },
   {
-   "path": "/api/v1/users/{user_id}",
-   "methods": [
-    "GET"
-   ],
-   "name": "get_user"
-  },
-  {
-   "path": "/api/v1/users",
-   "methods": [
-    "POST"
-   ],
-   "name": "create_user"
-  },
-  {
-   "path": "/api/v1/users/{user_id}",
-   "methods": [
-    "PATCH"
-   ],
-   "name": "update_user"
-  },
-  {
-   "path": "/api/v1/users/{user_id}/upgrade",
-   "methods": [
-    "POST"
-   ],
-   "name": "upgrade_guest_to_member"
-  },
-  {
    "path": "/api/v1/sessions",
    "methods": [
     "GET"
@@ -97,6 +69,41 @@
     "GET"
    ],
    "name": "get_session_groups"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups/permissions",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_work_group_permissions"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups/manage",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_work_groups_to_manage"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups",
+   "methods": [
+    "POST"
+   ],
+   "name": "draw_work_groups"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups/members/{user_id}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "place_in_work_group"
+  },
+  {
+   "path": "/api/v1/sessions/{session_id}/groups",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "clear_work_groups"
   },
   {
    "path": "/api/v1/polls",
@@ -940,28 +947,7 @@
      "fullMessage": null,
      "createdAt": "<datetime>",
      "updatedAt": "<datetime>",
-     "workGroups": [
-      {
-       "id": "<id4>",
-       "name": "Groupe A",
-       "letter": "A",
-       "color": "primary",
-       "members": [
-        {
-         "id": "<id5>",
-         "name": "Toto Durand",
-         "avatar": null,
-         "isLeader": true
-        },
-        {
-         "id": "<id6>",
-         "name": "Titi Martin",
-         "avatar": null,
-         "isLeader": false
-        }
-       ]
-      }
-     ],
+     "workGroups": [],
      "polls": [
       {
        "id": "<id7>",
@@ -3484,144 +3470,66 @@
     "data": {
      "data": [
       {
-       "email": "alice@example.com",
+       "id": "<id36>",
        "firstName": "Alice",
        "lastName": "Admin",
-       "phone": null,
-       "address": null,
-       "postalCode": null,
-       "city": null,
-       "bio": null,
-       "avatar": null,
-       "role": "super_admin",
-       "id": "<id36>",
-       "status": "active",
        "name": "Alice Admin",
-       "sessionsCount": 0,
-       "feedbacksCount": 0,
-       "themesCount": 0,
-       "memberSince": "<datetime>",
-       "createdAt": "<datetime>",
-       "updatedAt": "<datetime>",
-       "lastLogin": null,
-       "personalEmail": null,
-       "birthDate": null,
-       "emergencyContact": null,
-       "jobTitle": null,
-       "links": null,
-       "cvUrl": null,
-       "directoryVisibility": null,
-       "pollHistory": null,
-       "feedbacksHistory": null,
-       "sessionAttendanceHistory": null
-      },
-      {
-       "email": "gus@example.com",
-       "firstName": "Gus",
-       "lastName": "Invite",
-       "phone": null,
-       "address": null,
-       "postalCode": null,
-       "city": null,
-       "bio": null,
        "avatar": null,
-       "role": "guest",
-       "id": "<id17>",
-       "status": "active",
-       "name": "Gus Invite",
-       "sessionsCount": 0,
-       "feedbacksCount": 0,
-       "themesCount": 0,
+       "bio": null,
        "memberSince": "<datetime>",
-       "createdAt": "<datetime>",
-       "updatedAt": "<datetime>",
-       "lastLogin": null,
+       "role": "super_admin",
+       "commissions": [],
+       "phone": null,
        "personalEmail": null,
+       "city": null,
        "birthDate": null,
-       "emergencyContact": null,
        "jobTitle": null,
        "links": null,
-       "cvUrl": null,
-       "directoryVisibility": null,
-       "pollHistory": null,
-       "feedbacksHistory": null,
-       "sessionAttendanceHistory": null
+       "cvUrl": null
       },
       {
-       "email": "titi@example.com",
+       "id": "<id6>",
        "firstName": "Titi",
        "lastName": "Martin",
-       "phone": null,
-       "address": null,
-       "postalCode": null,
-       "city": null,
-       "bio": null,
-       "avatar": null,
-       "role": "member",
-       "id": "<id6>",
-       "status": "active",
        "name": "Titi Martin",
-       "sessionsCount": 1,
-       "feedbacksCount": 0,
-       "themesCount": 0,
+       "avatar": null,
+       "bio": null,
        "memberSince": "<datetime>",
-       "createdAt": "<datetime>",
-       "updatedAt": "<datetime>",
-       "lastLogin": null,
+       "role": "member",
+       "commissions": [],
+       "phone": null,
        "personalEmail": null,
+       "city": null,
        "birthDate": null,
-       "emergencyContact": null,
        "jobTitle": null,
        "links": null,
-       "cvUrl": null,
-       "directoryVisibility": null,
-       "pollHistory": null,
-       "feedbacksHistory": null,
-       "sessionAttendanceHistory": null
+       "cvUrl": null
       },
       {
-       "email": "toto@example.com",
+       "id": "<id5>",
        "firstName": "Toto",
        "lastName": "Durand",
-       "phone": "0600000000",
-       "address": "1 rue Fictive",
-       "postalCode": "75000",
-       "city": "Lyon",
-       "bio": "Nouvelle bio",
-       "avatar": null,
-       "role": "member",
-       "id": "<id5>",
-       "status": "active",
        "name": "Toto Durand",
-       "sessionsCount": 1,
-       "feedbacksCount": 0,
-       "themesCount": 0,
+       "avatar": null,
+       "bio": "Nouvelle bio",
        "memberSince": "<datetime>",
-       "createdAt": "<datetime>",
-       "updatedAt": "<datetime>",
-       "lastLogin": null,
+       "role": "member",
+       "commissions": [],
+       "phone": null,
        "personalEmail": null,
+       "city": null,
        "birthDate": null,
-       "emergencyContact": null,
        "jobTitle": null,
        "links": null,
-       "cvUrl": null,
-       "directoryVisibility": null,
-       "pollHistory": null,
-       "feedbacksHistory": null,
-       "sessionAttendanceHistory": null
+       "cvUrl": null
       }
      ],
-     "total": 4,
+     "total": 3,
      "page": 1,
      "limit": 10,
      "totalPages": 1,
      "stats": {
-      "totalMembers": 2,
-      "activeMembers": 2,
-      "administrators": 1,
-      "inactive": 0,
-      "guests": 1
+      "activeMembers": 3
      }
     },
     "errors": null
@@ -3636,144 +3544,66 @@
     "data": {
      "data": [
       {
-       "email": "alice@example.com",
+       "id": "<id36>",
        "firstName": "Alice",
        "lastName": "Admin",
-       "phone": null,
-       "address": null,
-       "postalCode": null,
-       "city": null,
-       "bio": null,
-       "avatar": null,
-       "role": "super_admin",
-       "id": "<id36>",
-       "status": "active",
        "name": "Alice Admin",
-       "sessionsCount": 0,
-       "feedbacksCount": 0,
-       "themesCount": 0,
-       "memberSince": "<datetime>",
-       "createdAt": "<datetime>",
-       "updatedAt": "<datetime>",
-       "lastLogin": null,
-       "personalEmail": null,
-       "birthDate": null,
-       "emergencyContact": null,
-       "jobTitle": null,
-       "links": null,
-       "cvUrl": null,
-       "directoryVisibility": null,
-       "pollHistory": null,
-       "feedbacksHistory": null,
-       "sessionAttendanceHistory": null
-      },
-      {
-       "email": "gus@example.com",
-       "firstName": "Gus",
-       "lastName": "Invite",
-       "phone": null,
-       "address": null,
-       "postalCode": null,
-       "city": null,
-       "bio": null,
        "avatar": null,
-       "role": "guest",
-       "id": "<id17>",
-       "status": "active",
-       "name": "Gus Invite",
-       "sessionsCount": 0,
-       "feedbacksCount": 0,
-       "themesCount": 0,
+       "bio": null,
        "memberSince": "<datetime>",
-       "createdAt": "<datetime>",
-       "updatedAt": "<datetime>",
-       "lastLogin": null,
+       "role": "super_admin",
+       "commissions": [],
+       "phone": null,
        "personalEmail": null,
+       "city": null,
        "birthDate": null,
-       "emergencyContact": null,
        "jobTitle": null,
        "links": null,
-       "cvUrl": null,
-       "directoryVisibility": null,
-       "pollHistory": null,
-       "feedbacksHistory": null,
-       "sessionAttendanceHistory": null
+       "cvUrl": null
       },
       {
-       "email": "titi@example.com",
+       "id": "<id6>",
        "firstName": "Titi",
        "lastName": "Martin",
-       "phone": null,
-       "address": null,
-       "postalCode": null,
-       "city": null,
-       "bio": null,
-       "avatar": null,
-       "role": "member",
-       "id": "<id6>",
-       "status": "active",
        "name": "Titi Martin",
-       "sessionsCount": 1,
-       "feedbacksCount": 0,
-       "themesCount": 0,
+       "avatar": null,
+       "bio": null,
        "memberSince": "<datetime>",
-       "createdAt": "<datetime>",
-       "updatedAt": "<datetime>",
-       "lastLogin": null,
+       "role": "member",
+       "commissions": [],
+       "phone": null,
        "personalEmail": null,
+       "city": null,
        "birthDate": null,
-       "emergencyContact": null,
        "jobTitle": null,
        "links": null,
-       "cvUrl": null,
-       "directoryVisibility": null,
-       "pollHistory": null,
-       "feedbacksHistory": null,
-       "sessionAttendanceHistory": null
+       "cvUrl": null
       },
       {
-       "email": "toto@example.com",
+       "id": "<id5>",
        "firstName": "Toto",
        "lastName": "Durand",
-       "phone": "0600000000",
-       "address": "1 rue Fictive",
-       "postalCode": "75000",
-       "city": "Lyon",
-       "bio": "Nouvelle bio",
-       "avatar": null,
-       "role": "member",
-       "id": "<id5>",
-       "status": "active",
        "name": "Toto Durand",
-       "sessionsCount": 1,
-       "feedbacksCount": 0,
-       "themesCount": 0,
+       "avatar": null,
+       "bio": "Nouvelle bio",
        "memberSince": "<datetime>",
-       "createdAt": "<datetime>",
-       "updatedAt": "<datetime>",
-       "lastLogin": null,
+       "role": "member",
+       "commissions": [],
+       "phone": null,
        "personalEmail": null,
+       "city": null,
        "birthDate": null,
-       "emergencyContact": null,
        "jobTitle": null,
        "links": null,
-       "cvUrl": null,
-       "directoryVisibility": null,
-       "pollHistory": null,
-       "feedbacksHistory": null,
-       "sessionAttendanceHistory": null
+       "cvUrl": null
       }
      ],
-     "total": 4,
+     "total": 3,
      "page": 1,
      "limit": 10,
      "totalPages": 1,
      "stats": {
-      "totalMembers": 2,
-      "activeMembers": 2,
-      "administrators": 1,
-      "inactive": 0,
-      "guests": 1
+      "activeMembers": 3
      }
     },
     "errors": null
@@ -3788,330 +3618,9 @@
   },
   {
    "step": "user detail member",
-   "status": 403,
-   "body": {
-    "detail": "Admin access required"
-   }
-  },
-  {
-   "step": "user detail admin",
-   "status": 200,
-   "body": {
-    "success": true,
-    "message": null,
-    "data": {
-     "email": "toto@example.com",
-     "firstName": "Toto",
-     "lastName": "Durand",
-     "phone": "0600000000",
-     "address": "1 rue Fictive",
-     "postalCode": "75000",
-     "city": "Lyon",
-     "bio": "Nouvelle bio",
-     "avatar": null,
-     "role": "member",
-     "id": "<id5>",
-     "status": "active",
-     "name": "Toto Durand",
-     "sessionsCount": 1,
-     "feedbacksCount": 2,
-     "themesCount": 0,
-     "memberSince": "<datetime>",
-     "createdAt": "<datetime>",
-     "updatedAt": "<datetime>",
-     "lastLogin": null,
-     "personalEmail": null,
-     "birthDate": null,
-     "emergencyContact": null,
-     "jobTitle": null,
-     "links": [],
-     "cvUrl": null,
-     "directoryVisibility": {
-      "city": false,
-      "links": false,
-      "phone": false,
-      "cv_url": false,
-      "job_title": false,
-      "birth_date": false,
-      "personal_email": false
-     },
-     "pollHistory": [
-      {
-       "pollId": "<id7>",
-       "pollTitle": "Sondage de séance",
-       "pollQuestion": "Quel format ?",
-       "votedAt": "<datetime>",
-       "allChoices": [
-        {
-         "optionId": "<id9>",
-         "optionLabel": "Un"
-        },
-        {
-         "optionId": "<id10>",
-         "optionLabel": "Deux"
-        },
-        {
-         "optionId": "<id11>",
-         "optionLabel": "Trois"
-        },
-        {
-         "optionId": "<id13>",
-         "optionLabel": "Un"
-        },
-        {
-         "optionId": "<id14>",
-         "optionLabel": "Deux"
-        },
-        {
-         "optionId": "<id15>",
-         "optionLabel": "Trois"
-        }
-       ],
-       "userChoices": [
-        {
-         "optionId": "<id15>",
-         "optionLabel": "Trois"
-        },
-        {
-         "optionId": "<id13>",
-         "optionLabel": "Un"
-        },
-        {
-         "optionId": "<id9>",
-         "optionLabel": "Un"
-        }
-       ]
-      }
-     ],
-     "feedbacksHistory": [
-      {
-       "id": "<id37>",
-       "category": "Session",
-       "type": "Suggestion",
-       "subject": "Horaires",
-       "message": "Plus tôt",
-       "anonymous": false,
-       "status": "new",
-       "rating": 4,
-       "sessionId": "<id3>",
-       "submittedAt": "<datetime>"
-      },
-      {
-       "id": "<id38>",
-       "category": "Général",
-       "type": "Compliment",
-       "subject": "Merci",
-       "message": "Bravo",
-       "anonymous": true,
-       "status": "new",
-       "rating": null,
-       "sessionId": null,
-       "submittedAt": "<datetime>"
-      }
-     ],
-     "sessionAttendanceHistory": [
-      {
-       "sessionId": "<id1>",
-       "sessionTitle": "Séance à venir",
-       "sessionDate": "<date>",
-       "startTime": "19:00:00",
-       "endTime": "21:00:00",
-       "status": "upcoming",
-       "registeredAt": "<datetime>",
-       "attended": false,
-       "rating": null,
-       "comment": null
-      },
-      {
-       "sessionId": "<id3>",
-       "sessionTitle": "Séance passée",
-       "sessionDate": "<date>",
-       "startTime": "18:00:00",
-       "endTime": "20:00:00",
-       "status": "completed",
-       "registeredAt": "<datetime>",
-       "attended": true,
-       "rating": 4,
-       "comment": "Bien"
-      }
-     ]
-    },
-    "errors": null
-   }
-  },
-  {
-   "step": "user missing",
    "status": 404,
    "body": {
-    "detail": "User not found"
-   }
-  },
-  {
-   "step": "user create",
-   "status": 200,
-   "body": {
-    "success": true,
-    "message": "User créé avec succès",
-    "data": {
-     "email": "nouveau@example.com",
-     "firstName": "Nouveau",
-     "lastName": "Membre",
-     "phone": null,
-     "address": null,
-     "postalCode": null,
-     "city": null,
-     "bio": null,
-     "avatar": null,
-     "role": "member",
-     "id": "<id39>",
-     "status": "active",
-     "name": "Nouveau Membre",
-     "sessionsCount": 0,
-     "feedbacksCount": 0,
-     "themesCount": 0,
-     "memberSince": "<datetime>",
-     "createdAt": "<datetime>",
-     "updatedAt": "<datetime>",
-     "lastLogin": null,
-     "personalEmail": null,
-     "birthDate": null,
-     "emergencyContact": null,
-     "jobTitle": null,
-     "links": [],
-     "cvUrl": null,
-     "directoryVisibility": {
-      "city": false,
-      "links": false,
-      "phone": false,
-      "cv_url": false,
-      "job_title": false,
-      "birth_date": false,
-      "personal_email": false
-     },
-     "pollHistory": null,
-     "feedbacksHistory": null,
-     "sessionAttendanceHistory": null
-    },
-    "errors": null
-   }
-  },
-  {
-   "step": "user create twice",
-   "status": 409,
-   "body": {
-    "detail": "Un utilisateur existe déjà avec cette adresse e-mail."
-   }
-  },
-  {
-   "step": "user create not admin",
-   "status": 403,
-   "body": {
-    "detail": "Admin access required"
-   }
-  },
-  {
-   "step": "user update",
-   "status": 200,
-   "body": {
-    "success": true,
-    "message": "User mis à jour avec succès",
-    "data": {
-     "email": "nouveau@example.com",
-     "firstName": "Nouveau",
-     "lastName": "Membre",
-     "phone": null,
-     "address": null,
-     "postalCode": null,
-     "city": "Lille",
-     "bio": null,
-     "avatar": null,
-     "role": "member",
-     "id": "<id39>",
-     "status": "active",
-     "name": "Nouveau Membre",
-     "sessionsCount": 0,
-     "feedbacksCount": 0,
-     "themesCount": 0,
-     "memberSince": "<datetime>",
-     "createdAt": "<datetime>",
-     "updatedAt": "<datetime>",
-     "lastLogin": null,
-     "personalEmail": null,
-     "birthDate": null,
-     "emergencyContact": null,
-     "jobTitle": null,
-     "links": [],
-     "cvUrl": null,
-     "directoryVisibility": {
-      "city": false,
-      "links": false,
-      "phone": false,
-      "cv_url": false,
-      "job_title": false,
-      "birth_date": false,
-      "personal_email": false
-     },
-     "pollHistory": null,
-     "feedbacksHistory": null,
-     "sessionAttendanceHistory": null
-    },
-    "errors": null
-   }
-  },
-  {
-   "step": "user upgrade",
-   "status": 200,
-   "body": {
-    "success": true,
-    "message": "Invité promu membre avec succès",
-    "data": {
-     "email": "gus@example.com",
-     "firstName": "Gus",
-     "lastName": "Invite",
-     "phone": null,
-     "address": null,
-     "postalCode": null,
-     "city": null,
-     "bio": null,
-     "avatar": null,
-     "role": "member",
-     "id": "<id17>",
-     "status": "active",
-     "name": "Gus Invite",
-     "sessionsCount": 0,
-     "feedbacksCount": 0,
-     "themesCount": 0,
-     "memberSince": "<datetime>",
-     "createdAt": "<datetime>",
-     "updatedAt": "<datetime>",
-     "lastLogin": null,
-     "personalEmail": null,
-     "birthDate": null,
-     "emergencyContact": null,
-     "jobTitle": null,
-     "links": [],
-     "cvUrl": null,
-     "directoryVisibility": {
-      "city": false,
-      "links": false,
-      "phone": false,
-      "cv_url": false,
-      "job_title": false,
-      "birth_date": false,
-      "personal_email": false
-     },
-     "pollHistory": null,
-     "feedbacksHistory": null,
-     "sessionAttendanceHistory": null
-    },
-    "errors": null
-   }
-  },
-  {
-   "step": "user upgrade not guest",
-   "status": 400,
-   "body": {
-    "detail": "Seuls les invités peuvent être promus membres"
+    "detail": "Not Found"
    }
   },
   {
@@ -4122,7 +3631,7 @@
     "message": null,
     "data": {
      "stats": {
-      "activeMembers": 5,
+      "activeMembers": 3,
       "sessionsCompleted": 1,
       "newResources": 1,
       "participationRate": 100
@@ -4148,8 +3657,8 @@
        "question": "Quel format ?",
        "status": "active",
        "totalResponses": 1,
-       "totalMembers": 5,
-       "participation": 20.0,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
        "daysLeft": 6,
        "userVote": null,
        "hasVoted": false
@@ -4160,8 +3669,8 @@
        "question": "Quel format ?",
        "status": "active",
        "totalResponses": 1,
-       "totalMembers": 5,
-       "participation": 20.0,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
        "daysLeft": 3,
        "userVote": {
         "optionId": "<id9>",
@@ -4209,7 +3718,7 @@
       "pendingThemes": 0,
       "pendingResources": 1,
       "recentFeedbacks": 1,
-      "totalMembers": 5
+      "totalMembers": 3
      },
      "pendingThemes": [],
      "activePolls": [
@@ -4217,30 +3726,30 @@
        "id": "<id18>",
        "title": "Sondage fini",
        "totalResponses": 1,
-       "totalMembers": 5,
-       "participation": 20.0,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
        "daysLeft": -2
       },
       {
        "id": "<id27>",
        "title": "Sondage caché",
        "totalResponses": 1,
-       "totalMembers": 5,
-       "participation": 20.0,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
        "daysLeft": 6
       },
       {
        "id": "<id7>",
        "title": "Sondage de séance",
        "totalResponses": 1,
-       "totalMembers": 5,
-       "participation": 20.0,
+       "totalMembers": 3,
+       "participation": 33.33333333333333,
        "daysLeft": 3
       }
      ],
      "pendingResources": [
       {
-       "id": "<id40>",
+       "id": "<id37>",
        "title": "En attente",
        "type": "video",
        "submittedBy": null,
@@ -4250,7 +3759,7 @@
      ],
      "recentFeedbacks": [
       {
-       "id": "<id37>",
+       "id": "<id38>",
        "subject": "Horaires",
        "message": "Plus tôt",
        "category": "Session",

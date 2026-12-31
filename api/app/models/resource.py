@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Text, Date, DateTime, ForeignKey, Index, CheckConstraint, PrimaryKeyConstraint, text
+from sqlalchemy import Column, String, Integer, Text, Date, DateTime, ForeignKey, CheckConstraint, PrimaryKeyConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 from app.database import Base
