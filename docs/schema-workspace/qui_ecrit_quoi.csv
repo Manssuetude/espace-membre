@@ -5,7 +5,7 @@ public,session_objectives,Objectifs d'une séance,EM,"EM, EB","Existante, inchan
 public,work_groups,Groupes de travail d'une séance,EM,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,work_group_members,Membres des groupes de travail,EM,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,invitation_requests,"Demande d'invitation faite par un membre, validée par l'Intégration",EM,EB,"Existante, inchangée",Alembic (dépôt EM)
-public,commission_applications,Candidatures à une commission,"EM (candidature), EB (décision)","EM, EB","Existante, inchangée",Alembic (dépôt EM)
+public,commission_applications,"Candidatures à une commission ; em_api garde DELETE à la fin d'EM-026 (le membre retire sa candidature), même si ce droit est rangé dans « admin v1 »","EM (candidature et retrait), EB (décision)","EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,polls,Sondages,EB,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,poll_questions,Questions d'un sondage,EB,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,poll_options,Choix d'une question,EB,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
