@@ -2,6 +2,8 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Literal
 from datetime import datetime
 
+from app.schemas.commission_showcase import CommissionShowcase
+
 
 # Application status type
 ApplicationStatus = Literal["pending", "approved", "rejected"]
@@ -119,6 +121,8 @@ class CommissionDetailResponse(CommissionSummaryResponse):
     isLeader: bool = Field(False, alias="is_leader")
     # Current user's pending application (if any)
     myPendingApplication: Optional[ApplicationResponse] = Field(None, alias="my_pending_application")
+    # Showcase written in the Espace Bureau (EB-024), read in its views
+    showcase: CommissionShowcase = CommissionShowcase()
     
     class Config:
         from_attributes = True

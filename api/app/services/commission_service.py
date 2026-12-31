@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from app.services.bulk_email_service import BulkEmailService
 from app.services.email_service import ResendEmailService
+from app.services.commission_showcase import get_showcase
 
 from app.models.commission import Commission, CommissionMember, CommissionApplication
 from app.models.user import User
@@ -90,10 +91,12 @@ class CommissionService:
         if not commission:
             return None
         
-        return self._commission_to_detail(
+        detail = self._commission_to_detail(
             commission, 
             current_user_id=current_user_id,
         )
+        detail.showcase = get_showcase(self.db, str(commission.id))
+        return detail
     
     # ============ Applications ============
     # Applying and withdrawing stay in the EM. An application is approved or rejected in

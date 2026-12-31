@@ -64,8 +64,30 @@ export interface Commission {
 }
 
 // Commission Detail (extends Commission)
+// Showcase written in the Espace Bureau (EB-024), read by the API in its views
+export interface CommissionShowcaseMedia {
+  title: string;
+  url: string;
+}
+
+export type CommissionObjectiveStatus = "open" | "reached" | "missed" | "dropped";
+
+export interface CommissionShowcaseObjective {
+  id: string;
+  year: number;
+  title: string;
+  status: CommissionObjectiveStatus;
+}
+
+export interface CommissionShowcase {
+  activities: string | null;
+  media: CommissionShowcaseMedia[];
+  objectives: CommissionShowcaseObjective[];
+}
+
 export interface CommissionDetail extends Commission {
   members: CommissionMember[];
+  showcase?: CommissionShowcase;
   applications: CommissionApplication[] | null;
   isMember: boolean;
   isLeader: boolean;

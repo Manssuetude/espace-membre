@@ -7,6 +7,7 @@ import {
   useMyApplications,
   useWithdrawApplication,
 } from "../../services/hooks/useCommissions";
+import CommissionShowcaseSection from "../../components/member/CommissionShowcaseSection";
 import { useCommissionAwardWins } from "../../services/hooks/useUserAwards";
 import { CommissionDetailWithSnakeCaseFallback, FlexibleMemberEntry } from "../../types/commission";
 import { lastRejectedApplication } from "../../utils/commissionUtils";
@@ -292,6 +293,8 @@ const CommissionDetail = () => {
           </p>
         </div>
       )}
+
+      <CommissionShowcaseSection showcase={commission.showcase} />
 
       {/* Members list */}
       <section className="bg-white rounded-2xl shadow-lg border border-gray-200 p-4 sm:p-6">
