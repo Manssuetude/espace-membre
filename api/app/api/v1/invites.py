@@ -102,7 +102,10 @@ async def add_session_to_guest(
     This allows admins to give guests access to additional sessions without upgrading them to member.
     """
     service = InviteService(db)
-    success = service.add_session_to_guest(guest_id, data.sessionId)
+    try:
+        success = service.add_session_to_guest(guest_id, data.sessionId)
+    except ValueError as limit:  # limit of invitations reached (guest_invitation_counts)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(limit))
     
     if not success:
         raise HTTPException(
