@@ -207,7 +207,8 @@ EB.
   recopiée dans session_attendances à la MEP
 
 **session_invites** : Invitation d'un invité à une séance. Écrite par :
-EB.
+EB (création, annulation), EM (lien utilisé : status, used_at, used_by,
+à l'inscription de l'invité).
 
 - **origin** (text) : D'où vient l'invitation. CHECK origin IN
   ('member_request','integration','website_form')

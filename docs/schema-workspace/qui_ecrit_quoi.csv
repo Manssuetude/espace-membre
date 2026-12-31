@@ -36,7 +36,7 @@ public,commissions,"Commissions de l'asso, Bureau compris",EB,"EM, EB","Existant
 public,commission_members,"Membres des commissions, avec historique",EB,"EM, EB","Existante, modifiée",Alembic (dépôt EM)
 public,sessions,Séances,EB,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,session_registrations,Inscriptions aux séances,"EM (inscription), EB (inscrit sur place)","EM, EB","Existante, modifiée",Alembic (dépôt EM)
-public,session_invites,Invitation d'un invité à une séance,EB,"EM, EB","Existante, modifiée",Alembic (dépôt EM)
+public,session_invites,Invitation d'un invité à une séance,"EB (création, annulation), EM (lien utilisé)","EM, EB","Existante, modifiée",Alembic (dépôt EM)
 public,resources,Ressources des séances et comptes rendus,EM (commissions qui ont la capacité),"EM, EB","Existante, modifiée",Alembic (dépôt EM)
 public,feedbacks,"Boîte à retours, traitée par le Bureau","EM (envoi), EB (traitement)",EB,"Existante, modifiée",Alembic (dépôt EM)
 public,member_consents,Historique des consentements,EM,"EM, EB",Nouvelle,Alembic (dépôt EM)
