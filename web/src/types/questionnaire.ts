@@ -75,8 +75,6 @@ export interface UpdateQuestionnaireRequest {
   editWindowMinutes?: number | null;
 }
 
-export type QuestionnaireAnswerType = "single_choice" | "multiple_choice" | "text" | "rating" | "number" | "date";
-
 export interface SingleChoiceAnswer {
   questionId: string;
   type: "single_choice";

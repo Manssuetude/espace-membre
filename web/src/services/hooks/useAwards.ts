@@ -21,15 +21,6 @@ export const useAwardCategories = () => {
   });
 };
 
-export const useAwardCategory = (id: string) => {
-  return useQuery({
-    queryKey: queryKeys.awardCategory(id),
-    queryFn: () => awardsApi.getCategory(id),
-    select: (response) => response.data,
-    enabled: !!id,
-  });
-};
-
 export const useIsAwardManager = (options?: { enabled?: boolean }) => {
   return useQuery({
     queryKey: queryKeys.awardIsManager,

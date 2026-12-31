@@ -25,12 +25,6 @@ export interface PaginatedUsersResponse<T> extends PaginatedResponse<T> {
   stats: UserListStats;
 }
 
-export interface ApiError {
-  message: string;
-  code?: string;
-  errors?: Record<string, string[]>;
-}
-
 // Auth types
 export interface LoginRequest {
   email: string;

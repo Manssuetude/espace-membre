@@ -13,15 +13,6 @@ export const useActivityTemplates = (params?: { search?: string; page?: number; 
   });
 };
 
-export const useActivityTemplate = (id: string) => {
-  return useQuery({
-    queryKey: queryKeys.activityTemplate(id),
-    queryFn: () => activityTemplatesApi.getActivityTemplate(id),
-    select: (response) => response.data,
-    enabled: !!id,
-  });
-};
-
 export const useCreateActivityTemplate = () => {
   const queryClient = useQueryClient();
 

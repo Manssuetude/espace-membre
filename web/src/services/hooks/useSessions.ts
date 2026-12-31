@@ -126,15 +126,6 @@ export const useCreateGroups = () => {
   });
 };
 
-export const useSessionGroups = (sessionId: string) => {
-  return useQuery({
-    queryKey: queryKeys.sessionGroups(sessionId),
-    queryFn: () => sessionsApi.getWorkGroups(sessionId),
-    select: (response) => response.data,
-    enabled: !!sessionId,
-  });
-};
-
 export const useRateSession = () => {
   const queryClient = useQueryClient();
 

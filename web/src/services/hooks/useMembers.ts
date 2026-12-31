@@ -13,16 +13,6 @@ export const useMembers = (params?: { search?: string; status?: string; page?: n
   });
 };
 
-export const useMemberStats = () => {
-  return useQuery({
-    queryKey: [...queryKeys.members, "stats"],
-    queryFn: async () => {
-      const response = await membersApi.getMembers();
-      return response.data.stats;
-    },
-  });
-};
-
 export const useMember = (id: string) => {
   return useQuery({
     queryKey: queryKeys.member(id),

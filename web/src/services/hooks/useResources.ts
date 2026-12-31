@@ -85,15 +85,6 @@ export const useResourceSessionsHistory = (
 //   })
 // }
 
-export const useResource = (id: string) => {
-  return useQuery({
-    queryKey: queryKeys.resource(id),
-    queryFn: () => resourcesApi.getResource(id),
-    select: (response) => response.data,
-    enabled: !!id,
-  });
-};
-
 export const useCreateResource = () => {
   const queryClient = useQueryClient();
   const { user } = useAuth();

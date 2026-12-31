@@ -11,15 +11,6 @@ export const useMyAwardWins = () => {
   });
 };
 
-export const useUserAwardWins = (userId: string) => {
-  return useQuery({
-    queryKey: queryKeys.userAwardWins(userId),
-    queryFn: () => userAwardsApi.getUserAwardWins(userId),
-    select: (response) => response.data,
-    enabled: !!userId,
-  });
-};
-
 export const useCommissionAwardWins = (commissionId: string) => {
   return useQuery({
     queryKey: queryKeys.commissionAwardWins(commissionId),

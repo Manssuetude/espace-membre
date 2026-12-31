@@ -47,32 +47,3 @@ export interface Format {
   createdAt: string;
   updatedAt: string;
 }
-
-export interface FormatRule {
-  id: string;
-  formatId: string;
-  rule: string;
-  order: number;
-}
-
-export interface CreateFormatRequest {
-  name: string;
-  description: string;
-  minParticipants: number;
-  maxParticipants: number;
-  duration: string;
-  rules: string[];
-  icon?: string;
-  color?: string;
-}
-
-export interface UpdateFormatRequest {
-  name?: string;
-  description?: string;
-  minParticipants?: number;
-  maxParticipants?: number;
-  duration?: string;
-  rules?: string[];
-  icon?: string;
-  color?: string;
-}

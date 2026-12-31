@@ -31,17 +31,6 @@ export interface ValidateInviteResponse {
   message: string | null;
 }
 
-export interface SendOTPForInviteRequest {
-  code: string;
-}
-
-export interface GuestRegisterRequest {
-  code: string;
-  firstName: string;
-  lastName: string;
-  otp: string;
-}
-
 export interface AddSessionToGuestRequest {
   sessionId: string;
 }

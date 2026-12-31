@@ -6,7 +6,6 @@ import {
   Invite,
   CreateInviteRequest,
   ValidateInviteResponse,
-  AddSessionToGuestRequest,
   InvitationRequest,
   CreateInvitationRequestRequest,
   ReviewInvitationRequestRequest,
@@ -27,20 +26,6 @@ export const useInvites = (
     queryKey: [...queryKeys.invites, params],
     queryFn: () => invitationsApi.getInvites(params),
     select: (response) => response.data,
-    ...options,
-  });
-};
-
-// Get single invitation by ID
-export const useInvite = (
-  id: string,
-  options?: Partial<Omit<UseQueryOptions<ApiResponse<Invite>, Error, Invite>, "queryKey" | "queryFn" | "select">>,
-) => {
-  return useQuery({
-    queryKey: queryKeys.invite(id),
-    queryFn: () => invitationsApi.getInviteById(id),
-    select: (response) => response.data,
-    enabled: !!id,
     ...options,
   });
 };
@@ -92,23 +77,6 @@ export const useCancelInvite = () => {
   });
 };
 
-// Add session to guest mutation
-export const useAddSessionToGuest = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ guestId, data }: { guestId: string; data: AddSessionToGuestRequest }) =>
-      invitationsApi.addSessionToGuest(guestId, data),
-    onSuccess: (response) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.invites });
-      toast.success(response.message || "Session ajoutée avec succès");
-    },
-    onError: (error) => {
-      toast.error(getErrorMessage(error, "Erreur lors de l'ajout de la session"));
-    },
-  });
-};
-
 // Get invitation requests list (Admin only)
 export const useInvitationRequests = (
   params?: {
@@ -126,22 +94,6 @@ export const useInvitationRequests = (
     queryKey: [...queryKeys.invitationRequests, params],
     queryFn: () => invitationsApi.getInvitationRequests(params),
     select: (response) => response.data,
-    ...options,
-  });
-};
-
-// Get single invitation request by ID (Admin only)
-export const useInvitationRequest = (
-  id: string,
-  options?: Partial<
-    Omit<UseQueryOptions<ApiResponse<InvitationRequest>, Error, InvitationRequest>, "queryKey" | "queryFn" | "select">
-  >,
-) => {
-  return useQuery({
-    queryKey: queryKeys.invitationRequest(id),
-    queryFn: () => invitationsApi.getInvitationRequestById(id),
-    select: (response) => response.data,
-    enabled: !!id,
     ...options,
   });
 };
