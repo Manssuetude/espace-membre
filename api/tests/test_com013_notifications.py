@@ -95,8 +95,8 @@ def test_values_outside_the_lists_are_refused(db, field, value):
 
 def test_each_priority_fills_the_day_up_to_its_ceiling(db):
     assert reserve(60, 4) == 50
-    assert reserve(30, 3) == 20
-    assert reserve(30, 2) == 10
+    assert reserve(30, 3) == 15
+    assert reserve(30, 2) == 15
     assert reserve(30, 1) == 20
     assert reserve(5, 1) == 0
     row = counter(db)
@@ -108,6 +108,36 @@ def test_received_mails_count_in_the_quota(db):
     db.commit()
     assert reserve(10, 4) == 5
     assert counter(db).sent == 5
+
+
+MONTH_CEILINGS = {1: 3000, 2: 2800, 3: 2600, 4: 2400}
+
+
+@pytest.mark.parametrize("priority", [1, 2, 3, 4])
+def test_the_month_ceiling_counts_the_days_since_the_1st(db, priority):
+    today = today_utc()
+    if today.day == 1:
+        pytest.skip("no earlier day in the month on the 1st")
+    first = today.replace(day=1)
+    # Earlier this month: 10 mails short of the month ceiling (sent + received).
+    db.add(EmailDailyCounter(day=first, sent=MONTH_CEILINGS[priority] - 110, received=100))
+    # Last month does not count.
+    db.add(EmailDailyCounter(day=first - timedelta(days=1), sent=3000, received=500))
+    db.commit()
+    assert reserve(30, priority) == 10  # the month is the smaller room left (day: 50 or more)
+    assert reserve(30, priority) == 0
+    assert counter(db).sent == 10
+
+
+def test_the_smaller_room_wins_day_or_month(db):
+    today = today_utc()
+    if today.day == 1:
+        pytest.skip("no earlier day in the month on the 1st")
+    db.add(EmailDailyCounter(day=today.replace(day=1), sent=2390))  # 10 left in the month for priority 4
+    db.add(EmailDailyCounter(day=today, sent=45))  # 5 left in the day for priority 4
+    db.commit()
+    assert reserve(30, 4) == 0  # 2390 + 45 > 2400: the month is already full
+    assert reserve(30, 3) == 20  # day: 65 - 45 = 20, month: 2600 - 2435 = 165
 
 
 def test_zero_asked_writes_nothing_but_the_row(db):

@@ -1,6 +1,6 @@
 Schéma,Table ou vue,Rôle,Écrite par,Lue par,Statut,Migration
 public,activity_templates,Modèles d'activités de séance,EM,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
-public,locations,Lieux des séances et événements,EB,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
+public,locations,Lieux des séances et événements,"EB (DELETE d'une salle que rien n'utilise)","EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,session_objectives,Objectifs d'une séance,EM,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,work_groups,Groupes de travail d'une séance,EM,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
 public,work_group_members,Membres des groupes de travail,EM,"EM, EB","Existante, inchangée",Alembic (dépôt EM)
@@ -76,6 +76,7 @@ bureau,one_off_rights,Droits ponctuels avec date de fin,EB,EB,Nouvelle,SQL (dép
 bureau,member_suspensions,"Suspensions des membres : date, raison, réactivation (le statut reste public.users.status)",EB,EB,Nouvelle (EB-022),SQL (dépôt EB)
 bureau,commission_showcases,"Vitrine d'une commission : ce qu'elle fait, médias (la présentation reste public.commissions.description)",EB,EB (EM par la vue v_vitrines_commissions),Nouvelle (EB-024),SQL (dépôt EB)
 bureau,session_cancellations,"Raison, auteur et date de l'annulation d'une séance (le statut reste public.sessions.status)",EB,EB (EM par la vue v_annulations_seances),Nouvelle (EB-025),SQL (dépôt EB)
+bureau,location_archives,"Salles archivées, plus proposées pour une nouvelle séance",EB,EB,Nouvelle (EB-030),SQL (dépôt EB)
 bureau,theme_votes,Sondages qui sont un vote de thèmes et leur période de propositions,EB,EB,Nouvelle (EB-025),SQL (dépôt EB)
 bureau,theme_vote_options,Thème derrière chaque choix d'un vote de thèmes,EB,EB,Nouvelle (EB-025),SQL (dépôt EB)
 bureau,audit_log,"Journal d'audit unique : qui, quoi, quand, sur qui, motif",Trigger en base (les deux apps),EB (admin),Nouvelle,SQL (dépôt EB)

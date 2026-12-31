@@ -39,12 +39,17 @@ bureau gagne la table commission_showcases et les vues
 v_vitrines_commissions et v_objectifs_commissions, lues par l'EM. La
 présentation reste public.commissions.description.
 
+Mise à jour du 31/12/2026 (EB-030, salles) : le schéma bureau gagne la
+table location_archives. L'EM ne la lit pas : une salle archivée reste
+affichée sur ses séances. eb_api supprime une salle de public.locations
+seulement si aucune séance ni aucun événement ne l'utilise.
+
 Mise à jour du 31/12/2026 (COM-013, notifications communes, 1re PR) :
 notifications gagne target_app, source_app, link_eb, email_priority et
 email_expires_at ; les domaines polls et awards s'ajoutent à la liste
 (notifications et notification_preferences). Deux fonctions,
 public.reserve_emails et public.release_emails, tiennent le quota de
-mails du jour dans email_daily_counters (§ 6).
+mails du jour et du mois dans email_daily_counters (§ 6).
 
 ## 1. Principe
 
@@ -651,6 +656,17 @@ public.sessions.status.
 - **created_at** : Date de création de la ligne
 - **updated_at** : Dernière modification
 
+**location_archives** : Salles archivées, plus proposées pour une nouvelle
+séance. Écrite par : EB. Lue par : EB. La raison est dans
+bureau.audit_log.
+
+- **location_id** : Salle (clé primaire)
+- **archived_at** : Date de l'archivage, vide si la salle est remise en
+  service
+- **changed_by** : Qui a archivé ou remis en service en dernier
+- **created_at** : Date de création de la ligne
+- **updated_at** : Dernière modification
+
 **theme_votes** : Sondages qui sont un vote de thèmes, écrits avec le
 sondage. Écrite par : EB. Lue par : EB. Le titre du sondage ne sert
 jamais à reconnaître un vote de thèmes (EB-031).
@@ -913,12 +929,14 @@ atelier du 23/12).
 ### Fonctions
 
 - **public.reserve_emails(nombre, priorité)** : réserve des places dans
-  le quota du jour (une ligne par jour UTC d'email_daily_counters,
-  verrou de ligne) et répond combien de mails peuvent partir, de 0 au
-  nombre demandé. Quota de 100 mails par jour, reçus compris ; chaque
-  priorité remplit la journée jusqu'à son plafond : 1 (codes de
-  connexion) jusqu'à 100, 2 jusqu'à 80, 3 jusqu'à 70, 4 jusqu'à 50.
-  Exécutable par em_api et eb_api (COM-013)
+  le quota (une ligne par jour UTC d'email_daily_counters, verrou de la
+  ligne du jour) et répond combien de mails peuvent partir : le plus
+  petit du nombre demandé, du reste du jour et du reste du mois UTC
+  (somme sent + received depuis le 1er du mois), reçus compris.
+  Plafonds validés par Wilfried le 31/12/2026, par jour et par mois :
+  priorité 1 (codes de connexion) 100 et 3 000, 2 : 80 et 2 800,
+  3 : 65 et 2 600, 4 : 50 et 2 400. Exécutable par em_api et eb_api
+  (COM-013)
 - **public.release_emails(nombre, jour)** : rend des places (mail réservé
   mais pas parti) ; jour = aujourd'hui (UTC) par défaut, jamais
   au-dessous de 0. Exécutable par em_api et eb_api (COM-013)

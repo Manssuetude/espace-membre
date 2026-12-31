@@ -100,7 +100,8 @@ class PushSubscription(Base):
 
 class EmailDailyCounter(Base):
     """Shared by the EM and the EB, to stay within the free Resend quota. One row per UTC day;
-    written through public.reserve_emails() and public.release_emails() (COM-013)."""
+    written through public.reserve_emails() (daily and monthly ceilings per priority) and
+    public.release_emails() (COM-013)."""
 
     __tablename__ = "email_daily_counters"
 

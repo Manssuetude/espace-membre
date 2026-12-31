@@ -1,4 +1,4 @@
-"""notifications: target and source app, e-mail priority; shared daily e-mail quota
+"""notifications: target and source app, e-mail priority; shared daily and monthly e-mail quota
 
 Revision ID: 5b7c9d1e3f20
 Revises: 8d2f4b6a1e93
@@ -21,10 +21,19 @@ first PR. Documented in docs/schema-workspace/ (same PR).
    by em_api and eb_api, which already have SELECT, INSERT, UPDATE on the table: the
    functions run with the rights of the caller (SECURITY INVOKER).
 
-Quota: 100 mails a day, received mails included (Resend free plan, decision 0010 of the EB).
-Each priority may fill the day up to its ceiling, so the higher ones keep room:
-priority 1 (login codes, never in notifications) up to 100, priority 2 up to 80
-(the EB already keeps 20 for the login codes), priority 3 up to 70, priority 4 up to 50.
+Quota (Resend free plan, decision 0010 of the EB; ceilings validated by Wilfried on 31/12/2026),
+received mails included. Each priority may fill the UTC day and the UTC month (sum of sent +
+received since the 1st of the month) up to its ceilings, so the higher ones keep room:
+
+    priority                      day    month
+    1 (login codes, never in      100    3 000
+       notifications)
+    2                              80    2 800
+    3                              65    2 600
+    4                              50    2 400
+
+reserve_emails grants the smallest of the asked count, the room left in the day and the room
+left in the month. Every call locks the row of the day, so two calls never overbook.
 """
 from typing import Sequence, Union
 
@@ -53,19 +62,24 @@ AS $$
 DECLARE
     v_day date := (now() AT TIME ZONE 'UTC')::date;
     v_ceiling integer;
+    v_month_ceiling integer;
     v_used integer;
+    v_month_used integer;
     v_granted integer;
 BEGIN
     IF p_count IS NULL OR p_count < 0 THEN
         RAISE EXCEPTION 'reserve_emails: count must be 0 or more (here %)', p_count;
     END IF;
-    v_ceiling := CASE p_priority WHEN 1 THEN 100 WHEN 2 THEN 80 WHEN 3 THEN 70 WHEN 4 THEN 50 END;
+    v_ceiling := CASE p_priority WHEN 1 THEN 100 WHEN 2 THEN 80 WHEN 3 THEN 65 WHEN 4 THEN 50 END;
+    v_month_ceiling := CASE p_priority WHEN 1 THEN 3000 WHEN 2 THEN 2800 WHEN 3 THEN 2600 WHEN 4 THEN 2400 END;
     IF v_ceiling IS NULL THEN
         RAISE EXCEPTION 'reserve_emails: priority must be 1 to 4 (here %)', p_priority;
     END IF;
     INSERT INTO public.email_daily_counters (day) VALUES (v_day) ON CONFLICT (day) DO NOTHING;
     SELECT sent + received INTO v_used FROM public.email_daily_counters WHERE day = v_day FOR UPDATE;
-    v_granted := LEAST(p_count, GREATEST(v_ceiling - v_used, 0));
+    SELECT COALESCE(SUM(sent + received), 0) INTO v_month_used FROM public.email_daily_counters
+        WHERE day >= date_trunc('month', v_day)::date AND day <= v_day;
+    v_granted := LEAST(p_count, GREATEST(v_ceiling - v_used, 0), GREATEST(v_month_ceiling - v_month_used, 0));
     IF v_granted > 0 THEN
         UPDATE public.email_daily_counters SET sent = sent + v_granted WHERE day = v_day;
     END IF;

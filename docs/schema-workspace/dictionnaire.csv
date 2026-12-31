@@ -146,7 +146,7 @@ public,push_subscriptions,Nouvelle,endpoint,text,Oui,,UNIQUE,,Adresse d'envoi du
 public,push_subscriptions,Nouvelle,keys,jsonb,Oui,,,,"Clés de chiffrement (p256dh, auth)",Non,"EM, EB"
 public,push_subscriptions,Nouvelle,last_used_at,timestamptz,Non,,,,Dernier envoi réussi,Non,"EM, EB"
 public,push_subscriptions,Nouvelle,created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,"EM, EB"
-public,email_daily_counters,Nouvelle,day,date,Oui,,PK,,"Jour UTC (celui du quota Resend) ; écrite par public.reserve_emails() et public.release_emails() (COM-013)",Non,"EM, EB (service commun COM-014)"
+public,email_daily_counters,Nouvelle,day,date,Oui,,PK,,"Jour UTC (celui du quota Resend) ; écrite par public.reserve_emails() (plafonds du jour et du mois UTC) et public.release_emails() (COM-013)",Non,"EM, EB (service commun COM-014)"
 public,email_daily_counters,Nouvelle,sent,integer,Oui,0,CHECK >= 0,,Mails envoyés,Non,"EM, EB (service commun COM-014)"
 public,email_daily_counters,Nouvelle,received,integer,Oui,0,CHECK >= 0,,Mails reçus (factures),Non,"EM, EB (service commun COM-014)"
 public,calendar_feeds,Nouvelle,id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EM
@@ -343,6 +343,11 @@ bureau,session_cancellations,Nouvelle (EB-025),cancelled_by,uuid,Oui,,FK,public.
 bureau,session_cancellations,Nouvelle (EB-025),cancelled_at,timestamptz,Oui,now(),,,Date de l'annulation,Non,EB
 bureau,session_cancellations,Nouvelle (EB-025),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
 bureau,session_cancellations,Nouvelle (EB-025),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
+bureau,location_archives,Nouvelle (EB-030),location_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.locations.id,Salle,Non,EB
+bureau,location_archives,Nouvelle (EB-030),archived_at,timestamptz,Non,,,,Date de l'archivage (vide = en service),Non,EB
+bureau,location_archives,Nouvelle (EB-030),changed_by,uuid,Oui,,FK,public.users.id,Qui a archivé ou remis en service en dernier,Non,EB
+bureau,location_archives,Nouvelle (EB-030),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,location_archives,Nouvelle (EB-030),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
 bureau,theme_votes,Nouvelle (EB-025),poll_id,uuid,Oui,,"PK, FK, ON DELETE CASCADE",public.polls.id,Sondage qui est un vote de thèmes,Non,EB
 bureau,theme_votes,Nouvelle (EB-025),theme_proposal_window_id,uuid,Oui,,FK,public.theme_proposal_windows.id,Période de propositions conclue par ce vote,Non,EB
 bureau,theme_votes,Nouvelle (EB-025),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
