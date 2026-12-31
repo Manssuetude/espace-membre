@@ -9,9 +9,6 @@ import MembersFilters from "../../components/admin/MembersFilters";
 import MembersTable from "../../components/admin/MembersTable";
 import AddMemberModal from "../../components/admin/AddMemberModal";
 import EditMemberModal from "../../components/admin/EditMemberModal";
-import CreateInviteModal from "../../components/admin/CreateInviteModal";
-import InvitationsList from "../../components/admin/InvitationsList";
-import InvitationRequestsList from "../../components/admin/InvitationRequestsList";
 import Pagination from "../../components/Pagination";
 
 const Membres = () => {
@@ -22,7 +19,6 @@ const Membres = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize] = useState(10);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [showCreateInviteModal, setShowCreateInviteModal] = useState(false);
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -223,27 +219,6 @@ const Membres = () => {
         />
       )}
 
-      {/* Invitation Requests Section */}
-      <div className="mt-6 sm:mt-8">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Demandes d'invitation</h2>
-        <InvitationRequestsList />
-      </div>
-
-      {/* Invitations Section */}
-      <div className="mt-6 sm:mt-8">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold text-gray-900">Invitations</h2>
-          <button
-            onClick={() => setShowCreateInviteModal(true)}
-            className="px-4 py-2 bg-gradient-to-r from-primary to-red-500 text-white font-semibold rounded-xl hover:shadow-lg hover:shadow-primary/30 transition-all flex items-center"
-          >
-            <i className="fa-solid fa-plus mr-2"></i>
-            Ajouter un invité
-          </button>
-        </div>
-        <InvitationsList showSessionTitle={true} />
-      </div>
-
       <AddMemberModal
         isOpen={showAddModal}
         formData={formData}
@@ -276,13 +251,6 @@ const Membres = () => {
             delete newErrors[field];
             setEditErrors(newErrors);
           }
-        }}
-      />
-      <CreateInviteModal
-        isOpen={showCreateInviteModal}
-        onClose={() => setShowCreateInviteModal(false)}
-        onSuccess={() => {
-          // Modal will close automatically, list will refresh via query invalidation
         }}
       />
     </div>
