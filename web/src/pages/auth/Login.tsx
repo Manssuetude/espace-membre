@@ -48,6 +48,8 @@ const Login = () => {
       navigate("/auth/verify-otp", {
         state: {
           email,
+          // Back to the page that asked for the login (QR scan, deep link) once logged in.
+          from: (location.state as { from?: { pathname?: string } } | null)?.from,
         },
       });
     } catch (error) {

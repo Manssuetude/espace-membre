@@ -8,6 +8,7 @@ import Login from "./pages/auth/Login";
 import VerifyOTP from "./pages/auth/VerifyOTP";
 import InvitationPage from "./pages/auth/InvitationPage";
 import GuestRating from "./pages/auth/GuestRating";
+import Presence from "./pages/auth/Presence";
 import NotFound from "./pages/NotFound";
 import Dashboard from "./pages/member/Dashboard";
 import Sessions from "./pages/member/Sessions";
@@ -69,6 +70,8 @@ function App() {
         <Route path="/invitation/:code" element={<InvitationPage />} />
         {/* EM-023: a guest's opinion, during the week after their session */}
         <Route path="/avis/:sessionId" element={<GuestRating />} />
+        {/* EM-017: the attendance QR of the room */}
+        <Route path="/presence" element={<Presence />} />
 
         {/* Redirect /themes to /proposer-theme */}
         <Route

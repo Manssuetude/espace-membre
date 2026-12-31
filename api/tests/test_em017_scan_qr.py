@@ -11,7 +11,7 @@ import pytest
 from app.models.attendance import AttendanceWindow, SessionAttendance
 from app.models.session import SessionRegistration
 from app.services.attendance_scan import qr_code
-from tests.conftest import auth_headers, make_user
+from tests.conftest import auth_headers, make_user, test_engine
 from tests.test_em023_acces_invite import make_session, now_paris
 
 SECRET = "secret-fictif"
@@ -28,13 +28,24 @@ def open_window(db, session=None, closes_in=timedelta(minutes=60), closed=False,
     session = session or make_session(db, now_paris() - timedelta(minutes=30), status=status)
     opener = make_user(db)
     now = datetime.now(timezone.utc)
-    window = AttendanceWindow(
-        id=uuid.uuid4(), session_id=session.id, secret=SECRET, rotation_seconds=15, opened_by=opener.id,
-        closes_at=now + closes_in, closed_at=now if closed else None,
-    )
-    db.add(window)
-    db.commit()
-    return window, session
+    # Written the way the EB does, by the schema owner: em_api only reads attendance_windows.
+    window_id = uuid.uuid4()
+    with test_engine.begin() as connection:
+        connection.execute(AttendanceWindow.__table__.insert().values(
+            id=window_id, session_id=session.id, secret=SECRET, rotation_seconds=15, opened_by=opener.id,
+            closes_at=now + closes_in, closed_at=now if closed else None,
+        ))
+    return db.get(AttendanceWindow, window_id), session
+
+
+def close_window(db, window):
+    with test_engine.begin() as connection:
+        connection.execute(
+            AttendanceWindow.__table__.update()
+            .where(AttendanceWindow.id == window.id)
+            .values(closed_at=datetime.now(timezone.utc))
+        )
+    db.expire_all()
 
 
 def current_code(window, shift=0):
@@ -134,8 +145,7 @@ def test_the_check_refuses_a_wrong_code_and_a_token_of_a_closed_window(client, d
     token = client.post(
         "/api/v1/attendance/check", json={"windowId": str(window.id), "code": current_code(window)}
     ).json()["data"]["scanToken"]
-    window.closed_at = datetime.now(timezone.utc)
-    db.commit()
+    close_window(db, window)
     member = registered(db, session)
     response = client.post("/api/v1/attendance/scan", json={"scanToken": token}, headers=auth_headers(member))
     assert response.status_code == 410
