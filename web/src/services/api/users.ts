@@ -1,6 +1,6 @@
 import apiClient from "./client";
 import { ApiResponse, PaginatedUsersResponse } from "../../types/api";
-import { User } from "../../types/auth";
+import { DirectoryVisibility, User } from "../../types/auth";
 
 export interface UserUpdateRequest {
   firstName?: string;
@@ -49,6 +49,18 @@ export const usersApi = {
   // PATCH /api/v1/users/me
   updateCurrentUserProfile: async (data: UserUpdateRequest): Promise<ApiResponse<User>> => {
     const response = await apiClient.patch<ApiResponse<User>>("/api/v1/users/me", data);
+    return response.data;
+  },
+
+  // Choose what the directory shows of me (EM-014)
+  // PATCH /api/v1/users/me/directory-visibility
+  updateDirectoryVisibility: async (
+    data: DirectoryVisibility,
+  ): Promise<ApiResponse<{ directoryVisibility: DirectoryVisibility }>> => {
+    const response = await apiClient.patch<ApiResponse<{ directoryVisibility: DirectoryVisibility }>>(
+      "/api/v1/users/me/directory-visibility",
+      data,
+    );
     return response.data;
   },
 

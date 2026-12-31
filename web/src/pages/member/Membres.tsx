@@ -148,11 +148,32 @@ const Membres = () => {
                           <h3 className="font-semibold text-gray-900 text-lg mb-1 group-hover:text-primary transition-colors">
                             {member.name}
                           </h3>
-                          {/* The login e-mail of another member is no longer sent (EM-009). */}
-                          {member.email && (
-                            <p className="text-sm text-gray-500 mb-3 truncate" title={member.email}>
-                              {member.email}
-                            </p>
+                          {member.jobTitle && <p className="text-sm text-gray-600 mb-1">{member.jobTitle}</p>}
+                          {/* Bio always on the card; the other fields only if the member made them visible (EM-014). */}
+                          {member.bio && (
+                            <p className="text-sm text-gray-600 mb-2 line-clamp-3 whitespace-pre-line">{member.bio}</p>
+                          )}
+                          {(member.city || member.phone || member.personalEmail) && (
+                            <div className="text-xs text-gray-500 space-y-1">
+                              {member.city && (
+                                <p>
+                                  <i className="fa-solid fa-location-dot mr-1"></i>
+                                  {member.city}
+                                </p>
+                              )}
+                              {member.phone && (
+                                <p>
+                                  <i className="fa-solid fa-phone mr-1"></i>
+                                  {member.phone}
+                                </p>
+                              )}
+                              {member.personalEmail && (
+                                <p className="truncate" title={member.personalEmail}>
+                                  <i className="fa-solid fa-envelope mr-1"></i>
+                                  {member.personalEmail}
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
 
