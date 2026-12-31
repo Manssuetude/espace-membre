@@ -93,15 +93,6 @@ export const useUnlinkedThemes = () => {
   });
 };
 
-export const useTheme = (id: string) => {
-  return useQuery({
-    queryKey: queryKeys.theme(id),
-    queryFn: () => themesApi.getTheme(id),
-    select: (response) => response.data,
-    enabled: !!id,
-  });
-};
-
 export const useCreateTheme = () => {
   const queryClient = useQueryClient();
 
@@ -150,24 +141,6 @@ export const useUpdateTheme = () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.linkedThemes });
       queryClient.invalidateQueries({ queryKey: queryKeys.unlinkedThemes });
       toast.success(response.message || "Thème mis à jour avec succès");
-    },
-    onError: () => {
-      // Error toast is handled by API client interceptor
-    },
-  });
-};
-
-export const useDeleteTheme = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => themesApi.deleteTheme(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.themes });
-      queryClient.invalidateQueries({ queryKey: queryKeys.pendingThemes });
-      queryClient.invalidateQueries({ queryKey: queryKeys.linkedThemes });
-      queryClient.invalidateQueries({ queryKey: queryKeys.unlinkedThemes });
-      toast.success("Thème supprimé avec succès");
     },
     onError: () => {
       // Error toast is handled by API client interceptor

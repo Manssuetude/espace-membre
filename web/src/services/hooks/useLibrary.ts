@@ -7,8 +7,6 @@ import {
   UpdateLibraryBookRequest,
   UpdateLibraryBookAvailabilityRequest,
   CreateLibraryLoanRequest,
-  CreateLibraryWishlistItemRequest,
-  UpdateLibraryWishlistItemRequest,
   LibraryBookCategory,
 } from "../../types/bibliotheque";
 
@@ -291,86 +289,5 @@ export const useLibraryLoan = (loanId: string) => {
     queryFn: () => libraryApi.getLoan(loanId),
     select: (response) => response.data,
     enabled: !!loanId,
-  });
-};
-
-export const useMyLibraryWishlist = (params?: { activeOnly?: boolean }) => {
-  return useQuery({
-    queryKey: [...queryKeys.libraryWishlist, params],
-    queryFn: () => libraryApi.getMyWishlist(params),
-    select: (response) => normalizeCollection(response.data),
-  });
-};
-
-export const useCreateLibraryWishlistItem = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (data: CreateLibraryWishlistItemRequest) => libraryApi.createWishlistItem(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.libraryWishlist });
-      toast.success("Souhait ajouté");
-    },
-  });
-};
-
-export const useUpdateLibraryWishlistItem = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ itemId, data }: { itemId: string; data: UpdateLibraryWishlistItemRequest }) =>
-      libraryApi.updateWishlistItem(itemId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.libraryWishlist });
-      toast.success("Souhait mis à jour");
-    },
-  });
-};
-
-export const useDeleteLibraryWishlistItem = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (itemId: string) => libraryApi.deleteWishlistItem(itemId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.libraryWishlist });
-      toast.success("Souhait supprimé");
-    },
-  });
-};
-
-export const useLibraryNotifications = (params?: { unreadOnly?: boolean; page?: number; limit?: number }) => {
-  return useQuery({
-    queryKey: [...queryKeys.libraryNotifications, params],
-    queryFn: () => libraryApi.getNotifications(params),
-    select: (response) => {
-      const raw = response.data;
-      if (Array.isArray(raw)) return { data: raw, total: raw.length, page: 1, limit: raw.length, totalPages: 1 };
-      return raw;
-    },
-  });
-};
-
-export const useMarkLibraryNotificationRead = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (notificationId: string) => libraryApi.markNotificationRead(notificationId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.libraryNotifications });
-      toast.success("Notification marquée comme lue");
-    },
-  });
-};
-
-export const useTriggerLibraryDueReminders = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (daysBefore?: number) => libraryApi.triggerDueReminders(daysBefore),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.libraryNotifications });
-      toast.success("Rappels envoyés");
-    },
   });
 };

@@ -250,12 +250,6 @@ class CommissionService:
                 start = row.joined_at
         return start
 
-    def _active_member_count(self, commission_id: str) -> int:
-        return self.db.query(CommissionMember).filter(
-            CommissionMember.commission_id == commission_id,
-            CommissionMember.left_at.is_(None),
-        ).count()
-
     # ============ Response Builders ============
     
     def _user_to_summary(self, user: User) -> CommissionUserSummary:

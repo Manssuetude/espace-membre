@@ -192,3 +192,12 @@ Toute nouvelle table a `created_at`, et `updated_at` si ses lignes sont modifié
 | Clés de cache  | centralisées dans `services/api/queryKeys.ts` | `queryKeys.session(id)`            |
 
 Un nouvel endpoint côté front, c'est un module dans `services/api/`, un hook TanStack Query et une clé dans `queryKeys.ts`. Jamais d'appel axios direct dans un composant.
+
+### 7.4 Taille et forme du code
+
+Objectifs pour le code nouveau ou retouché (EM-085) ; un fichier existant qui les dépasse se découpe quand on le modifie, pas d'un coup.
+
+- **Un fichier de moins de 400 lignes.** Au-delà, découper par sous-domaine (par exemple `library/` : livres, emprunts, liste d'attente).
+- **Une fonction de moins de 60 lignes.** Au-delà, extraire les étapes en fonctions nommées.
+- **Pas de conversion camelCase écrite à la main** (`_to_dict`, dictionnaire construit clé par clé) : une réponse de l'API est un schéma Pydantic, avec des alias camelCase (`Field(alias="…")` ou `alias_generator`) et `from_attributes=True`, que FastAPI sérialise. Le front reçoit alors toujours les mêmes clés.
+- **Pas de code mort** : une fonction, un fichier ou un export que plus rien n'utilise se supprime dans la PR qui le rend inutile.

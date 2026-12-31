@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { sondagesApi } from "../api/sondages";
 import { queryKeys } from "../api/queryKeys";
-import { CreatePollRequest, UpdatePollRequest, VoteRequest } from "../../types/sondage";
+import { CreatePollRequest, VoteRequest } from "../../types/sondage";
 import { toast } from "sonner";
 
 export const useSondages = (params?: { status?: string; page?: number; limit?: number }) => {
@@ -21,15 +21,6 @@ export const useSondage = (id: string) => {
   });
 };
 
-export const useSondageResults = (id: string) => {
-  return useQuery({
-    queryKey: queryKeys.sondageResults(id),
-    queryFn: () => sondagesApi.getSondageResults(id),
-    select: (response) => response.data,
-    enabled: !!id,
-  });
-};
-
 export const useCreateSondage = () => {
   const queryClient = useQueryClient();
 
@@ -41,22 +32,6 @@ export const useCreateSondage = () => {
     },
     onError: () => {
       toast.error("Erreur lors de la création du sondage");
-    },
-  });
-};
-
-export const useUpdateSondage = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdatePollRequest }) => sondagesApi.updateSondage(id, data),
-    onSuccess: (response, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.sondages });
-      queryClient.invalidateQueries({ queryKey: queryKeys.sondage(variables.id) });
-      toast.success(response.message || "Sondage mis à jour avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la mise à jour du sondage");
     },
   });
 };
@@ -78,21 +53,6 @@ export const useRelaunchMembers = () => {
   });
 };
 
-export const useDeleteSondage = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => sondagesApi.deleteSondage(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.sondages });
-      toast.success("Sondage supprimé avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la suppression du sondage");
-    },
-  });
-};
-
 export const useVote = () => {
   const queryClient = useQueryClient();
 
@@ -106,38 +66,6 @@ export const useVote = () => {
     },
     onError: () => {
       toast.error("Erreur lors de l'enregistrement du vote");
-    },
-  });
-};
-
-export const usePublishSondage = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => sondagesApi.publishSondage(id),
-    onSuccess: (response, id) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.sondages });
-      queryClient.invalidateQueries({ queryKey: queryKeys.sondage(id) });
-      toast.success(response.message || "Sondage publié avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la publication du sondage");
-    },
-  });
-};
-
-export const useStopSondage = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => sondagesApi.stopSondage(id),
-    onSuccess: (response, id) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.sondages });
-      queryClient.invalidateQueries({ queryKey: queryKeys.sondage(id) });
-      toast.success(response.message || "Sondage arrêté avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de l'arrêt du sondage");
     },
   });
 };

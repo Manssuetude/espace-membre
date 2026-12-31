@@ -111,7 +111,3 @@ export interface CreateGroupRequest {
   isRandom?: boolean;
   assignments?: { [memberId: string]: number };
 }
-
-export interface SessionRegistrationRequest {
-  sessionId: string;
-}

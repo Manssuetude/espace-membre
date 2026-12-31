@@ -51,18 +51,3 @@ export const useUpdateLocation = () => {
     },
   });
 };
-
-export const useDeleteLocation = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (id: string) => locationsApi.deleteLocation(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.locations });
-      toast.success("Lieu supprimé avec succès");
-    },
-    onError: () => {
-      toast.error("Erreur lors de la suppression du lieu");
-    },
-  });
-};

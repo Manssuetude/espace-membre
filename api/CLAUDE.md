@@ -34,7 +34,7 @@ API Route (app/api/v1/<domaine>.py)        ← Route Handlers FastAPI, montés s
 - **`app/services/`** — logique métier ; seule couche orchestrant plusieurs models. Les models n'appellent pas les services.
 - **`app/models/`** — un modèle SQLAlchemy par entité.
 - **`app/schemas/`** — Pydantic (entrée/sortie) par domaine ; `common.py` pour les schémas partagés.
-- **`app/core/`** — `config.py` (settings pydantic + `DATABASE_URL` calculée selon `ENVIRONMENT`), `security.py` (JWT/hash bcrypt), `cache.py` (cachetools), `exceptions.py`.
+- **`app/core/`** — `config.py` (settings pydantic + `DATABASE_URL` calculée selon `ENVIRONMENT`), `security.py` (JWT, empreinte des codes), `cache.py` (cachetools), `exceptions.py`.
 - **`app/main.py`** — app FastAPI, middleware CORS (support IP réseau local via `CORS_ALLOW_LOCAL_NETWORK`), middleware de journalisation (une ligne par requête : identifiant, méthode, route, statut, durée ; jamais de corps, d'en-tête ni de donnée personnelle, adresses et jetons masqués par `app/core/log_privacy.py`), montage des routeurs.
 
 Domaines : auth, users, sessions (+ session_invites), themes, resources (+ feedbacks), polls, questionnaires, commissions (+ work_groups), library, locations, invites (invitation_requests), activity_templates, dashboard.

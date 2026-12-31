@@ -943,10 +943,10 @@ ACCESS_TOKEN_EXPIRE_MINUTES=30
 OTP_EXPIRY_MINUTES=10
 OTP_LENGTH=6
 
-# MailerSend Configuration
-MAILERSEND_API_KEY=your-mailersend-api-key
-MAILERSEND_FROM_EMAIL=contact@pumpyfamilylife.com
-MAILERSEND_FROM_NAME=Manssuétude
+# E-mail (Resend)
+RESEND_API_KEY=your-resend-api-key
+RESEND_FROM_EMAIL=noreply@example.com
+RESEND_FROM_NAME=Manssuétude
 ```
 
 ---

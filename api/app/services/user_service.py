@@ -30,11 +30,6 @@ class UserService:
         dashboard_cache.invalidate_pattern("member_dashboard")
         dashboard_cache.invalidate_pattern("admin_dashboard")
     
-    def _invalidate_user_cache(self, user_id: Optional[str] = None):
-        """Invalidate user-specific caches"""
-        if user_id:
-            dashboard_cache.delete(f"member_dashboard_{user_id}")
-
     def _send_guest_promoted_email(self, user: User):
         """
         Send a welcome/congratulations email when a guest becomes a member.
