@@ -204,28 +204,28 @@ Build Step se règle dans le tableau de bord (étape 5 ci-dessous). Un test le v
 
 La limite de Vercel est de 100 déploiements par jour pour tout le compte. Le `vercel.json` ne
 déploie donc plus aucune branche à chaque push, sauf `main` :
-`"git": { "deploymentEnabled": { "**": false, "develop": false, "main": true } }`. La dev
-(`develop`) se déploie à la main, par le **Deploy Hook** du projet :
+`"git": { "deploymentEnabled": { "**": false, "develop": false, "main": true } }`.
 
-1. Une fois : Settings > Git > **Deploy Hooks** > nom `develop`, branche `develop` > Create Hook.
-   L'URL donnée est un secret (qui la connaît déploie) : elle va dans **Bitwarden**, entrée
-   « EM dev · Deploy Hook ».
-2. En local, l'URL vit dans la variable **`VERCEL_DEPLOY_HOOK_DEV`** du shell (par exemple
-   `export VERCEL_DEPLOY_HOOK_DEV=...` dans `~/.zshrc`). **Jamais dans le code, ni dans un fichier
-   du dépôt**, ni dans `api/.env` ou `web/.env` : `api/app/core/config.py` refuse toute variable
-   inconnue de son `.env`, et l'API ne démarrerait plus.
-3. Déployer le dernier commit de `develop` :
+**Déployer la dev : `gh workflow run deploy-dev.yml --ref develop`**, puis
+`gh run watch` pour le suivre. Le workflow [`deploy-dev.yml`](.github/workflows/deploy-dev.yml),
+lancé seulement à la main (`workflow_dispatch`), fait un `POST` sur le Deploy Hook de `develop`.
+L'URL du hook est un secret, qui ne s'affiche jamais. Si le secret manque, le workflow échoue avec
+un message clair.
 
-   ```bash
-   curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_DEV"
-   ```
+Mise en place, une fois :
 
-   La réponse donne l'identifiant du déploiement (`job`). Le suivre dans Deployments, puis
-   faire les vérifications de l'étape 8 ci-dessous.
+1. Vercel, projet `espace-membre` > Settings > Git > **Deploy Hooks** > nom `develop`, branche
+   `develop` > Create Hook. Celui qui connaît l'URL peut déployer : elle va dans **Bitwarden**
+   (entrée « EM dev · Deploy Hook ») et nulle part ailleurs.
+2. GitHub, dépôt > Settings > Secrets and variables > Actions > New repository secret :
+   **`VERCEL_DEPLOY_HOOK_DEV`** = l'URL du hook. Jamais dans le code, ni dans un fichier du dépôt,
+   ni dans `api/.env` (`api/app/core/config.py` refuse toute variable inconnue de son `.env`, et
+   l'API ne démarrerait plus).
 
-**Quand :** seulement à la fin d'une série (une fois la PR `serie/<nom>` fusionnée dans
-`develop`), ou à la demande de Wilfried, jamais après chaque PR de tâche. Voir
-[CONTRIBUTING.md](CONTRIBUTING.md) pour les branches de série.
+**Quand :** seulement à la fin d'une série, une fois la PR `serie/<nom>` fusionnée dans
+`develop`, ou à la demande de Wilfried. Jamais après chaque PR de tâche. Voir
+[CONTRIBUTING.md](CONTRIBUTING.md) pour les branches de série. Après le déploiement, faire les
+vérifications de l'étape 8 ci-dessous.
 
 ### Variables d'environnement du projet `espace-membre` (Preview, branche `develop`)
 
@@ -313,7 +313,7 @@ Prérequis, déjà faits : migration `27ec4af28567` appliquée en dev et mot de 
    « Canceled » dans Deployments.
 6. Settings > **Deployment Protection** > Vercel Authentication : **désactivé**. Sinon l'adresse de
    dev demande une connexion Vercel, et `/api/v1/health` ne répond pas.
-7. Deployments > dernier déploiement de `develop` > **Redeploy**, ou le Deploy Hook (voir « Déployer la dev » ci-dessous). Un push sur `develop` ne déploie plus.
+7. Deployments > dernier déploiement de `develop` > **Redeploy**, ou `gh workflow run deploy-dev.yml --ref develop` (voir « Déployer la dev » ci-dessous). Un push sur `develop` ne déploie plus.
 
    **Pour mettre à jour la dev** (après un changement de variable, par exemple) : redéployer le
    **déploiement le plus récent de `develop`**, celui du dernier commit, en haut de la liste

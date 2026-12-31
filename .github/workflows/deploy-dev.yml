@@ -1,0 +1,35 @@
+# Deploy the dev (develop) on Vercel through its Deploy Hook. Started by hand only, at the end of a
+# series or on request: gh workflow run deploy-dev.yml --ref develop (README, « Déployer la dev »).
+# Pushes no longer deploy develop (vercel.json, git.deploymentEnabled), for the limit of
+# 100 deployments a day of the Vercel account.
+name: Deploy dev
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the Deploy Hook of develop
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_DEV }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::The secret VERCEL_DEPLOY_HOOK_DEV is missing (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          # The hook URL is a secret: never printed (masked by GitHub, and curl output kept quiet).
+          if ! response=$(curl -fsS -X POST "$HOOK" 2>/dev/null); then
+            echo "::error::The Deploy Hook call failed."
+            exit 1
+          fi
+          job=$(printf '%s' "$response" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+          echo "Deployment requested (job ${job:-unknown}). Follow it in Vercel > Deployments."
