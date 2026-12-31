@@ -315,6 +315,16 @@ bureau,one_off_rights,Nouvelle,commission_id,uuid,Non,,FK ; seulement sur une pa
 bureau,one_off_rights,Nouvelle,revoked_at,timestamptz,Non,,"CHECK revoked_at, revoked_by, revoke_reason ensemble",,Révocation : cesse à cet instant,Non,EB
 bureau,one_off_rights,Nouvelle,revoked_by,uuid,Non,,FK,public.users.id,Qui a révoqué,Non,EB
 bureau,one_off_rights,Nouvelle,revoke_reason,text,Non,,,,Raison de la révocation,Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),id,uuid,Oui,gen_random_uuid(),PK,,Identifiant,Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),user_id,uuid,Oui,,FK ; une seule ligne ouverte par personne,public.users.id,Personne suspendue,Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),starts_on,date,Oui,,,,Date de la suspension (effet immédiat à l'enregistrement),Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),reason,text,Oui,,CHECK non vide,,Raison de la suspension,Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),suspended_by,uuid,Oui,,FK,public.users.id,Qui a suspendu,Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),ended_at,timestamptz,Non,,"CHECK ended_at, ended_by, end_reason ensemble",,Réactivation (vide = en cours),Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),ended_by,uuid,Non,,FK,public.users.id,Qui a réactivé,Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),end_reason,text,Non,,,,Raison de la réactivation,Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),created_at,timestamptz,Oui,now(),,,Date de création de la ligne,Non,EB
+bureau,member_suspensions,Nouvelle (EB-022),updated_at,timestamptz,Oui,now(),,,Dernière modification,Non,EB
 bureau,audit_log,Nouvelle,id,bigint,Oui,identity,PK,,Identifiant,Non,Trigger en base (les deux apps)
 bureau,audit_log,Nouvelle,at,timestamptz,Oui,now(),,,Horodatage,Non,Trigger en base (les deux apps)
 bureau,audit_log,Nouvelle,actor_user_id,uuid,Non,,,public.users.id,Auteur (vide = système),Non,Trigger en base (les deux apps)

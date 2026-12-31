@@ -20,6 +20,10 @@ manage_awards, et un index unique (une capacité active par commission).
 Le droit de gérer les Awards passe par manage_awards, plus par le nom de
 la commission.
 
+Mise à jour du 30/12/2026 (EB-022, statuts des membres) : le schéma
+bureau gagne la table member_suspensions. L'EM ne la lit pas : pour elle,
+seule public.users.status compte.
+
 ## 1. Principe
 
 - Une seule base Supabase pour l'Espace Membre (EM) et l'Espace Bureau
@@ -559,6 +563,17 @@ par : EB. Lue par : EB.
 - **commission_id** : Commission, sur une partie limitable
 - **revoked_at**, **revoked_by**, **revoke_reason** : Révocation, avec
   qui et pourquoi
+
+**member_suspensions** : Suspensions des membres, une ligne par
+suspension, jamais supprimée. Écrite par : EB. Lue par : EB. Le statut
+lui-même est public.users.status, seule colonne que l'EM lit.
+
+- **user_id** : Personne suspendue (une seule suspension en cours)
+- **starts_on** : Date de la suspension
+- **reason** : Raison
+- **suspended_by** : Qui a suspendu
+- **ended_at**, **ended_by**, **end_reason** : Réactivation, avec qui et
+  pourquoi
 
 **audit_log** : Journal d'audit unique : qui, quoi, quand, sur qui,
 motif. Écrite par : Trigger en base (les deux apps). Lue par : EB
